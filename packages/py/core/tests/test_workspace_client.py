@@ -438,5 +438,5 @@ def test_wheel_includes_rules_and_workspace_modules(tmp_path: Path) -> None:
     assert "Provides-Extra: workspace" in metadata
     requirements = [line for line in metadata.splitlines() if line.startswith("Requires-Dist:")]
     assert requirements
-    for test_only in ("bun_python", "bun-python", "pyfig", "test-harness", "test-client"):
+    for test_only in ("pyduet", "pyfig", "test-client"):
         assert not any(test_only in line.lower() for line in requirements), test_only

@@ -620,11 +620,11 @@ Python is the source of truth. It owns the schema, the service contract, and the
 workspace overlay rules, and `bun run generate` produces the TypeScript types in
 `packages/js/client/src/_generated` from them.
 
-`packages/test/harness` runs one test body against both the TypeScript
-implementation and the Python implementation, embedding CPython in the Bun test
-process. `packages/test/client` holds the contract suites for identity matching,
-workspace identity, Serving Endpoints normalization, the effective overlay, and
-search and filters. Passing them shows that Node matches Python.
+`packages/test/client` uses `pyduet` to run one test body against both the
+TypeScript implementation and the Python implementation. It holds the contract
+suites for identity matching, workspace identity, Serving Endpoints
+normalization, the effective overlay, and search and filters. Passing them shows
+that Node matches Python.
 
 `fixtures/workspace-overlay` holds the shared Serving Endpoints inputs and the
 goldens that the Python implementation writes. Regenerate the goldens after an
@@ -645,7 +645,6 @@ bun run test:polyglot
 | `packages/py/core`           | `dbx-model-catalog`                          | PyPI      | Schema, Pydantic models, reference client, search, and workspace overlay                    |
 | `packages/py/sync`           | `dbx-model-catalog-sync`                     | PyPI      | Source ingestion, normalization, and catalog publication                                    |
 | `packages/py/server`         | `dbx-model-catalog-server`                   | PyPI      | Pynect WebSocket server used by the local explorer                                          |
-| `packages/test/harness`      | `@dbx-model-catalog/test-harness`            | No        | Polyglot test engine                                                                        |
 | `packages/test/client`       | `@dbx-model-catalog/test-client`             | No        | Cross-language client contract suites                                                       |
 | `fixtures/workspace-overlay` |                                              |           | Shared Serving Endpoints inputs and Python-written goldens                                   |
 

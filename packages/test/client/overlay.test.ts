@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "bun:test";
-import { polygotTest } from "@dbx-model-catalog/test-harness/polyglot";
+import { duet } from "pyduet";
 import { overlay } from "./contracts.js";
-import { Language, fixture, fixtureCases, hasFixture, plain, pythonContract, sameAcrossLanguages } from "./support.js";
+import { fixture, fixtureCases, hasFixture, plain, pythonContract, pythonRuntime, sameAcrossLanguages } from "./support.js";
 
 // Goldens are written by the Python reference implementation; see fixtures/workspace-overlay/README.md.
 const publicCatalog = fixture("public-catalog.json");
@@ -10,9 +10,9 @@ const publicIndex = fixture("public-search-index.json");
 const listing = (name: string) =>
   hasFixture(`cases/${name}/serving-endpoints.json`) ? fixture(`cases/${name}/serving-endpoints.json`) : null;
 
-await polygotTest(
-  async () => ({ overlay }),
+duet(
   "overlay",
+  { javascript: overlay, python: pythonContract("overlay_contract.py"), runtime: pythonRuntime },
   (implementation, language) => {
     const {
       buildEffectiveCatalog,
@@ -23,8 +23,8 @@ await polygotTest(
     } = implementation;
 
     describe(`workspace overlay goldens (${language})`, () => {
-      it("public search index", () => {
-        assert.deepEqual(plain(publicSearchIndex(publicCatalog, publicIndex)), plain(publicIndex));
+      it("public search index", async () => {
+        assert.deepEqual(plain(await publicSearchIndex(publicCatalog, publicIndex)), plain(publicIndex));
       });
 
       for (const name of fixtureCases) {
@@ -33,14 +33,14 @@ await polygotTest(
           const { refresh, search, filters, resolve } = fixture(`${directory}case.json`);
           const raw = listing(name);
           if (raw !== null) {
-            assert.deepEqual(plain(normalizeServingEndpoints(raw)), plain(fixture(`${directory}expected-endpoints.json`)));
+            assert.deepEqual(plain(await normalizeServingEndpoints(raw)), plain(fixture(`${directory}expected-endpoints.json`)));
           }
           assert.deepEqual(
-            plain(buildEffectiveCatalog(publicCatalog, raw, refresh)),
+            plain(await buildEffectiveCatalog(publicCatalog, raw, refresh)),
             plain(fixture(`${directory}expected-effective-catalog.json`)),
           );
           assert.deepEqual(
-            plain(buildEffectiveSearchIndex(publicCatalog, publicIndex, raw, refresh)),
+            plain(await buildEffectiveSearchIndex(publicCatalog, publicIndex, raw, refresh)),
             plain(fixture(`${directory}expected-search-index.json`)),
           );
           const { status, ...queries } = await workspaceQueries(publicCatalog, publicIndex, raw, refresh, {
@@ -56,22 +56,22 @@ await polygotTest(
     });
 
     describe(`effective overlay rules (${language})`, () => {
-      it("an empty overlay is the public catalog with no endpoints", () => {
-        const effective = buildEffectiveCatalog(publicCatalog, null);
+      it("an empty overlay is the public catalog with no endpoints", async () => {
+        const effective = await buildEffectiveCatalog(publicCatalog, null);
         assert.deepEqual(plain(effective.catalog), plain(publicCatalog));
         assert.deepEqual(effective.endpoints, {});
         assert.equal(effective.workspace.status, "disabled");
       });
 
-      it("non-matching identities never fall back to fuzzy matching", () => {
-        const effective = buildEffectiveCatalog(publicCatalog, {
+      it("non-matching identities never fall back to fuzzy matching", async () => {
+        const effective = await buildEffectiveCatalog(publicCatalog, {
           endpoints: [{ name: "claude-sonet-4-5" }, { name: "gpt-5-22" }],
         });
         assert.ok(Object.values(effective.endpoints).every(endpoint => endpoint.match == null));
       });
 
-      it("absent capabilities stay unknown and sparse records invent no facts", () => {
-        const effective = buildEffectiveCatalog(publicCatalog, {
+      it("absent capabilities stay unknown and sparse records invent no facts", async () => {
+        const effective = await buildEffectiveCatalog(publicCatalog, {
           endpoints: [{ name: "private-model", task: "llm/v1/chat" }],
         });
         const record = effective.catalog.models["private-model"]!;
@@ -84,8 +84,8 @@ await polygotTest(
         assert.equal(fields.type, "workspace");
       });
 
-      it("live values override and omitted fields keep the public value and sources", () => {
-        const effective = buildEffectiveCatalog(publicCatalog, listing("foundation"));
+      it("live values override and omitted fields keep the public value and sources", async () => {
+        const effective = await buildEffectiveCatalog(publicCatalog, listing("foundation"));
         const claude = effective.catalog.models["databricks-claude-sonnet-4-5"]!;
         const publicClaude = publicCatalog.models["databricks-claude-sonnet-4-5"];
         const { fields } = effective.endpoints["databricks-claude-sonnet-4-5"]!;
@@ -99,17 +99,17 @@ await polygotTest(
         assert.equal(effective.endpoints["databricks-gemini-3-pro-image"]?.fields["capabilities.tools"], "public");
       });
 
-      it("an unmatched endpoint without a mapped task gets no record", () => {
+      it("an unmatched endpoint without a mapped task gets no record", async () => {
         const custom = listing("custom");
-        const effective = buildEffectiveCatalog(publicCatalog, custom);
+        const effective = await buildEffectiveCatalog(publicCatalog, custom);
         const detector = effective.endpoints["lensiq-detector"]!;
         assert.equal(detector.type ?? null, null);
         assert.deepEqual(detector.fields, {});
         assert.equal("lensiq-detector" in effective.catalog.models, false);
         assert.equal(effective.catalog.models["support-agent"]?.type, "chat");
-        const index = buildEffectiveSearchIndex(publicCatalog, publicIndex, custom);
+        const index = await buildEffectiveSearchIndex(publicCatalog, publicIndex, custom);
         assert.equal(index.documents.some(document => document.id === "lensiq-detector"), false);
-        const onlyUntyped = buildEffectiveCatalog(publicCatalog, { endpoints: [{ name: "lensiq-detector" }] });
+        const onlyUntyped = await buildEffectiveCatalog(publicCatalog, { endpoints: [{ name: "lensiq-detector" }] });
         assert.deepEqual(plain(onlyUntyped.catalog), plain(publicCatalog));
         assert.deepEqual(Object.keys(onlyUntyped.endpoints), ["lensiq-detector"]);
       });
@@ -144,13 +144,12 @@ await polygotTest(
           resolve: ["system.ai.gte-large-en", "spaced-endpoint"],
         });
         sameAcrossLanguages(language, "combined overlay", {
-          endpoints: plain(normalizeServingEndpoints(combined)),
-          effective: plain(buildEffectiveCatalog(publicCatalog, combined, refresh)),
-          searchIndex: plain(buildEffectiveSearchIndex(publicCatalog, publicIndex, combined, refresh)),
+          endpoints: plain(await normalizeServingEndpoints(combined)),
+          effective: plain(await buildEffectiveCatalog(publicCatalog, combined, refresh)),
+          searchIndex: plain(await buildEffectiveSearchIndex(publicCatalog, publicIndex, combined, refresh)),
           queries,
         });
       });
     });
   },
-  { identifiers: { [Language.Python]: pythonContract("overlay_contract.py") } },
 );

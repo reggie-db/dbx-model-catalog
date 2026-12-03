@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { Language } from "@dbx-model-catalog/test-harness/polyglot";
+import { fileURLToPath } from "node:url";
+import type { DuetLanguage } from "pyduet";
 
-export { Language };
+export const pythonRuntime = {
+  cwd: fileURLToPath(new URL("../../py/core/", import.meta.url)),
+};
 
 const fixtures = new URL("../../../fixtures/workspace-overlay/", import.meta.url);
 
@@ -51,8 +54,8 @@ const references = new Map<string, unknown>();
  * Cross-language parity without a golden: the TypeScript body records `value` under `key`, and
  * the Python body, which runs after it, must produce an equal value.
  */
-export function sameAcrossLanguages(language: Language, key: string, value: unknown): void {
-  if (language === Language.TS) {
+export function sameAcrossLanguages(language: DuetLanguage, key: string, value: unknown): void {
+  if (language === "javascript") {
     references.set(key, value);
     return;
   }

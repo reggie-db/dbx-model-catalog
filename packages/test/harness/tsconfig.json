@@ -1,7 +1,0 @@
-{
-  "extends": "../../js/client/tsconfig.json",
-  "compilerOptions": {
-    "paths": { "bun_python": ["./src/bun-python.d.ts"] }
-  },
-  "include": ["src/**/*.ts"]
-}

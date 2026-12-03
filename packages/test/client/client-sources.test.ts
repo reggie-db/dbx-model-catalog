@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "bun:test";
 import { fileURLToPath } from "node:url";
-import { polygotTest } from "@dbx-model-catalog/test-harness/polyglot";
+import { duet } from "pyduet";
 import type { CatalogFilters } from "../../js/client/src/index.js";
 import { clientSources } from "./contracts.js";
-import { Language, published, pythonContract, sameAcrossLanguages } from "./support.js";
+import { published, pythonContract, pythonRuntime, sameAcrossLanguages } from "./support.js";
 
 const catalogPath = fileURLToPath(new URL("../../js/web/catalog.json", import.meta.url));
 const spec: { filters: CatalogFilters[]; resolve: string[] } = {
@@ -12,9 +12,9 @@ const spec: { filters: CatalogFilters[]; resolve: string[] } = {
   resolve: ["system.ai.gpt-6-1-sol", "openai/gpt-6.1-sol", "no-such-model"],
 };
 
-await polygotTest(
-  async () => ({ clientSources }),
+duet(
   "clientSources",
+  { javascript: clientSources, python: pythonContract("client_sources_contract.py"), runtime: pythonRuntime },
   (implementation, language) => {
     const { fromCatalog, fromPath } = implementation;
 
@@ -34,5 +34,4 @@ await polygotTest(
       });
     });
   },
-  { identifiers: { [Language.Python]: pythonContract("client_sources_contract.py") } },
 );
