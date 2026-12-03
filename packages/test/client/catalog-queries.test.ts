@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "bun:test";
-import { polygotTest } from "@dbx-model-catalog/test-harness/polyglot";
+import { duet } from "pyduet";
 import type { CatalogFilters, CatalogModelRecord, ModelCatalog } from "../../js/client/src/browser.js";
 import { catalogQueries } from "./contracts.js";
-import { Language, plain, published, pythonContract, sameAcrossLanguages } from "./support.js";
+import { plain, published, pythonContract, pythonRuntime, sameAcrossLanguages } from "./support.js";
 
 const catalog = published("catalog.json") as ModelCatalog;
 const searchIndex = published("search-index.json");
@@ -34,29 +34,29 @@ const searchMatrix = [
   { query: "openai 6-1", expectation: "active OpenAI model with version 6.1" },
 ];
 
-await polygotTest(
-  async () => ({ catalogQueries }),
+duet(
   "catalogQueries",
+  { javascript: catalogQueries, python: pythonContract("catalog_queries_contract.py"), runtime: pythonRuntime },
   (implementation, language) => {
     const { filter, resolve, search } = implementation;
 
     describe(`catalog filters (${language})`, () => {
-      it("every filter case returns the same records in both languages", () => {
-        sameAcrossLanguages(language, "published filters", plain(filter(catalog, searchIndex, filterCases)));
+      it("every filter case returns the same records in both languages", async () => {
+        sameAcrossLanguages(language, "published filters", plain(await filter(catalog, searchIndex, filterCases)));
       });
     });
 
     describe(`catalog search (${language})`, () => {
       for (const { query, expectation } of searchMatrix) {
-        it(`"${query}" ranks the ${expectation} first`, () => {
+        it(`"${query}" ranks the ${expectation} first`, async () => {
           const expected = expectedTop(records, query).id;
-          assert.equal(search(catalog, searchIndex, [query], 5)[query]?.[0]?.id, expected, expectation);
-          assert.equal(filter(catalog, searchIndex, [{ query, limit: 5 }])[0]?.[0]?.id, expected, expectation);
+          assert.equal((await search(catalog, searchIndex, [query], 5))[query]?.[0]?.id, expected, expectation);
+          assert.equal((await filter(catalog, searchIndex, [{ query, limit: 5 }]))[0]?.[0]?.id, expected, expectation);
         });
       }
 
-      it("returns scored search details", () => {
-        const [match] = search(catalog, searchIndex, ["gpt 6.1 sol"], 1)["gpt 6.1 sol"] ?? [];
+      it("returns scored search details", async () => {
+        const [match] = (await search(catalog, searchIndex, ["gpt 6.1 sol"], 1))["gpt 6.1 sol"] ?? [];
         assert.equal(match?.id, "databricks-gpt-6-1-sol");
         assert.ok((match?.score ?? 0) > 0);
         assert.ok((match?.relevance ?? 0) > 0);
@@ -64,9 +64,9 @@ await polygotTest(
     });
 
     describe(`catalog identity resolution (${language})`, () => {
-      it("resolves endpoint, system-service, and provider identities to one record", () => {
+      it("resolves endpoint, system-service, and provider identities to one record", async () => {
         assert.deepEqual(
-          resolve(catalog, searchIndex, ["databricks-gpt-6-1-sol", "system.ai.gpt-6-1-sol", "openai/gpt-6.1-sol", "no-such-model"]),
+          await resolve(catalog, searchIndex, ["databricks-gpt-6-1-sol", "system.ai.gpt-6-1-sol", "openai/gpt-6.1-sol", "no-such-model"]),
           {
             "databricks-gpt-6-1-sol": { id: "databricks-gpt-6-1-sol", kind: "endpoint" },
             "system.ai.gpt-6-1-sol": { id: "databricks-gpt-6-1-sol", kind: "model-service" },
@@ -77,7 +77,6 @@ await polygotTest(
       });
     });
   },
-  { identifiers: { [Language.Python]: pythonContract("catalog_queries_contract.py") } },
 );
 
 // Data-driven expectation for the search matrix, independent of either search implementation.

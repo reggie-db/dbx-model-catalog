@@ -145,9 +145,9 @@ describe("public API", () => {
   });
 });
 
-// The polyglot harness and its runtimes are test-only: no published artifact may mention them.
+// Pyduet and its runtime are test-only: no published artifact may mention them.
 describe("polyglot test dependencies stay dev-only", () => {
-  const forbidden = /bun_python|pyfig|@dbx-model-catalog\/test-(harness|client)/;
+  const forbidden = /pyduet|pyfig|@dbx-model-catalog\/test-client/;
   type Manifest = Partial<Record<"dependencies" | "peerDependencies" | "optionalDependencies", Record<string, string>>>;
   const runtimeDependencies = (manifest: Manifest) =>
     JSON.stringify([manifest.dependencies, manifest.peerDependencies, manifest.optionalDependencies]);
@@ -175,7 +175,7 @@ describe("polyglot test dependencies stay dev-only", () => {
     }
 
     // Private with no version: neither scripts/release.ts nor `npm publish` can ship them.
-    for (const name of ["harness", "client"]) {
+    for (const name of ["client"]) {
       const manifest = await Bun.file(join(workspaceRoot, "packages/test", name, "package.json")).json();
       expect({ name, private: manifest.private, version: manifest.version })
         .toEqual({ name, private: true, version: undefined });

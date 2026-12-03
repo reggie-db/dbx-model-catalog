@@ -26,6 +26,7 @@
     "fireargs": "^0.6.2",
     "lucide-react": "^0.554.0",
     "optionkit": "1.0.0",
+    "pyduet": "1.0.2",
     "pynect": "^1.0.0",
     "react": "~19.2.4",
     "react-dom": "~19.2.4",
@@ -58,7 +59,7 @@
     "dbx-model-catalog": "bun packages/js/client/src/cli.ts",
     "sync": "uv run --project packages/py/sync dbx-model-catalog-sync",
     "catalog:publish": "uv run --project packages/py/sync dbx-model-catalog-sync --output-directory packages/js/web",
-    "typecheck:test": "bun run tsc --noEmit -p packages/test/harness/tsconfig.json && bun run tsc --noEmit -p packages/test/client/tsconfig.json"
+    "typecheck:test": "bun run tsc --noEmit -p packages/test/client/tsconfig.json"
   },
   "devDependencies": {
     "@databricks/appkit-ui": "catalog:",
@@ -73,6 +74,7 @@
     "fireargs": "catalog:",
     "lucide-react": "catalog:",
     "optionkit": "catalog:",
+    "pyduet": "catalog:",
     "pynect": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
