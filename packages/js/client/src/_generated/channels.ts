@@ -10,16 +10,19 @@ import type {
   GetSearchIndexResponse,
   ListModelsRequest,
   ListModelsResponse,
+  OverlayServingEndpointsRequest,
+  OverlayServingEndpointsResponse,
   StreamModelsRequest,
   StreamModelsResponse,
 } from './schemas.js';
 
-export type ModelsToServer = GetCatalogRequest | GetSearchIndexRequest | ListModelsRequest | StreamModelsRequest;
-export type ModelsToClient = GetCatalogResponse | GetSearchIndexResponse | ListModelsResponse | StreamModelsResponse;
+export type ModelsToServer = GetCatalogRequest | GetSearchIndexRequest | ListModelsRequest | OverlayServingEndpointsRequest | StreamModelsRequest;
+export type ModelsToClient = GetCatalogResponse | GetSearchIndexResponse | ListModelsResponse | OverlayServingEndpointsResponse | StreamModelsResponse;
 export type ModelsReplies = {
   get_catalog: GetCatalogResponse;
   get_search_index: GetSearchIndexResponse;
   list_models: ListModelsResponse;
+  overlay_serving_endpoints: OverlayServingEndpointsResponse;
   stream_models: StreamModelsResponse;
 };
 

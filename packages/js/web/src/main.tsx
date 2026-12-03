@@ -63,16 +63,14 @@ import {
 import { type ComponentType, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  PUBLISHED_CATALOG_SEARCH_INDEX_URL,
   PUBLISHED_CATALOG_URL,
-  type CatalogClient,
   type CatalogModel,
   type CatalogModelRecord,
-  type CatalogSearchIndexPayload,
   type ModelCatalog as CatalogPayload,
+  type ModelCatalogClient,
   type SourceLink,
+  createModelCatalogClient,
 } from "@dbx-tools/dbx-model-catalog/browser";
-import { createPynectCatalogClient } from "@dbx-tools/dbx-model-catalog/pynect";
 import {
   evaluationVariantLabels,
   reasoningBudgetLabel,
@@ -80,7 +78,6 @@ import {
   type EvaluationVariant,
 } from "./evaluation.js";
 import { columnLabel, defaultColumnVisibility } from "./columns.js";
-import { searchStaticCatalog } from "./search.js";
 import {
   decodeCatalogViewState,
   encodeCatalogViewState,
@@ -318,17 +315,9 @@ function catalogWebSocketUrl() {
   return baseUrl.toString();
 }
 
-async function loadStaticCatalog(): Promise<CatalogPayload> {
-  const response = await fetch(PUBLISHED_CATALOG_URL, { cache: "no-cache" });
-  if (response.ok) return await response.json() as CatalogPayload;
-  throw new Error(`Catalog request failed with ${response.status}`);
-}
-
-async function loadStaticSearchIndex(): Promise<CatalogSearchIndexPayload> {
-  const response = await fetch(PUBLISHED_CATALOG_SEARCH_INDEX_URL, { cache: "no-cache" });
-  if (response.ok) return await response.json() as CatalogSearchIndexPayload;
-  throw new Error(`Search index request failed with ${response.status}`);
-}
+/** Revalidate published catalog downloads instead of serving a stale browser cache. */
+const noCacheFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+  fetch(input, { ...init, cache: "no-cache" })) as typeof fetch;
 
 function searchText(id: string, model: CatalogModel) {
   return [
@@ -801,7 +790,7 @@ function ModelDetails({
 }
 
 function App() {
-  const catalogClient = useRef<CatalogClient | null>(null);
+  const catalogClient = useRef<ModelCatalogClient | null>(null);
   const [legacyModel] = useState(() => new URL(window.location.href).searchParams.get("model") ?? undefined);
   const viewDefaults = useMemo(() => ({ legacyModel }), [legacyModel]);
   const hash = useSyncExternalStore(subscribeToHash, currentHash, emptyHash);
@@ -833,7 +822,6 @@ function App() {
   }, []);
 
   const [catalog, setCatalog] = useState<CatalogPayload | null>(null);
-  const [staticSearchIndex, setStaticSearchIndex] = useState<CatalogSearchIndexPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [searchResult, setSearchResult] = useState<{ query: string; records: CatalogModelRecord[] } | null>(null);
   const [searching, setSearching] = useState(false);
@@ -904,21 +892,19 @@ function App() {
     let active = true;
     const staticCatalog = __DBX_MODEL_CATALOG_WEB_SOURCE__ === "github"
       || window.location.hostname.endsWith(".github.io");
-    const client = staticCatalog ? null : createPynectCatalogClient({ baseUrl: catalogWebSocketUrl() });
-    catalogClient.current = client;
-    const request = client
-      ? client.catalog()
-      : Promise.all([loadStaticCatalog(), loadStaticSearchIndex()]).then(([value, searchIndex]) => {
-          if (active) setStaticSearchIndex(searchIndex);
-          return value;
-        });
-    request
-      .then(value => { if (active) setCatalog(value); })
+    // Static hosting reads the published files; the local explorer pulls them from the Python server.
+    createModelCatalogClient(staticCatalog ? undefined : catalogWebSocketUrl(), { fetch: noCacheFetch })
+      .then(async client => {
+        if (!active) return client.close();
+        catalogClient.current = client;
+        const value = await client.catalog();
+        if (active) setCatalog(value);
+      })
       .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : "Could not load the catalog."); });
     return () => {
       active = false;
-      client?.close();
-      if (catalogClient.current === client) catalogClient.current = null;
+      void catalogClient.current?.close();
+      catalogClient.current = null;
     };
   }, []);
 
@@ -948,11 +934,7 @@ function App() {
       const client = catalogClient.current;
       const request = client
         ? client.list({ query: searchInput.trim(), limit: 1_000 })
-        : Promise.resolve(
-            staticSearchIndex
-              ? searchStaticCatalog(staticSearchIndex, models, searchInput.trim())
-              : models.filter(model => searchText(model.id, model).includes(normalizedSearch)),
-          );
+        : Promise.resolve(models.filter(model => searchText(model.id, model).includes(normalizedSearch)));
       request
         .then(records => {
           if (active) setSearchResult({ query: normalizedSearch, records });
@@ -971,7 +953,7 @@ function App() {
       active = false;
       window.clearTimeout(timeout);
     };
-  }, [catalog, models, normalizedSearch, searchInput, staticSearchIndex]);
+  }, [catalog, models, normalizedSearch, searchInput]);
 
   useEffect(() => {
     setSorting(current => {

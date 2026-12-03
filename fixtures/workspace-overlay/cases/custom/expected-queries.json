@@ -1,0 +1,40 @@
+{
+  "search": {
+    "support agent": [
+      "support-agent",
+      "databricks-gpt-6-1-sol",
+      "databricks-gpt-5-2",
+      "databricks-meta-llama-3-3-70b-instruct",
+      "llama-pt"
+    ],
+    "lensiq detector": []
+  },
+  "filters": [
+    {
+      "filters": {
+        "type": [
+          "chat"
+        ],
+        "limit": null
+      },
+      "ids": [
+        "databricks-claude-sonnet-4-5",
+        "databricks-meta-llama-3-3-70b-instruct",
+        "llama-pt",
+        "databricks-gpt-5-2",
+        "databricks-gpt-6-1-sol",
+        "support-agent"
+      ]
+    }
+  ],
+  "resolve": {
+    "main.agents.support_agent": "support-agent",
+    "fraud_model": null,
+    "main.vision.lensiq_detector": null,
+    "llama-pt": "llama-pt"
+  },
+  "accessible": [
+    "llama-pt",
+    "support-agent"
+  ]
+}

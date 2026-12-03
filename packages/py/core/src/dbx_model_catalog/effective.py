@@ -1,0 +1,350 @@
+"""Effective workspace catalog: normalized live endpoints merged over the public catalog.
+
+The public schema-v16 :class:`ModelCatalog` is unchanged. An
+:class:`EffectiveModelCatalog` wraps a merged ``ModelCatalog`` (records keyed by
+invocable id) with workspace refresh state and per-endpoint access and field
+provenance. Every rule that decides a value comes from
+:data:`WORKSPACE_OVERLAY_RULES`, so the Node port can reproduce the result from
+the same table and the shared fixtures in ``fixtures/workspace-overlay``.
+"""
+
+from __future__ import annotations
+
+import copy
+from collections.abc import Iterable, Mapping
+from enum import StrEnum
+from typing import Any
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+
+from .identity import CatalogIdentityIndex
+from .models import CatalogModel, CatalogModelRecord, ModelCatalog
+from .search import CatalogSearchIndex, CatalogSearchIndexPayload, CatalogSearchQualityScores
+from .serving_endpoints import WorkspaceEndpoint
+from .workspace_rules import (
+    WORKSPACE_OVERLAY_RULES,
+    IdentityCandidateKind,
+    WorkspaceOverlayRules,
+)
+
+EFFECTIVE_CATALOG_CONTRACT_VERSION = WORKSPACE_OVERLAY_RULES.contract_version
+
+
+class WorkspaceRefreshStatus(StrEnum):
+    """Whether, and how currently, workspace enrichment applies."""
+
+    disabled = "disabled"
+    current = "current"
+    stale = "stale"
+    unavailable = "unavailable"
+
+
+class WorkspaceRefresh(BaseModel):
+    """Workspace overlay refresh state for one effective catalog."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: WorkspaceRefreshStatus = Field(
+        description=(
+            "disabled: no workspace connection. current: overlay refreshed within the "
+            "refresh interval. stale: a cached overlay served after a failed refresh. "
+            "unavailable: discovery failed with no eligible cached overlay, so no "
+            "workspace access is claimed."
+        )
+    )
+    workspace: str | None = Field(
+        default=None,
+        description="Normalized workspace identity: id:<workspace id> or host:<host[/path]>.",
+    )
+    persistent: bool = Field(
+        default=False,
+        description="True when the overlay is stored in the shared persistent cache.",
+    )
+    refreshed_at: AwareDatetime | None = Field(
+        default=None, description="When the served endpoint inventory was fetched."
+    )
+    attempted_at: AwareDatetime | None = Field(
+        default=None, description="When the most recent refresh was attempted."
+    )
+    age_seconds: float | None = Field(
+        default=None,
+        ge=0,
+        description="Age of the served inventory when this catalog was built.",
+    )
+    error: str | None = Field(default=None, description="Most recent refresh error.")
+
+
+class FieldOrigin(StrEnum):
+    """Where an effective record field value came from."""
+
+    workspace = "workspace"
+    public = "public"
+    placeholder = "placeholder"
+
+
+class MatchedPublicIdentity(BaseModel):
+    """Public catalog record an endpoint matched, and the endpoint identity that matched it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, description="Public catalog record id.")
+    kind: IdentityCandidateKind
+    value: str = Field(min_length=1, description="Endpoint identity that matched exactly.")
+
+
+class EffectiveEndpoint(WorkspaceEndpoint):
+    """Accessible endpoint: normalized live metadata, public match, and field provenance."""
+
+    match: MatchedPublicIdentity | None = None
+    fields: dict[str, FieldOrigin] = Field(
+        description=(
+            "Origin of each overlay or placeholder field (dotted path). Matched "
+            "records inherit every unlisted field from the public record, attributed "
+            "by the record's sources; placeholder values are schema-required, not facts."
+        )
+    )
+
+
+class EffectiveModelCatalog(BaseModel):
+    """Public catalog merged with one workspace's accessible endpoints."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    contract_version: int
+    catalog: ModelCatalog
+    workspace: WorkspaceRefresh
+    endpoints: dict[str, EffectiveEndpoint] = Field(
+        description=(
+            "Accessible endpoints keyed by invocable endpoint name, which is also "
+            "the record id in catalog.models when the endpoint has a record. An "
+            "unmatched endpoint whose task maps to no catalog type is listed here "
+            "only. Records without an entry are public references not confirmed "
+            "accessible in the workspace."
+        )
+    )
+
+    def is_accessible(self, model_id: str) -> bool:
+        """True when the workspace listed ``model_id`` as an invocable endpoint."""
+        return model_id in self.endpoints
+
+
+def build_effective_catalog(
+    public: ModelCatalog,
+    endpoints: Iterable[WorkspaceEndpoint] = (),
+    *,
+    workspace: WorkspaceRefresh | None = None,
+) -> EffectiveModelCatalog:
+    """Merge normalized endpoints over ``public`` with live-over-public precedence.
+
+    Rules, in order:
+
+    * Endpoints are processed by name; a repeated name keeps its first entry.
+    * An endpoint matches the first of its identity candidates that the public
+      identity index resolves exactly (case-insensitive) or by normalized identity.
+    * A matched endpoint's record copies the public record, then each overlay
+      field the endpoint supplies replaces the public value (origin ``workspace``)
+      and drops ``sources[target]``; omitted fields keep the public value and
+      sources (origin ``public``).
+    * An unmatched endpoint gets a sparse record of placeholders (origin
+      ``placeholder``) overlaid with its live fields, including task-derived type
+      and modalities. An unmatched endpoint whose task maps to no type gets no
+      record (and so no search document): it is listed in ``endpoints`` only,
+      with no field origins, because any type would be invented.
+    * The record id is always the endpoint name. Public order is kept, an endpoint
+      named like a public id replaces that record in place, and other endpoint
+      records follow sorted by name. Public records stay without access claims.
+    * Endpoint identity candidates other than the name become aliases only when
+      the public identity index does not resolve them and no public record or
+      earlier endpoint already claims them (case-insensitive).
+    """
+    rules = WORKSPACE_OVERLAY_RULES
+    refresh = workspace or WorkspaceRefresh(status=WorkspaceRefreshStatus.disabled)
+    index = CatalogIdentityIndex(_records(public))
+    unique: dict[str, WorkspaceEndpoint] = {}
+    for endpoint in endpoints:
+        unique.setdefault(endpoint.name, endpoint)
+    claimed = {
+        identity.lower()
+        for model_id, model in public.models.items()
+        for identity in (model_id, *model.aliases)
+    } | {name.lower() for name in unique}
+
+    overlays: dict[str, EffectiveEndpoint] = {}
+    endpoint_models: dict[str, CatalogModel] = {}
+    for name in sorted(unique):
+        endpoint = unique[name]
+        match = _match(endpoint, index)
+        if match is None and endpoint.type is None:
+            overlays[name] = EffectiveEndpoint(**endpoint.model_dump(), fields={})
+            continue
+        matched = public.models[match.id] if match else None
+        data, fields = _overlay(endpoint, matched, rules)
+        extra = []
+        for candidate in endpoint.identities:
+            key = candidate.value.lower()
+            if (
+                candidate.value != name
+                and key not in claimed
+                and index.resolve(candidate.value) is None
+            ):
+                claimed.add(key)
+                extra.append(candidate.value)
+        own_public = match is not None and match.id == name
+        data["aliases"] = [*(data["aliases"] if own_public else []), *extra]
+        endpoint_models[name] = CatalogModel.model_validate(data)
+        overlays[name] = EffectiveEndpoint(
+            **endpoint.model_dump(), match=match, fields=fields
+        )
+
+    models: dict[str, CatalogModel] = {
+        model_id: endpoint_models.get(model_id, model)
+        for model_id, model in public.models.items()
+    }
+    for name in sorted(endpoint_models):
+        models.setdefault(name, endpoint_models[name])
+    return EffectiveModelCatalog(
+        contract_version=EFFECTIVE_CATALOG_CONTRACT_VERSION,
+        catalog=(
+            ModelCatalog(
+                schema_version=public.schema_version,
+                updated_at=public.updated_at,
+                models=models,
+            )
+            if endpoint_models
+            else public
+        ),
+        workspace=refresh,
+        endpoints=overlays,
+    )
+
+
+def build_effective_search_index(
+    effective: EffectiveModelCatalog,
+    public: ModelCatalog,
+) -> CatalogSearchIndexPayload:
+    """Search documents for every effective record.
+
+    Text fields come from the effective record. Quality scores come from the
+    public index built over ``public``: an unchanged public record keeps its
+    own, an endpoint record inherits its matched public record's, and an
+    unmatched endpoint uses ``runtime_search_quality``.
+    """
+    catalog = effective.catalog
+    public_quality = CatalogSearchIndex.from_catalog(public).quality_scores
+    return effective_search_index(effective, public_quality).payload(
+        catalog_schema_version=catalog.schema_version,
+        updated_at=catalog.updated_at,
+    )
+
+
+def effective_search_index(
+    effective: EffectiveModelCatalog,
+    public_quality: Mapping[str, CatalogSearchQualityScores],
+) -> CatalogSearchIndex:
+    """In-memory search index over effective records with reused public quality."""
+    runtime = CatalogSearchQualityScores(
+        **WORKSPACE_OVERLAY_RULES.runtime_search_quality.model_dump()
+    )
+    quality: dict[str, CatalogSearchQualityScores] = {}
+    for model_id in effective.catalog.models:
+        endpoint = effective.endpoints.get(model_id)
+        if endpoint is not None:
+            source_id = endpoint.match.id if endpoint.match else None
+        else:
+            source_id = model_id
+        quality[model_id] = public_quality.get(source_id or "", runtime)
+    return CatalogSearchIndex(
+        _records(effective.catalog),
+        reference_date=effective.catalog.updated_at.date(),
+        quality=quality,
+    )
+
+
+def _records(catalog: ModelCatalog) -> list[CatalogModelRecord]:
+    return [
+        CatalogModelRecord(id=model_id, **model.model_dump())
+        for model_id, model in catalog.models.items()
+    ]
+
+
+def _match(
+    endpoint: WorkspaceEndpoint, index: CatalogIdentityIndex
+) -> MatchedPublicIdentity | None:
+    for candidate in endpoint.identities:
+        if (resolved := index.resolve(candidate.value)) is not None:
+            return MatchedPublicIdentity(
+                id=resolved.record.id, kind=candidate.kind, value=candidate.value
+            )
+    return None
+
+
+def _overlay(
+    endpoint: WorkspaceEndpoint,
+    matched: CatalogModel | None,
+    rules: WorkspaceOverlayRules,
+) -> tuple[dict[str, Any], dict[str, FieldOrigin]]:
+    fields: dict[str, FieldOrigin] = {}
+    if matched is not None:
+        data = matched.model_dump(mode="json")
+    else:
+        data = {
+            "name": endpoint.name,
+            "aliases": [],
+            "capabilities": {},
+            "tasks": [],
+            "use_cases": [],
+            "availability": {},
+            "price": {},
+            "average_price": {},
+            "sources": {},
+            "notices": [],
+            "rankings": [],
+            "benchmarks": [],
+        }
+        fields["name"] = FieldOrigin.workspace
+        for target, value in rules.placeholders.items():
+            _set(data, target, copy.deepcopy(value))
+            fields[target] = FieldOrigin.placeholder
+    live = endpoint.model_dump(mode="json")
+    for rule in rules.overlay_fields:
+        if rule.unmatched_only and matched is not None:
+            continue
+        value = _get(live, rule.source)
+        if value is not None:
+            _set(data, rule.target, value)
+            data["sources"].pop(rule.target, None)
+            fields[rule.target] = FieldOrigin.workspace
+        elif matched is not None and _get(data, rule.target) is not None:
+            fields[rule.target] = FieldOrigin.public
+    return data, dict(sorted(fields.items()))
+
+
+def _get(data: Mapping[str, Any], path: str) -> Any:
+    node: Any = data
+    for part in path.split("."):
+        if not isinstance(node, Mapping):
+            return None
+        node = node.get(part)
+    return node
+
+
+def _set(data: dict[str, Any], path: str, value: Any) -> None:
+    *parents, leaf = path.split(".")
+    node = data
+    for part in parents:
+        node = node.setdefault(part, {})
+    node[leaf] = value
+
+
+__all__ = [
+    "EFFECTIVE_CATALOG_CONTRACT_VERSION",
+    "EffectiveEndpoint",
+    "EffectiveModelCatalog",
+    "FieldOrigin",
+    "MatchedPublicIdentity",
+    "WorkspaceRefresh",
+    "WorkspaceRefreshStatus",
+    "build_effective_catalog",
+    "build_effective_search_index",
+    "effective_search_index",
+]

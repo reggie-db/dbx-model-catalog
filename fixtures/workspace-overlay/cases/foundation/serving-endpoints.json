@@ -1,0 +1,86 @@
+{
+  "endpoints": [
+    {
+      "name": "databricks-claude-sonnet-4-5",
+      "creator": "system",
+      "creation_timestamp": 1759276800000,
+      "last_updated_timestamp": 1759276800000,
+      "state": {
+        "ready": "READY",
+        "config_update": "NOT_UPDATING"
+      },
+      "config": {
+        "served_entities": [
+          {
+            "name": "databricks-claude-sonnet-4-5",
+            "entity_name": "system.ai.claude-sonnet-4-5",
+            "entity_version": "1",
+            "foundation_model": {
+              "name": "system.ai.claude-sonnet-4-5",
+              "display_name": "Claude Sonnet 4.5",
+              "docs": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models",
+              "description": "Hybrid reasoning model from Anthropic served by Databricks.",
+              "model_class": "claude-sonnet",
+              "ai_gateway_model_profile": {
+                "quality": 0.92,
+                "speed": 0.61,
+                "cost": 0.35
+              }
+            }
+          }
+        ]
+      },
+      "task": "llm/v1/chat",
+      "endpoint_type": "FOUNDATION_MODEL_API",
+      "capabilities": {
+        "function_calling": true
+      },
+      "permission_level": "CAN_QUERY",
+      "tags": []
+    },
+    {
+      "name": "databricks-gemini-3-pro-image",
+      "state": {
+        "ready": "READY",
+        "config_update": "NOT_UPDATING"
+      },
+      "config": {
+        "served_entities": [
+          {
+            "name": "databricks-gemini-3-pro-image",
+            "entity_name": "system.ai.databricks-gemini-3-pro-image",
+            "entity_version": "1",
+            "foundation_model": {
+              "name": "system.ai.databricks-gemini-3-pro-image"
+            }
+          }
+        ]
+      },
+      "task": "llm/v1/chat",
+      "endpoint_type": "FOUNDATION_MODEL_API",
+      "permission_level": "CAN_QUERY"
+    },
+    {
+      "name": "databricks-gte-large-en",
+      "state": {
+        "ready": "NOT_READY",
+        "config_update": "NOT_UPDATING"
+      },
+      "config": {
+        "served_entities": [
+          {
+            "name": "databricks-gte-large-en",
+            "entity_name": "system.ai.gte-large-en",
+            "entity_version": "1",
+            "foundation_model": {
+              "name": "system.ai.gte-large-en",
+              "display_name": "GTE Large (English)"
+            }
+          }
+        ]
+      },
+      "task": "llm/v1/embeddings",
+      "endpoint_type": "FOUNDATION_MODEL_API"
+    }
+  ]
+}

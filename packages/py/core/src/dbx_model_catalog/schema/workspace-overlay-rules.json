@@ -1,0 +1,284 @@
+{
+  "contract_version": 1,
+  "serving_endpoints_path": "/api/2.0/serving-endpoints",
+  "principal": {
+    "path": "/api/2.0/preview/scim/v2/Me",
+    "fields": [
+      "id",
+      "userName"
+    ]
+  },
+  "cache": {
+    "refresh_interval_seconds": 300,
+    "stale_ttl_seconds": 604800
+  },
+  "identity_fields": [
+    {
+      "kind": "endpoint_name",
+      "path": [
+        "name"
+      ]
+    },
+    {
+      "kind": "served_entity",
+      "path": [
+        "config",
+        "served_entities",
+        "*",
+        "entity_name"
+      ]
+    },
+    {
+      "kind": "served_entity",
+      "path": [
+        "config",
+        "served_models",
+        "*",
+        "model_name"
+      ]
+    },
+    {
+      "kind": "foundation_model",
+      "path": [
+        "config",
+        "served_entities",
+        "*",
+        "foundation_model",
+        "name"
+      ]
+    },
+    {
+      "kind": "external_model",
+      "path": [
+        "config",
+        "served_entities",
+        "*",
+        "external_model",
+        "name"
+      ]
+    },
+    {
+      "kind": "external_model",
+      "path": [
+        "config",
+        "served_entities",
+        "*",
+        "external_model"
+      ],
+      "join": [
+        "provider",
+        "name"
+      ]
+    }
+  ],
+  "model_service_prefixes": [
+    "system.ai."
+  ],
+  "display_name_fields": [
+    [
+      "config",
+      "served_entities",
+      "*",
+      "foundation_model",
+      "display_name"
+    ]
+  ],
+  "display_name_tag_keys": [
+    "display_name",
+    "displayName"
+  ],
+  "description_fields": [
+    [
+      "description"
+    ],
+    [
+      "config",
+      "served_entities",
+      "*",
+      "foundation_model",
+      "description"
+    ]
+  ],
+  "family_fields": [
+    [
+      "config",
+      "served_entities",
+      "*",
+      "foundation_model",
+      "model_class"
+    ]
+  ],
+  "profile_fields": [
+    [
+      "config",
+      "served_entities",
+      "*",
+      "foundation_model",
+      "ai_gateway_model_profile"
+    ]
+  ],
+  "profile_keys": [
+    "quality",
+    "speed",
+    "cost"
+  ],
+  "capability_fields": {
+    "function_calling": [
+      "capabilities",
+      "function_calling"
+    ]
+  },
+  "task_types": {
+    "llm/v1/chat": {
+      "type": "chat",
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      }
+    },
+    "llm/v1/completions": {
+      "type": "chat",
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      }
+    },
+    "llm/v1/embeddings": {
+      "type": "embedding",
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "embedding"
+        ]
+      }
+    },
+    "agent/v1/chat": {
+      "type": "chat",
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      }
+    },
+    "agent/v2/chat": {
+      "type": "chat",
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      }
+    },
+    "agent/v1/responses": {
+      "type": "chat",
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      }
+    }
+  },
+  "overlay_fields": [
+    {
+      "target": "name",
+      "source": "display_name"
+    },
+    {
+      "target": "description",
+      "source": "description"
+    },
+    {
+      "target": "family",
+      "source": "family"
+    },
+    {
+      "target": "capabilities.tools",
+      "source": "capabilities.function_calling"
+    },
+    {
+      "target": "type",
+      "source": "type",
+      "unmatched_only": true
+    },
+    {
+      "target": "modalities",
+      "source": "modalities",
+      "unmatched_only": true
+    }
+  ],
+  "placeholders": {
+    "description": "",
+    "type": "chat",
+    "status": "active",
+    "modalities": {
+      "input": [],
+      "output": []
+    },
+    "capabilities.responses": false,
+    "capabilities.apply_patch": false,
+    "capabilities.web_search": false
+  },
+  "runtime_search_quality": {
+    "leaderboard": 50.0,
+    "benchmark": 50.0,
+    "version": 50.0,
+    "freshness": 50.0,
+    "lifecycle": 100.0
+  },
+  "provider_prefixes": [
+    "alibaba",
+    "anthropic",
+    "deepseek",
+    "google",
+    "meta",
+    "moonshot",
+    "openai",
+    "xai",
+    "zhipu"
+  ],
+  "provider_families": [
+    "claude",
+    "deepseek",
+    "gemini",
+    "gemma",
+    "glm",
+    "gpt",
+    "grok",
+    "gte",
+    "bge",
+    "kimi",
+    "llama",
+    "qwen"
+  ],
+  "workspace_identity": {
+    "header_names": [
+      "x-databricks-org-id",
+      "x-databricks-workspace-id"
+    ],
+    "host_patterns": [
+      "^adb-(\\d+)\\.\\d+\\.azuredatabricks\\.net$",
+      "^(\\d+)\\.\\d+\\.gcp\\.databricks\\.com$"
+    ],
+    "query_parameters": [
+      "o"
+    ]
+  }
+}

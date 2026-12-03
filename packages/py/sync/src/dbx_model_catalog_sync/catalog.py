@@ -116,6 +116,9 @@ PUBLISHER_NAMESPACES = {
 }
 
 
+LIMIT_MEMBERS = ("context", "input", "output")
+
+
 @dataclass(frozen=True)
 class CatalogSyncSources:
     models_dev: SyncResult[ModelsDevData]
@@ -750,9 +753,19 @@ def _catalog_model(
     )
     _add_field_sources(
         field_sources,
-        ("open_weights", "release_date", "last_updated", "limits"),
+        ("open_weights", "release_date", "last_updated"),
         [models_dev_source if source else None],
     )
+    limits, limit_sources = _catalog_limits(
+        documented,
+        source,
+        identities,
+        public_data,
+        documentation_url,
+        models_dev_source,
+    )
+    for member, member_sources in limit_sources.items():
+        _add_field_sources(field_sources, (f"limits.{member}", "limits"), member_sources)
     _add_field_sources(
         field_sources,
         ("knowledge_cutoff",),
@@ -784,7 +797,7 @@ def _catalog_model(
         "knowledge_cutoff": source.knowledge.date() if source and source.knowledge else None,
         "modalities": modalities,
         "capabilities": capabilities,
-        "limits": source.limit.model_dump(exclude_none=True) if source else None,
+        "limits": limits or None,
         "rate_limits": rate_limits,
         "latency": latency,
         "tasks": documented.task_types,
@@ -847,6 +860,91 @@ def _catalog_identities(
             if identity.startswith(f"{prefix}-")
         )
     return identities
+
+
+def delegates_provider_limits(
+    documented: DatabricksSupportedModel,
+    source: ModelsDevModel | None,
+) -> bool:
+    """Whether Databricks delegates this model's token limits to its provider.
+
+    Delegated families come from the live supported-models statement (currently
+    "For OpenAI, Google Gemini, and Anthropic models, the context window and maximum
+    output tokens match the values published by the respective model provider").
+    A family names a publisher ("OpenAI") or a publisher plus model family
+    ("Google Gemini"). Open-weight models those publishers release (for example
+    Gemma or GPT OSS) are Databricks-hosted and only use Databricks-documented limits.
+    """
+    if source and source.open_weights:
+        return False
+    publisher = _model_publisher(documented, source)
+    if not publisher:
+        return False
+    tokens = normalize_model_identity(
+        documented.endpoint_name or documented.service_name or documented.name
+    ).split("-")
+    for family in documented.limit_delegations:
+        if family.casefold() == publisher.casefold():
+            return True
+        prefix = f"{publisher} ".casefold()
+        if family.casefold().startswith(prefix):
+            remainder = normalize_model_identity(family[len(prefix):]).split("-")
+            if remainder and all(token in tokens for token in remainder):
+                return True
+    return False
+
+
+def _catalog_limits(
+    documented: DatabricksSupportedModel,
+    source: ModelsDevModel | None,
+    identities: set[str],
+    public_data: DatabricksCatalogData,
+    documentation_url: str,
+    models_dev_source: dict[str, str] | None,
+) -> tuple[dict[str, int], dict[str, list[dict[str, str] | None]]]:
+    """Build token limits member by member; explicit Databricks values override delegated provider values."""
+    limits: dict[str, int] = {}
+    sources: dict[str, list[dict[str, str] | None]] = {}
+    if source and delegates_provider_limits(documented, source):
+        delegation = _source_link(
+            "Databricks supported-models documentation",
+            documentation_url.split("#", 1)[0],
+        )
+        for member in LIMIT_MEMBERS:
+            value = getattr(source.limit, member)
+            if isinstance(value, int) and value > 0:
+                limits[member] = value
+                sources[member] = [models_dev_source, delegation]
+    if documented.context_window:
+        limits["context"] = documented.context_window
+        sources["context"] = [_source_link("Databricks documentation", documentation_url)]
+    output = next(
+        (
+            value
+            for key, value in public_data.output_token_limits.items()
+            if _publisher_stripped(key) & identities
+        ),
+        None,
+    )
+    if output:
+        limits["output"] = output.output
+        sources["output"] = [
+            _source_link("Databricks output-token limit documentation", output.source_url)
+        ]
+    if "input" in limits and limits["input"] > limits.get("context", limits["input"]):
+        # A Databricks context below the provider input limit invalidates that input.
+        del limits["input"], sources["input"]
+    return limits, sources
+
+
+def _publisher_stripped(value: str) -> set[str]:
+    identity = normalize_model_identity(value)
+    values = {identity}
+    for publisher in PUBLISHER_NAMESPACES.values():
+        prefix = f"{normalize_model_identity(publisher)}-"
+        if identity.startswith(prefix):
+            values.add(identity.removeprefix(prefix))
+    return values
 
 
 def _model_type(

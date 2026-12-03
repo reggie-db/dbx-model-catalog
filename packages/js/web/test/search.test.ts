@@ -1,29 +1,27 @@
 import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
-import type {
-  CatalogModelRecord,
-  CatalogSearchIndexPayload,
-  ModelCatalog,
+import {
+  type CatalogSearchIndexPayload,
+  type ModelCatalog,
+  createModelCatalogClient,
 } from "@dbx-tools/dbx-model-catalog/browser";
-import { searchStaticCatalog } from "../src/search.js";
 
-const catalogPath = fileURLToPath(new URL("../catalog.json", import.meta.url));
-const searchIndexPath = fileURLToPath(new URL("../search-index.json", import.meta.url));
-const catalog = await Bun.file(catalogPath).json() as ModelCatalog;
-const index = await Bun.file(searchIndexPath).json() as CatalogSearchIndexPayload;
-const models: CatalogModelRecord[] = Object.entries(catalog.models).map(([id, model]) => ({
-  ...model,
-  id,
-}));
+const catalog = await Bun.file(fileURLToPath(new URL("../catalog.json", import.meta.url))).json() as ModelCatalog;
+const searchIndex = await Bun.file(
+  fileURLToPath(new URL("../search-index.json", import.meta.url)),
+).json() as CatalogSearchIndexPayload;
+// The explorer searches through the same client whether the catalog came from GitHub or the server.
+await using client = await createModelCatalogClient(catalog, { searchIndex });
+const top = async (query: string) => (await client.list({ query, limit: 1_000 }))[0]?.id;
 
-test("ranks broad family searches with Python-owned quality signals", () => {
-  expect(searchStaticCatalog(index, models, "gpt")[0]?.id).toBe("databricks-gpt-6-1-sol");
+test("ranks broad family searches with Python-owned quality signals", async () => {
+  expect(await top("gpt")).toBe("databricks-gpt-6-1-sol");
 });
 
-test("uses explicit versions before quality tie breakers", () => {
-  expect(searchStaticCatalog(index, models, "openai 6-1")[0]?.id).toBe("databricks-gpt-6-1-sol");
+test("uses explicit versions before quality tie breakers", async () => {
+  expect(await top("openai 6-1")).toBe("databricks-gpt-6-1-sol");
 });
 
-test("returns fuzzy matches when strict token retrieval misses", () => {
-  expect(searchStaticCatalog(index, models, "claud sonet")[0]?.id).toBe("databricks-claude-sonnet-5-5");
+test("returns fuzzy matches when strict token retrieval misses", async () => {
+  expect(await top("claud sonet")).toBe("databricks-claude-sonnet-5-5");
 });

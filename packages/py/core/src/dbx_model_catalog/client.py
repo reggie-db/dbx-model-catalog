@@ -1,16 +1,27 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+import os
+import threading
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Literal, TypeAlias
+from types import TracebackType
+from typing import Literal, Self, TypeAlias, TypedDict, Unpack
 from urllib.request import urlopen
 
 import brotli
 from diskcache import Cache
 from platformdirs import user_cache_path
 
+from .effective import (
+    EffectiveModelCatalog,
+    WorkspaceRefresh,
+    build_effective_catalog,
+    effective_search_index,
+)
 from .filters import CatalogFilters
+from .identity import CatalogIdentityIndex, CatalogIdentityMatch
 from .models import MODEL_CATALOG_SCHEMA_VERSION, CatalogModelRecord, ModelCatalog
 from .query import CatalogQuery, CatalogQueryOptions, query_catalog_records
 from .search import (
@@ -18,11 +29,21 @@ from .search import (
     CatalogSearchIndexPayload,
     CatalogSearchResult,
 )
+from .workspace import (
+    ModelServingClientOption,
+    ModelServingConnector,
+    WorkspaceCacheOptions,
+    WorkspaceOverlaySession,
+)
 
 CatalogPayloadEncoding: TypeAlias = Literal["brotli", "json"]
 CatalogFetch: TypeAlias = Callable[[str], bytes]
 CatalogPayloadDecoder: TypeAlias = Callable[[bytes, CatalogPayloadEncoding], str]
 CatalogCacheDirectory: TypeAlias = str | Path
+ModelCatalogSourceKind: TypeAlias = Literal["published", "url", "websocket", "file", "memory"]
+ModelCatalogSourceInput: TypeAlias = (
+    str | os.PathLike[str] | bytes | bytearray | ModelCatalog | Mapping[str, object]
+)
 
 PUBLISHED_CATALOG_BASE_URL = (
     "https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/"
@@ -37,25 +58,104 @@ PUBLISHED_CATALOG_URL = f"{PUBLISHED_CATALOG_SCHEMA_URL}/catalog.json"
 PUBLISHED_CATALOG_CACHE_TTL = 3600.0
 
 
+class WorkspaceOptions(TypedDict, total=False):
+    """Optional workspace enrichment through one ``model_serving_client``."""
+
+    model_serving_client: ModelServingClientOption | None
+    workspace_cache: WorkspaceCacheOptions | None
+
+
+@dataclass(frozen=True)
+class ModelCatalogSource:
+    """Where a client's public catalog came from."""
+
+    kind: ModelCatalogSourceKind
+    location: str | None = None
+    """Catalog URL or resolved file path; ``None`` for an in-memory catalog."""
+
+
+@dataclass(frozen=True)
+class _CatalogView:
+    effective: EffectiveModelCatalog
+    records: list[CatalogModelRecord]
+    search_index: CatalogSearchIndex
+    identities: CatalogIdentityIndex
+
+
 class ModelCatalogClient:
-    def __init__(self, catalog: ModelCatalog) -> None:
-        self.catalog = catalog
-        self._records = [
-            CatalogModelRecord(id=model_id, **model.model_dump())
-            for model_id, model in catalog.models.items()
-        ]
-        self._search_index = CatalogSearchIndex(
-            self._records,
+    """Read, filter, query, and search the public or workspace-effective catalog.
+
+    Without workspace options the client serves the public catalog and makes no
+    workspace request. With ``model_serving_client`` (a ``databricks.sdk``
+    ``WorkspaceClient``, a :class:`ModelServingConnection` or mapping, or a
+    zero-argument callable returning one) it lazily lists the workspace's
+    Serving Endpoints on first read, merges them over the public catalog, and
+    refreshes the overlay on the configured schedule.
+    """
+
+    def __init__(
+        self,
+        catalog: ModelCatalog,
+        *,
+        model_serving_client: ModelServingClientOption | None = None,
+        workspace_cache: WorkspaceCacheOptions | None = None,
+    ) -> None:
+        connector = (
+            None
+            if model_serving_client is None
+            else ModelServingConnector.from_option(model_serving_client)
+        )
+        self.public_catalog = catalog
+        self._source = ModelCatalogSource("memory")
+        self._public_index = CatalogSearchIndex(
+            _catalog_records(catalog),
             reference_date=catalog.updated_at.date(),
         )
+        self._workspace = (
+            WorkspaceOverlaySession(connector, workspace_cache) if connector is not None else None
+        )
+        self._view_lock = threading.Lock()
+        self._view = self._build_view(build_effective_catalog(catalog))
+        self._view_refresh: WorkspaceRefresh | None = None
+
+    def _build_view(self, effective: EffectiveModelCatalog) -> _CatalogView:
+        records = _catalog_records(effective.catalog)
+        search_index = (
+            self._public_index
+            if not effective.endpoints
+            else effective_search_index(effective, self._public_index.quality_scores)
+        )
+        return _CatalogView(effective, records, search_index, CatalogIdentityIndex(records))
+
+    def _current(self, *, force: bool = False) -> _CatalogView:
+        if self._workspace is None:
+            return self._view
+        endpoints, refresh = self._workspace.load(force=force)
+        with self._view_lock:
+            if self._view_refresh is not refresh:
+                self._view = self._build_view(
+                    build_effective_catalog(
+                        self.public_catalog, endpoints or (), workspace=refresh
+                    )
+                )
+                self._view_refresh = refresh
+            return self._view
 
     @classmethod
-    def from_catalog(cls, value: ModelCatalog | Mapping[str, object]) -> ModelCatalogClient:
-        return cls(ModelCatalog.model_validate(value))
+    def from_catalog(
+        cls,
+        value: ModelCatalog | Mapping[str, object],
+        **options: Unpack[WorkspaceOptions],
+    ) -> ModelCatalogClient:
+        return cls(ModelCatalog.model_validate(value), **options)
 
     @classmethod
-    def from_json(cls, value: str | bytes) -> ModelCatalogClient:
-        return cls(ModelCatalog.model_validate_json(value))
+    def from_json(
+        cls,
+        value: str | bytes,
+        **options: Unpack[WorkspaceOptions],
+    ) -> ModelCatalogClient:
+        return cls(ModelCatalog.model_validate_json(value), **options)
 
     @classmethod
     def from_brotli(
@@ -63,9 +163,10 @@ class ModelCatalogClient:
         value: bytes,
         *,
         decode: CatalogPayloadDecoder | None = None,
+        **options: Unpack[WorkspaceOptions],
     ) -> ModelCatalogClient:
         decoder = decode or decode_catalog_payload
-        return cls.from_json(decoder(value, "brotli"))
+        return cls.from_json(decoder(value, "brotli"), **options)
 
     @classmethod
     def from_url(
@@ -74,12 +175,42 @@ class ModelCatalogClient:
         *,
         fetch: CatalogFetch | None = None,
         decode: CatalogPayloadDecoder | None = None,
+        **options: Unpack[WorkspaceOptions],
     ) -> ModelCatalogClient:
+        _validate_model_serving_client(options)
         payload = (fetch or fetch_catalog)(url)
+        client = cls._from_payload(payload, decode, **options)
+        client._source = ModelCatalogSource("url", url)
+        return client
+
+    @classmethod
+    def from_file(
+        cls,
+        path: str | os.PathLike[str],
+        *,
+        decode: CatalogPayloadDecoder | None = None,
+        **options: Unpack[WorkspaceOptions],
+    ) -> ModelCatalogClient:
+        """Read a JSON or Brotli catalog file."""
+        _validate_model_serving_client(options)
+        resolved = Path(path).expanduser().resolve()
+        client = cls._from_payload(resolved.read_bytes(), decode, **options)
+        client._source = ModelCatalogSource("file", str(resolved))
+        return client
+
+    @classmethod
+    def _from_payload(
+        cls,
+        payload: bytes,
+        decode: CatalogPayloadDecoder | None = None,
+        **options: Unpack[WorkspaceOptions],
+    ) -> ModelCatalogClient:
         encoding: CatalogPayloadEncoding = (
             "json" if _looks_like_json(payload) else "brotli"
         )
-        return cls.from_json((decode or decode_catalog_payload)(payload, encoding))
+        return cls.from_json(
+            (decode or decode_catalog_payload)(payload, encoding), **options
+        )
 
     @classmethod
     def from_published(
@@ -91,7 +222,9 @@ class ModelCatalogClient:
         cache_ttl: float = PUBLISHED_CATALOG_CACHE_TTL,
         fetch: CatalogFetch | None = None,
         decode: CatalogPayloadDecoder | None = None,
+        **options: Unpack[WorkspaceOptions],
     ) -> ModelCatalogClient:
+        _validate_model_serving_client(options)
         payload = fetch_published_catalog(
             url,
             refresh=refresh,
@@ -99,41 +232,86 @@ class ModelCatalogClient:
             cache_ttl=cache_ttl,
             fetch=fetch,
         )
-        encoding: CatalogPayloadEncoding = (
-            "json" if _looks_like_json(payload) else "brotli"
-        )
-        return cls.from_json((decode or decode_catalog_payload)(payload, encoding))
+        client = cls._from_payload(payload, decode, **options)
+        client._source = ModelCatalogSource("published", url)
+        return client
+
+    @property
+    def source(self) -> ModelCatalogSource:
+        """Where the public catalog was loaded from."""
+        return self._source
+
+    def catalog(self) -> ModelCatalog:
+        """The effective catalog: public records plus accessible workspace endpoints."""
+        return self._current().effective.catalog
+
+    def effective_catalog(self) -> EffectiveModelCatalog:
+        """Merged records with workspace refresh state, access, and field provenance."""
+        return self._current().effective
+
+    def workspace_status(self) -> WorkspaceRefresh:
+        """Workspace refresh state of the served effective catalog."""
+        return self._current().effective.workspace
+
+    def is_accessible(self, model_id: str) -> bool:
+        """True when the connected workspace listed ``model_id`` as an endpoint."""
+        return self._current().effective.is_accessible(model_id)
+
+    def refresh_workspace(self) -> WorkspaceRefresh:
+        """Refresh this workspace and principal's overlay now; failures are reported, not raised."""
+        return self._current(force=True).effective.workspace
+
+    def evict_workspace(self, *, all: bool = False) -> None:  # noqa: A002
+        """Drop this workspace and principal's cached overlay, or every cached overlay with ``all``."""
+        if self._workspace is not None:
+            self._workspace.evict(all_entries=all)
+
+    def close(self) -> None:
+        """Wait for an in-flight workspace refresh."""
+        if self._workspace is not None:
+            self._workspace.settle()
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        self.close()
 
     @property
     def schema_version(self) -> int:
-        return self.catalog.schema_version
+        return self.public_catalog.schema_version
 
     @property
     def updated_at(self) -> datetime:
-        return self.catalog.updated_at
+        return self.public_catalog.updated_at
 
     @property
     def size(self) -> int:
-        return len(self.catalog.models)
+        return len(self.catalog().models)
 
-    @property
     def search_index(self) -> CatalogSearchIndexPayload:
-        return self._search_index.payload(
-            catalog_schema_version=self.catalog.schema_version,
-            updated_at=self.catalog.updated_at,
+        return self._current().search_index.payload(
+            catalog_schema_version=self.public_catalog.schema_version,
+            updated_at=self.public_catalog.updated_at,
         )
 
-    def get(self, model_id: str) -> CatalogModelRecord | None:
-        model = self.catalog.models.get(model_id)
-        if model is None:
-            return None
-        return CatalogModelRecord(id=model_id, **model.model_dump())
+    def get(self, identity: str) -> CatalogModelRecord | None:
+        """The record an id, alias, or normalized identity resolves to; never fuzzy."""
+        match = self.resolve(identity)
+        return None if match is None else match.record
+
+    def resolve(self, identity: str) -> CatalogIdentityMatch | None:
+        """Resolve an id, alias, or normalized identity exactly; never fuzzy."""
+        return self._current().identities.resolve(identity)
 
     def all(self) -> list[CatalogModelRecord]:
-        return self.list()
-
-    def list(self) -> list[CatalogModelRecord]:
-        return list(self._records)
+        """Every effective record, in catalog order."""
+        return list(self._current().records)
 
     def query(
         self,
@@ -142,10 +320,11 @@ class ModelCatalogClient:
     ) -> list[CatalogModelRecord]:
         return query_catalog_records(self.all(), expression, options)
 
-    def filter(
+    def list(
         self,
         filters: CatalogFilters | Mapping[str, object] | None = None,
     ) -> list[CatalogModelRecord]:
+        """Records matching ``filters``, ranked by ``query`` or sorted by name; 50 by default."""
         parsed = CatalogFilters.model_validate(filters or {})
         clauses: list[dict[str, object]] = []
         if parsed.status:
@@ -176,11 +355,12 @@ class ModelCatalogClient:
             if len(clauses) == 1
             else {"$and": clauses}
         )
-        records = self.query(expression)
+        view = self._current()
+        records = query_catalog_records(list(view.records), expression)
         if parsed.query:
             return [
                 result.record
-                for result in self._search_index.search(
+                for result in view.search_index.search(
                     parsed.query,
                     limit=parsed.limit,
                     record_ids={record.id for record in records},
@@ -189,13 +369,60 @@ class ModelCatalogClient:
         records.sort(key=lambda record: (record.name.casefold(), record.id.casefold()))
         return records if parsed.limit is None else records[: parsed.limit]
 
+    def stream(
+        self,
+        filters: CatalogFilters | Mapping[str, object] | None = None,
+    ) -> Iterator[CatalogModelRecord]:
+        """Iterate the records :meth:`list` returns."""
+        yield from self.list(filters)
+
     def search(
         self,
         query: str,
-        *,
         limit: int | None = 50,
     ) -> list[CatalogSearchResult]:
-        return self._search_index.search(query, limit=limit)
+        return self._current().search_index.search(query, limit=limit)
+
+
+def create_model_catalog_client(
+    source: ModelCatalogSourceInput | None = None,
+    *,
+    model_serving_client: ModelServingClientOption | None = None,
+    workspace_cache: WorkspaceCacheOptions | None = None,
+    fetch: CatalogFetch | None = None,
+) -> ModelCatalogClient:
+    """Create a catalog client from any source.
+
+    ``None`` loads the published catalog (or the file named by ``DBX_MODEL_CATALOG_PATH``), an
+    ``http(s)`` URL downloads one, a path reads a JSON or Brotli file, ``bytes`` are JSON or
+    Brotli, and a :class:`ModelCatalog` (or mapping) is used as is. ``ws://`` and ``wss://``
+    sources are Node-only. With ``model_serving_client`` every read serves the
+    workspace-effective catalog, whatever the source.
+    """
+    options: WorkspaceOptions = {
+        "model_serving_client": model_serving_client,
+        "workspace_cache": workspace_cache,
+    }
+    if source is None:
+        configured = os.environ.get("DBX_MODEL_CATALOG_PATH", "").strip()
+        if configured:
+            return ModelCatalogClient.from_file(configured, **options)
+        return ModelCatalogClient.from_published(fetch=fetch, **options)
+    if isinstance(source, (bytes, bytearray)):
+        _validate_model_serving_client(options)
+        return ModelCatalogClient._from_payload(bytes(source), **options)
+    if isinstance(source, (ModelCatalog, Mapping)):
+        return ModelCatalogClient.from_catalog(source, **options)
+    location = os.fspath(source)
+    scheme = location.split(":", 1)[0].lower() if "://" in location else ""
+    if scheme in {"ws", "wss"}:
+        raise ValueError(
+            "WebSocket catalog sources are only supported by the Node client; "
+            "pass an http(s) URL, a file path, bytes, or a ModelCatalog"
+        )
+    if scheme in {"http", "https"}:
+        return ModelCatalogClient.from_url(location, fetch=fetch, **options)
+    return ModelCatalogClient.from_file(location, **options)
 
 
 def fetch_catalog(url: str) -> bytes:
@@ -231,6 +458,19 @@ def published_catalog_cache_directory(
     return user_cache_path("dbx-model-catalog") / "published-catalog"
 
 
+def _validate_model_serving_client(options: WorkspaceOptions) -> None:
+    """Reject an unusable ``model_serving_client`` before any download."""
+    if (source := options.get("model_serving_client")) is not None:
+        ModelServingConnector.from_option(source)
+
+
+def _catalog_records(catalog: ModelCatalog) -> list[CatalogModelRecord]:
+    return [
+        CatalogModelRecord(id=model_id, **model.model_dump())
+        for model_id, model in catalog.models.items()
+    ]
+
+
 def decode_catalog_payload(payload: bytes, encoding: CatalogPayloadEncoding) -> str:
     decoded = payload if encoding == "json" else brotli.decompress(payload)
     return decoded.decode("utf-8")
@@ -246,7 +486,12 @@ __all__ = [
     "CatalogPayloadDecoder",
     "CatalogPayloadEncoding",
     "ModelCatalogClient",
+    "ModelCatalogSource",
+    "ModelCatalogSourceInput",
+    "ModelCatalogSourceKind",
+    "create_model_catalog_client",
     "PUBLISHED_CATALOG_BASE_URL",
+    "WorkspaceOptions",
     "PUBLISHED_CATALOG_CACHE_TTL",
     "PUBLISHED_CATALOG_URL",
     "decode_catalog_payload",

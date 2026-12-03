@@ -17,6 +17,9 @@ dependencies = [
   "rapidfuzz>=3.14,<4",
 ]
 
+[project.optional-dependencies]
+workspace = ["databricks-sdk>=0.40,<1"]
+
 [dependency-groups]
 dev = ["pytest>=8.4,<9"]
 

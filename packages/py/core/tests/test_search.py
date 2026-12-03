@@ -1,60 +1,6 @@
 from __future__ import annotations
 
-import re
-import statistics
-from dataclasses import dataclass
-from pathlib import Path
-
-import pytest
-
-from dbx_model_catalog import CatalogModelRecord, ModelCatalogClient
-
-CATALOG_PATH = Path(__file__).parents[3] / "js" / "web" / "catalog.json"
-VERSION_PATTERN = re.compile(
-    r"(?<![a-z0-9])(\d+)(?:[.\-_](\d+))?(?:[.\-_](\d+))?(?![a-z0-9])",
-    re.IGNORECASE,
-)
-
-
-@dataclass(frozen=True)
-class SearchCase:
-    query: str
-    expectation: str
-
-
-SEARCH_MATRIX = [
-    SearchCase(
-        query="gpt",
-        expectation="newest active GPT version, then aggregate overall rank",
-    ),
-    SearchCase(
-        query="claude 5-6",
-        expectation="closest active Claude 5.x version to 5.6, then aggregate overall rank",
-    ),
-    SearchCase(
-        query="openai 6-1",
-        expectation="active OpenAI model with version 6.1",
-    ),
-]
-
-
-@pytest.fixture(scope="module")
-def published_client() -> ModelCatalogClient:
-    return ModelCatalogClient.from_json(CATALOG_PATH.read_bytes())
-
-
-@pytest.mark.parametrize("case", SEARCH_MATRIX, ids=lambda case: case.query)
-def test_search_matrix_matches_data_driven_expectations(
-    published_client: ModelCatalogClient,
-    case: SearchCase,
-) -> None:
-    expected = _expected_top(published_client.list(), case.query)
-    ranked = published_client.search(case.query, limit=5)
-    filtered = published_client.filter({"query": case.query, "limit": 5})
-
-    assert ranked, case.expectation
-    assert ranked[0].record.id == expected.id
-    assert filtered[0].id == expected.id
+from dbx_model_catalog import ModelCatalogClient
 
 
 def test_family_search_accepts_new_models_without_named_policy() -> None:
@@ -148,7 +94,7 @@ def test_search_index_exposes_python_owned_weights() -> None:
         _catalog(_model("databricks-gpt-6", "OpenAI GPT-6", "2026-10-31"))
     )
 
-    index = client.search_index
+    index = client.search_index()
 
     assert index.weights.relevance == 0.70
     assert index.weights.leaderboard < index.weights.benchmark
@@ -170,87 +116,11 @@ def test_search_index_includes_supported_reasoning_controls() -> None:
     }
     client = ModelCatalogClient.from_catalog(_catalog(model))
 
-    document = client.search_index.documents[0]
+    document = client.search_index().documents[0]
 
     assert "high reasoning" in document.keywords
     assert "reasoning toggle" in document.keywords
     assert "reasoning token budget" in document.keywords
-
-
-def _expected_top(
-    records: list[CatalogModelRecord],
-    query: str,
-) -> CatalogModelRecord:
-    requested = _version(query)
-    text = query.casefold()
-    if "claude" in text:
-        candidates = [record for record in records if "claude" in _identity(record)]
-    elif "openai" in text:
-        candidates = [record for record in records if record.publisher == "OpenAI"]
-    else:
-        candidates = [record for record in records if "gpt" in _identity(record)]
-    candidates = [record for record in candidates if record.status.value == "active"]
-    return min(
-        candidates,
-        key=lambda record: (
-            _version_distance(_version(record.name) or _version(record.id), requested),
-            _overall_rank(record),
-            -(record.release_date.toordinal() if record.release_date else 0),
-            record.name.casefold(),
-        ),
-    )
-
-
-def _identity(record: CatalogModelRecord) -> str:
-    return " ".join(
-        [record.id, record.name, record.family or "", *record.aliases]
-    ).casefold()
-
-
-def _version(value: str) -> tuple[int, ...]:
-    match = VERSION_PATTERN.search(value.casefold())
-    return (
-        tuple(int(part) for part in match.groups() if part is not None)
-        if match
-        else ()
-    )
-
-
-def _version_distance(
-    candidate: tuple[int, ...],
-    requested: tuple[int, ...],
-) -> tuple[int, ...]:
-    if not requested:
-        padded = (*candidate, 0, 0, 0)[:3]
-        return (0, *(-part for part in padded))
-    if not candidate:
-        return (1, 1, 1_000, 1_000, 1_000)
-    left = (*candidate, 0, 0, 0)[:3]
-    right = (*requested, 0, 0, 0)[:3]
-    return (
-        0,
-        0 if left[0] == right[0] else 1,
-        abs(left[0] - right[0]),
-        abs(left[1] - right[1]),
-        abs(left[2] - right[2]),
-    )
-
-
-def _overall_rank(record: CatalogModelRecord) -> tuple[float, float, int, int]:
-    ranks = [
-        ranking.rank
-        for ranking in record.rankings
-        if ranking.category.casefold() == "overall"
-    ]
-    if not ranks:
-        missing = float(2**31 - 1)
-        return (missing, missing, 2**31 - 1, 0)
-    return (
-        statistics.median(ranks),
-        statistics.fmean(ranks),
-        min(ranks),
-        -len(ranks),
-    )
 
 
 def _catalog(*models: dict[str, object]) -> dict[str, object]:

@@ -1,0 +1,87 @@
+[
+  {
+    "name": "fraud-scorer",
+    "state": "NOT_READY",
+    "source": "custom",
+    "capabilities": {},
+    "identities": [
+      {
+        "kind": "endpoint_name",
+        "value": "fraud-scorer"
+      },
+      {
+        "kind": "served_entity",
+        "value": "fraud_model"
+      }
+    ]
+  },
+  {
+    "name": "lensiq-detector",
+    "state": "READY",
+    "source": "custom",
+    "capabilities": {},
+    "identities": [
+      {
+        "kind": "endpoint_name",
+        "value": "lensiq-detector"
+      },
+      {
+        "kind": "served_entity",
+        "value": "main.vision.lensiq_detector"
+      }
+    ]
+  },
+  {
+    "name": "llama-pt",
+    "task": "llm/v1/chat",
+    "type": "chat",
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "state": "READY",
+    "source": "custom",
+    "capabilities": {},
+    "identities": [
+      {
+        "kind": "endpoint_name",
+        "value": "llama-pt"
+      },
+      {
+        "kind": "model_service",
+        "value": "system.ai.meta-llama-3-3-70b-instruct"
+      }
+    ]
+  },
+  {
+    "name": "support-agent",
+    "description": "Customer support agent",
+    "task": "agent/v1/responses",
+    "type": "chat",
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "state": "READY",
+    "source": "custom",
+    "capabilities": {},
+    "identities": [
+      {
+        "kind": "endpoint_name",
+        "value": "support-agent"
+      },
+      {
+        "kind": "served_entity",
+        "value": "main.agents.support_agent"
+      }
+    ]
+  }
+]

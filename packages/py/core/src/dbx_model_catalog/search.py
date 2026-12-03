@@ -4,6 +4,7 @@ import math
 import re
 import statistics
 import unicodedata
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Literal
@@ -156,14 +157,23 @@ class CatalogSearchIndex:
         records: list[CatalogModelRecord],
         *,
         reference_date: date | None = None,
+        quality: Mapping[str, CatalogSearchQualityScores] | None = None,
     ) -> None:
+        """Index ``records``; ``quality`` supplies precomputed scores by record id."""
         self._records = tuple(_index_record(record) for record in records)
         self._reference_date = reference_date or _reference_date(self._records)
         self._family_versions = _family_versions(self._records)
         self._freshness_range = _freshness_range(self._records)
+        supplied = quality or {}
         self._quality_scores = {
-            indexed.record.id: self._quality_for(indexed) for indexed in self._records
+            indexed.record.id: supplied.get(indexed.record.id) or self._quality_for(indexed)
+            for indexed in self._records
         }
+
+    @property
+    def quality_scores(self) -> dict[str, CatalogSearchQualityScores]:
+        """Query-independent quality scores by record id."""
+        return dict(self._quality_scores)
 
     @classmethod
     def from_catalog(cls, catalog: ModelCatalog) -> CatalogSearchIndex:
@@ -575,7 +585,7 @@ def _family_versions(
 ) -> dict[str, tuple[tuple[int, ...], ...]]:
     grouped: dict[str, set[tuple[int, ...]]] = {}
     for indexed in records:
-        family = _normalize(indexed.record.family or "")
+        family = _family_root(indexed.record.family)
         if family and indexed.version:
             grouped.setdefault(family, set()).add(indexed.version)
     return {
@@ -584,11 +594,17 @@ def _family_versions(
     }
 
 
+def _family_root(family: str | None) -> str:
+    """Leading family token, so variants (``gpt-sol``, ``claude-opus``) rank on one version line."""
+    tokens = _normalize(family or "").split()
+    return tokens[0] if tokens else ""
+
+
 def _family_version_score(
     indexed: _IndexedRecord,
     family_versions: dict[str, tuple[tuple[int, ...], ...]],
 ) -> float:
-    family = _normalize(indexed.record.family or "")
+    family = _family_root(indexed.record.family)
     versions = family_versions.get(family, ())
     if not indexed.version or len(versions) < 2:
         return _NEUTRAL_SCORE

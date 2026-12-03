@@ -2,50 +2,126 @@ import type {
   CatalogFilters,
   CatalogModelRecord,
   CatalogSearchIndexPayload,
+  EffectiveModelCatalog,
   ModelCatalog,
+  WorkspaceRefresh,
 } from "./_generated/schemas.js";
-import type { CatalogClient } from "./types.js";
-import { createModelCatalogIndex } from "./catalog-index.js";
-import { filterCatalogRecords } from "./filter.js";
+import type { ModelCatalogClient, ModelCatalogSource } from "./types.js";
+import { ModelCatalogIndex } from "./catalog-index.js";
+import { buildEffectiveCatalog, buildEffectiveSearchIndex, isEffectiveModelAccessible } from "./effective.js";
+import type { ModelServingConnector } from "./workspace-connection.js";
+import {
+  type WorkspaceCacheOptions,
+  type WorkspaceOverlayState,
+  WorkspaceOverlaySession,
+} from "./workspace-overlay.js";
 
-export function createModelCatalogClient(
-  catalog: ModelCatalog,
-  searchIndex: CatalogSearchIndexPayload,
-): CatalogClient {
-  const index = createModelCatalogIndex(catalog, searchIndex);
-  const records: CatalogModelRecord[] = [...index.records];
+interface CatalogView {
+  readonly effective: EffectiveModelCatalog;
+  readonly index: ModelCatalogIndex;
+}
+
+/** Overlay session for a normalized connector, or `undefined` for a public-only client. Internal. */
+export function workspaceOverlay(
+  connector: ModelServingConnector | undefined,
+  cache?: WorkspaceCacheOptions,
+): WorkspaceOverlaySession | undefined {
+  return connector && new WorkspaceOverlaySession(connector, cache);
+}
+
+/** A loaded public catalog, its search index, and where they came from. */
+export interface LoadedCatalog {
+  readonly catalog: ModelCatalog;
+  readonly searchIndex: CatalogSearchIndexPayload;
+  readonly source: ModelCatalogSource;
+}
+
+/**
+ * The effective catalog client over a loaded public catalog and an optional overlay session. Every
+ * source builds this same client, so workspace enrichment works the same for each. Internal.
+ */
+export function createCatalogClient(
+  { catalog, searchIndex, source }: LoadedCatalog,
+  overlay: WorkspaceOverlaySession | undefined,
+): ModelCatalogClient {
+  const publicView = catalogView(buildEffectiveCatalog(catalog), searchIndex);
+  let view = publicView;
+  let state: WorkspaceOverlayState | undefined;
+
+  const current = async (force = false): Promise<CatalogView> => {
+    if (!overlay) return publicView;
+    const next = await overlay.load({ force });
+    if (next !== state) {
+      state = next;
+      view = catalogView(buildEffectiveCatalog(catalog, next.endpoints ?? [], next.refresh), searchIndex);
+    }
+    return view;
+  };
+
+  const close = async (): Promise<void> => {
+    await overlay?.settle();
+  };
 
   return {
+    source,
+
     async catalog(): Promise<ModelCatalog> {
-      return catalog;
+      return (await current()).effective.catalog;
     },
 
     async searchIndex(): Promise<CatalogSearchIndexPayload> {
-      return searchIndex;
+      return (await current()).index.searchIndex;
     },
 
     async list(filters: CatalogFilters = {}): Promise<CatalogModelRecord[]> {
-      return filterCatalogRecords(records, searchIndex, filters);
+      return (await current()).index.list(filters);
     },
 
     async get(identity: string): Promise<CatalogModelRecord | undefined> {
-      return index.resolve(identity)?.record;
+      return (await current()).index.resolve(identity)?.record;
     },
 
     async resolve(identity: string) {
-      return index.resolve(identity);
+      return (await current()).index.resolve(identity);
     },
 
     async search(query: string, limit: number | null = 50) {
-      return index.search(query, limit);
+      return (await current()).index.search(query, limit);
     },
 
     async *stream(filters: CatalogFilters = {}): AsyncGenerator<CatalogModelRecord> {
-      for (const record of filterCatalogRecords(records, searchIndex, filters)) yield record;
+      for (const record of (await current()).index.list(filters)) yield record;
     },
 
-    close(): void {},
+    async effectiveCatalog(): Promise<EffectiveModelCatalog> {
+      return (await current()).effective;
+    },
+
+    async workspaceStatus(): Promise<WorkspaceRefresh> {
+      return (await current()).effective.workspace;
+    },
+
+    async isAccessible(id: string): Promise<boolean> {
+      return isEffectiveModelAccessible((await current()).effective, id);
+    },
+
+    async refreshWorkspace(): Promise<WorkspaceRefresh> {
+      return (await current(true)).effective.workspace;
+    },
+
+    async evictWorkspace(evict: { all?: boolean } = {}): Promise<void> {
+      await overlay?.evict(evict);
+    },
+
+    close,
+
+    [Symbol.asyncDispose]: close,
   };
 }
 
-export { filterCatalogRecords } from "./filter.js";
+function catalogView(effective: EffectiveModelCatalog, publicIndex: CatalogSearchIndexPayload): CatalogView {
+  const searchIndex = Object.keys(effective.endpoints).length
+    ? buildEffectiveSearchIndex(effective, publicIndex)
+    : publicIndex;
+  return { effective, index: new ModelCatalogIndex(effective.catalog, searchIndex) };
+}

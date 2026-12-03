@@ -1,0 +1,35 @@
+{
+  "description": "A private Foundation Model API endpoint absent from the public catalog (GPT 6.3) is keyed by its invocable name, marked workspace-derived, and searchable, alongside a matched public model.",
+  "refresh": {
+    "status": "current",
+    "workspace": "id:1234567890123456",
+    "persistent": true,
+    "refreshed_at": "2026-12-03T18:00:00Z",
+    "attempted_at": "2026-12-03T18:00:00Z",
+    "age_seconds": 0
+  },
+  "search": [
+    "gpt 6.3",
+    "gpt"
+  ],
+  "filters": [
+    {
+      "capability": [
+        "tools"
+      ],
+      "limit": null
+    },
+    {
+      "status": [
+        "active"
+      ],
+      "query": "gpt",
+      "limit": 3
+    }
+  ],
+  "resolve": [
+    "system.ai.gpt-6-3",
+    "databricks-gpt-6-3",
+    "gpt-6.3"
+  ]
+}

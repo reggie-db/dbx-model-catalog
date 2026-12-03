@@ -1,0 +1,9 @@
+{
+  "name": "@dbx-model-catalog/test-client",
+  "private": true,
+  "description": "Polyglot tests proving the Node client matches the Python source of truth",
+  "type": "module",
+  "devDependencies": {
+    "@dbx-model-catalog/test-harness": "workspace:*"
+  }
+}

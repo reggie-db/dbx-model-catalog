@@ -1,5 +1,9 @@
 name: Check
 
+# Validates and builds from the committed catalog artifacts. The container image
+# fetches the catalog from GitHub at runtime. Catalog data is regenerated only
+# by refresh-catalog.yml.
+
 on:
   merge_group:
     types:

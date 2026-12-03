@@ -1,0 +1,32 @@
+{
+  "description": "Foundation Model API endpoints matched by endpoint name: live display name, description, family, and function calling override public values; omitted fields keep public values and sources; task never overrides a matched record's type.",
+  "refresh": {
+    "status": "current",
+    "workspace": "id:1234567890123456",
+    "persistent": true,
+    "refreshed_at": "2026-12-03T18:00:00Z",
+    "attempted_at": "2026-12-03T18:00:00Z",
+    "age_seconds": 0
+  },
+  "search": [
+    "claude sonnet"
+  ],
+  "filters": [
+    {
+      "capability": [
+        "tools"
+      ],
+      "limit": null
+    },
+    {
+      "type": [
+        "embedding"
+      ],
+      "limit": null
+    }
+  ],
+  "resolve": [
+    "system.ai.claude-sonnet-4-5",
+    "databricks-gte-large-en"
+  ]
+}

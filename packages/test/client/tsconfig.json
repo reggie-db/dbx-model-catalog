@@ -1,0 +1,6 @@
+{
+  "extends": "../../js/client/tsconfig.json",
+  "include": [
+    "*.ts"
+  ]
+}

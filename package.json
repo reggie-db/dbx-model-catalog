@@ -4,12 +4,17 @@
   "type": "module",
   "packageManager": "bun@1.4.4",
   "workspaces": [
-    "packages/js/*"
+    "packages/js/*",
+    "packages/test/*"
   ],
   "catalog": {
     "@chanx-js/client": "2.3.2",
     "@databricks/appkit-ui": "0.81.0",
+    "@databricks/sdk-experimental": "0.18.1",
+    "@databricks/sdk-modelserving": "0.55.0",
     "@dbx-tools/ui": "^0.9.210",
+    "env-paths": "^4.0.0",
+    "keyv-file": "5.3.5",
     "@lobehub/icons": "^6.13.0",
     "@metapages/hash-query": "0.11.0",
     "@tanstack/react-table": "^8.21.3",
@@ -35,26 +40,29 @@
   "scripts": {
     "generate": "bun packages/js/client/scripts/generate.ts",
     "release": "bun scripts/release.ts",
-    "typecheck": "bun run typecheck:client && bun run typecheck:web && bun run typecheck:static-server",
+    "typecheck": "bun run typecheck:client && bun run typecheck:web && bun run typecheck:static-server && bun run typecheck:test",
     "typecheck:client": "bun run tsc --noEmit -p packages/js/client/tsconfig.json",
     "typecheck:static-server": "bun run tsc --noEmit -p packages/js/static-server/tsconfig.json",
     "typecheck:web": "bun run tsc --noEmit -p packages/js/web/tsconfig.json",
     "build": "bun run generate && bun run build:client && bun run build:web && uv build --package dbx-model-catalog",
     "build:client": "bun packages/js/client/scripts/build.ts",
     "build:web": "bun packages/js/web/scripts/build.ts",
-    "check": "bun run generate && bun run build:client && uv run --project packages/py/core pytest packages/py/core/tests && uv run --project packages/py/sync pytest packages/py/sync/tests && bun test packages/js/client/test packages/js/web/test packages/js/static-server/test && bun run typecheck && bun run build:web && uv build --package dbx-model-catalog",
+    "test:polyglot": "bun test packages/test",
+    "check": "bun run generate && bun run build:client && uv run --project packages/py/core pytest packages/py/core/tests && uv run --project packages/py/sync pytest packages/py/sync/tests && bun test packages/js/client/test packages/test packages/js/web/test packages/js/static-server/test && bun run typecheck && bun run build:web && uv build --package dbx-model-catalog",
     "container:build": "bash scripts/container-build.sh",
     "container:publish": "bash scripts/container-publish.sh",
     "container:run": "bash scripts/container-run.sh",
     "container:smoke": "bash scripts/container-smoke.sh",
     "container:verify": "bun scripts/container-verify.ts",
     "serve": "bun run generate && bun run build:client && bun run build:web && DBX_MODEL_CATALOG_PATH=packages/js/web/catalog.json uv run --project packages/py/server uvicorn dbx_model_catalog_server.app:app --host 127.0.0.1 --port 8787",
-    "chanx-model-catalog": "bun packages/js/client/src/cli.ts",
+    "dbx-model-catalog": "bun packages/js/client/src/cli.ts",
     "sync": "uv run --project packages/py/sync dbx-model-catalog-sync",
-    "catalog:publish": "uv run --project packages/py/sync dbx-model-catalog-sync --output-directory packages/js/web"
+    "catalog:publish": "uv run --project packages/py/sync dbx-model-catalog-sync --output-directory packages/js/web",
+    "typecheck:test": "bun run tsc --noEmit -p packages/test/harness/tsconfig.json && bun run tsc --noEmit -p packages/test/client/tsconfig.json"
   },
   "devDependencies": {
     "@databricks/appkit-ui": "catalog:",
+    "@dbx-model-catalog/test-harness": "workspace:*",
     "@dbx-tools/ui": "catalog:",
     "@lobehub/icons": "catalog:",
     "@tanstack/react-table": "catalog:",

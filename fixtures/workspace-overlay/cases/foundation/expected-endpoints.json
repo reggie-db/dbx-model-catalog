@@ -1,0 +1,91 @@
+[
+  {
+    "name": "databricks-claude-sonnet-4-5",
+    "display_name": "Claude Sonnet 4.5",
+    "description": "Hybrid reasoning model from Anthropic served by Databricks.",
+    "task": "llm/v1/chat",
+    "type": "chat",
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "state": "READY",
+    "source": "foundation",
+    "family": "claude-sonnet",
+    "capabilities": {
+      "function_calling": true
+    },
+    "profile": {
+      "quality": 0.92,
+      "speed": 0.61,
+      "cost": 0.35
+    },
+    "identities": [
+      {
+        "kind": "endpoint_name",
+        "value": "databricks-claude-sonnet-4-5"
+      },
+      {
+        "kind": "model_service",
+        "value": "system.ai.claude-sonnet-4-5"
+      }
+    ]
+  },
+  {
+    "name": "databricks-gemini-3-pro-image",
+    "task": "llm/v1/chat",
+    "type": "chat",
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "state": "READY",
+    "source": "foundation",
+    "capabilities": {},
+    "identities": [
+      {
+        "kind": "endpoint_name",
+        "value": "databricks-gemini-3-pro-image"
+      },
+      {
+        "kind": "model_service",
+        "value": "system.ai.databricks-gemini-3-pro-image"
+      }
+    ]
+  },
+  {
+    "name": "databricks-gte-large-en",
+    "display_name": "GTE Large (English)",
+    "task": "llm/v1/embeddings",
+    "type": "embedding",
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "embedding"
+      ]
+    },
+    "state": "NOT_READY",
+    "source": "foundation",
+    "capabilities": {},
+    "identities": [
+      {
+        "kind": "endpoint_name",
+        "value": "databricks-gte-large-en"
+      },
+      {
+        "kind": "model_service",
+        "value": "system.ai.gte-large-en"
+      }
+    ]
+  }
+]

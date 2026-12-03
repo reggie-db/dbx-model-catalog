@@ -1,0 +1,64 @@
+[
+  {
+    "name": "team-mistral-large",
+    "display_name": "Mistral Large",
+    "task": "llm/v1/chat",
+    "type": "chat",
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "state": "READY",
+    "source": "external",
+    "capabilities": {},
+    "identities": [
+      {
+        "kind": "endpoint_name",
+        "value": "team-mistral-large"
+      },
+      {
+        "kind": "external_model",
+        "value": "mistral-large-latest"
+      },
+      {
+        "kind": "external_model",
+        "value": "mistral/mistral-large-latest"
+      }
+    ]
+  },
+  {
+    "name": "team-openai-gpt",
+    "description": "Team OpenAI route",
+    "task": "llm/v1/chat",
+    "type": "chat",
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "state": "READY",
+    "source": "external",
+    "capabilities": {},
+    "identities": [
+      {
+        "kind": "endpoint_name",
+        "value": "team-openai-gpt"
+      },
+      {
+        "kind": "external_model",
+        "value": "gpt-5.2"
+      },
+      {
+        "kind": "external_model",
+        "value": "openai/gpt-5.2"
+      }
+    ]
+  }
+]

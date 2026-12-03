@@ -1,68 +1,31 @@
-import type { ClientOptions } from "@chanx-js/client";
+/**
+ * WebSocket catalog transport over the Python server. Internal: `createModelCatalogClient`
+ * imports this module dynamically for `ws://` and `wss://` sources, so the optional `pynect`
+ * and `@chanx-js/client` peers load only then.
+ */
 import { createPynectClient } from "pynect";
 import { models } from "./_generated/channels.js";
-import type {
-  CatalogFilters,
-  CatalogModelRecord,
-  CatalogSearchIndexPayload,
-  ModelCatalog,
-} from "./_generated/schemas.js";
-import type { CatalogClient } from "./types.js";
-import { createModelCatalogIndex, type ModelCatalogIndex } from "./catalog-index.js";
+import type { CatalogSearchIndexPayload, ModelCatalog } from "./_generated/schemas.js";
+import { parseCatalogSearchIndex, parseModelCatalog } from "./validation.js";
 
-export function createPynectCatalogClient(options: ClientOptions): CatalogClient {
-  const connection = createPynectClient(options).connect(models);
-  const requestCatalog = async (): Promise<ModelCatalog> => {
-    await connection.ready({ timeout: 10_000 });
-    return (await connection.request({ action: "get_catalog", payload: {} })).payload;
-  };
-  const requestSearchIndex = async (): Promise<CatalogSearchIndexPayload> => {
-    await connection.ready({ timeout: 10_000 });
-    return (await connection.request({ action: "get_search_index", payload: {} })).payload;
-  };
-  let index: Promise<ModelCatalogIndex> | undefined;
-  const catalogIndex = (): Promise<ModelCatalogIndex> => {
-    index ??= Promise.all([
-      requestCatalog(),
-      requestSearchIndex(),
-    ]).then(([catalog, searchIndex]) => createModelCatalogIndex(catalog, searchIndex));
-    return index;
-  };
-  return {
-    async catalog(): Promise<ModelCatalog> {
-      return requestCatalog();
-    },
+const READY_TIMEOUT_MS = 10_000;
 
-    async searchIndex(): Promise<CatalogSearchIndexPayload> {
-      return requestSearchIndex();
-    },
-
-    async list(filters: CatalogFilters = {}): Promise<CatalogModelRecord[]> {
-      await connection.ready({ timeout: 10_000 });
-      return (await connection.request({ action: "list_models", payload: filters })).payload;
-    },
-
-    async get(identity: string): Promise<CatalogModelRecord | undefined> {
-      return (await catalogIndex()).resolve(identity)?.record;
-    },
-
-    async resolve(identity: string) {
-      return (await catalogIndex()).resolve(identity);
-    },
-
-    async search(query: string, limit: number | null = 50) {
-      return (await catalogIndex()).search(query, limit);
-    },
-
-    async *stream(filters: CatalogFilters = {}): AsyncGenerator<CatalogModelRecord> {
-      await connection.ready({ timeout: 10_000 });
-      for await (const response of connection.request({ action: "stream_models", payload: filters })) {
-        yield response.payload;
-      }
-    },
-
-    close(): void {
-      connection.close();
-    },
-  };
+/** Pull the catalog and its search index from the server, then close the connection. */
+export async function downloadWebSocketCatalog(
+  baseUrl: string,
+): Promise<{ catalog: ModelCatalog; searchIndex: CatalogSearchIndexPayload }> {
+  const connection = createPynectClient({ baseUrl }).connect(models);
+  try {
+    await connection.ready({ timeout: READY_TIMEOUT_MS });
+    const [catalog, searchIndex] = await Promise.all([
+      connection.request({ action: "get_catalog", payload: {} }),
+      connection.request({ action: "get_search_index", payload: {} }),
+    ]);
+    return {
+      catalog: parseModelCatalog(catalog.payload),
+      searchIndex: parseCatalogSearchIndex(searchIndex.payload),
+    };
+  } finally {
+    connection.close();
+  }
 }

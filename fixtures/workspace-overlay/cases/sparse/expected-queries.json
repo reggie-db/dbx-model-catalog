@@ -1,0 +1,25 @@
+{
+  "search": {
+    "mystery": []
+  },
+  "filters": [
+    {
+      "filters": {
+        "capability": [
+          "tools"
+        ],
+        "limit": null
+      },
+      "ids": [
+        "databricks-claude-sonnet-4-5",
+        "databricks-meta-llama-3-3-70b-instruct",
+        "databricks-gpt-5-2",
+        "databricks-gpt-6-1-sol"
+      ]
+    }
+  ],
+  "resolve": {
+    "mystery-endpoint": null
+  },
+  "accessible": []
+}

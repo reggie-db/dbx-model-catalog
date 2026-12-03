@@ -1,0 +1,29 @@
+{
+  "description": "Custom endpoints: a provisioned-throughput endpoint matched by its system.ai served entity, an agent served from a Unity Catalog model, and two task-less endpoints (a Unity Catalog model and a legacy served model) that are accessible but get no catalog record or search document, because no type can be derived from a task.",
+  "refresh": {
+    "status": "current",
+    "workspace": "id:1234567890123456",
+    "persistent": true,
+    "refreshed_at": "2026-12-03T18:00:00Z",
+    "attempted_at": "2026-12-03T18:00:00Z",
+    "age_seconds": 0
+  },
+  "search": [
+    "support agent",
+    "lensiq detector"
+  ],
+  "filters": [
+    {
+      "type": [
+        "chat"
+      ],
+      "limit": null
+    }
+  ],
+  "resolve": [
+    "main.agents.support_agent",
+    "fraud_model",
+    "main.vision.lensiq_detector",
+    "llama-pt"
+  ]
+}

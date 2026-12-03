@@ -1,9 +1,6 @@
 #!/usr/bin/env bun
 
-import type {
-  CatalogFilters,
-} from './browser.js';
-import { connectModelCatalog } from './index.js';
+import { type CatalogFilters, createModelCatalogClient } from './index.js';
 
 type Command = 'catalog' | 'models' | 'model-feed';
 
@@ -26,10 +23,10 @@ function parseArgs(args: string[]): CliOptions {
   const command = args.shift();
   if (command === undefined || command === '--help' || command === '-h') {
     throw new Error(
-      'Usage: bun run chanx-model-catalog <catalog|models|model-feed> [query] '
+      'Usage: bun run dbx-model-catalog <catalog|models|model-feed> [query] '
       + '[--status VALUE] [--type VALUE] [--publisher VALUE] [--task VALUE] '
       + '[--capability VALUE] [--limit NUMBER] '
-      + '[--url https://HOST/catalog.json]',
+      + '[--url https://HOST/catalog.json | ws://HOST:PORT | PATH/catalog.json]',
     );
   }
   if (!['catalog', 'models', 'model-feed'].includes(command)) {
@@ -82,15 +79,15 @@ function numberOption(values: Map<string, string[]>, name: string): number | und
 
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
-  await using session = await connectModelCatalog(options.url);
-  process.stderr.write(`Using ${session.mode} catalog ${session.source}\n`);
+  await using client = await createModelCatalogClient(options.url);
+  process.stderr.write(`Using ${client.source.kind} catalog ${client.source.location ?? ''}\n`);
 
   if (options.command === 'catalog') {
-    process.stdout.write(`${JSON.stringify(await session.client.catalog())}\n`);
+    process.stdout.write(`${JSON.stringify(await client.catalog())}\n`);
   } else if (options.command === 'models') {
-    process.stdout.write(`${JSON.stringify(await session.client.list(options.filters), null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify(await client.list(options.filters), null, 2)}\n`);
   } else {
-    for await (const model of session.client.stream(options.filters)) {
+    for await (const model of client.stream(options.filters)) {
       process.stdout.write(`${JSON.stringify(model)}\n`);
     }
   }

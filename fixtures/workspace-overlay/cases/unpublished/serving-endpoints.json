@@ -1,0 +1,57 @@
+{
+  "endpoints": [
+    {
+      "name": "databricks-gpt-6-3",
+      "state": {
+        "ready": "READY",
+        "config_update": "NOT_UPDATING"
+      },
+      "config": {
+        "served_entities": [
+          {
+            "name": "databricks-gpt-6-3",
+            "entity_name": "system.ai.gpt-6-3",
+            "entity_version": "1",
+            "foundation_model": {
+              "name": "system.ai.gpt-6-3",
+              "display_name": "GPT 6.3",
+              "description": "Private preview of OpenAI GPT 6.3.",
+              "model_class": "gpt",
+              "ai_gateway_model_profile": {
+                "quality": 0.97,
+                "speed": 0.52,
+                "cost": 0.71
+              }
+            }
+          }
+        ]
+      },
+      "task": "llm/v1/chat",
+      "endpoint_type": "FOUNDATION_MODEL_API",
+      "capabilities": {
+        "function_calling": true
+      }
+    },
+    {
+      "name": "databricks-gpt-5-2",
+      "state": {
+        "ready": "READY",
+        "config_update": "NOT_UPDATING"
+      },
+      "config": {
+        "served_entities": [
+          {
+            "name": "databricks-gpt-5-2",
+            "entity_name": "system.ai.gpt-5-2",
+            "entity_version": "1",
+            "foundation_model": {
+              "name": "system.ai.gpt-5-2"
+            }
+          }
+        ]
+      },
+      "task": "llm/v1/chat",
+      "endpoint_type": "FOUNDATION_MODEL_API"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
@@ -15,8 +16,12 @@ from dbx_model_catalog_sync import (
     SyncClientOptions,
     SyncResult,
     build_model_catalog,
+    extract_databricks_context_window,
+    github_request_headers,
     normalize_model_identity,
     parse_databricks_capabilities,
+    parse_databricks_limit_delegations,
+    parse_databricks_output_token_limits,
     parse_databricks_pricing_catalog,
     parse_databricks_rate_limits,
     parse_databricks_retired_models,
@@ -31,6 +36,7 @@ from dbx_model_catalog_sync.catalog import (
     CatalogSyncSources,
     _best_models_dev_match,
     _models_dev_records,
+    delegates_provider_limits,
     _pricing_match_score,
     _remove_ambiguous_aliases,
 )
@@ -449,7 +455,7 @@ def test_builds_catalog_from_python_sources() -> None:
         }
     )
     page = parse_databricks_supported_models_page(
-        '<h1>Models</h1><h2 id="gpt-test">OpenAI GPT Test</h2><p>Endpoint name: databricks-gpt-test</p>',
+        '<h1>Models</h1>' + DELEGATION_HTML + '<h2 id="gpt-test">OpenAI GPT Test</h2><p>Endpoint name: databricks-gpt-test</p>',
         "https://example.com",
     )
     databricks = DatabricksCatalogData(
@@ -700,6 +706,421 @@ def test_catalog_sync_caches_normalized_catalog_and_refreshes(tmp_path) -> None:
     assert databricks.calls == 2
     with Cache(tmp_path / "catalog") as cache:
         assert len(cache) == 1
+
+
+RATE_LIMITS_HTML = """
+<h3 id="maximum-output-tokens-for-open-models">Maximum output tokens for open models</h3>
+<table><thead><tr><th>Model<th>Maximum output tokens
+<tbody><tr><td>Meta Llama 4 Maverick<td>8,192
+<tr><td>OpenAI GPT OSS 120B<td>25,000</table>
+<h3 id="rate-limits-by-model">Rate limits by model</h3>
+<table><thead><tr><th>Large language models<th>ITPM limit<th>OTPM limit<th>RPH limit
+<tbody><tr><td>Meta Llama 4 Maverick<td>200,000<td>20,000<td>360,000
+<tr><td>GPT-5.5<td>1,000,000<td>100,000<td>360,000</table>
+<h3 id="output-token-limits">Output token limits</h3>
+<table><thead><tr><th>Model<th>Output token limit
+<tbody><tr><td>Llama 4 Maverick<td>4,096
+<tr><td>Gemma 3 12B<td>8,192</table>
+"""
+
+
+def _models_dev_model(model_id: str, **overrides: object) -> dict[str, object]:
+    return {
+        "id": model_id,
+        "name": model_id,
+        "description": "Provider description",
+        "attachment": False,
+        "reasoning": False,
+        "tool_call": True,
+        "release_date": "2026-10-01",
+        "last_updated": "2026-10-30",
+        "modalities": {"input": ["text"], "output": ["text"]},
+        "open_weights": False,
+        "limit": {"context": 1_050_000, "input": 922_000, "output": 128_000},
+        **overrides,
+    }
+
+
+DELEGATION_HTML = (
+    "<p>For OpenAI, Google Gemini, and Anthropic models, the context window and maximum "
+    "output tokens match the values published by the respective model provider.</p>"
+)
+
+
+def _documented(html: str, intro: str = DELEGATION_HTML):
+    return parse_databricks_supported_models_page(
+        f"<h1>Supported models</h1>{intro}{html}",
+        "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models",
+    ).models
+
+
+def _limits_catalog(models_dev: dict[str, object], page_html: str):
+    fetched = datetime(2026, 12, 2, tzinfo=UTC)
+    page = parse_databricks_supported_models_page(
+        f"<h1>Supported models</h1>{DELEGATION_HTML}{page_html}",
+        "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models",
+    )
+    databricks = DatabricksCatalogData(
+        pricing=DatabricksPricingCatalog(),
+        cloudProviders={
+            "aws": {"cloudProvider": "aws", "supportedModels": page}
+        },
+        rateLimits=parse_databricks_rate_limits(RATE_LIMITS_HTML),
+        outputTokenLimits=parse_databricks_output_token_limits(RATE_LIMITS_HTML),
+    )
+    return build_model_catalog(
+        CatalogSyncSources(
+            models_dev=SyncResult(
+                source="models.dev",
+                fetchedAt=fetched,
+                data=ModelsDevSyncClient.model.validate_python(models_dev),
+            ),
+            model_params=SyncResult(
+                source="modelparams.dev",
+                fetchedAt=fetched,
+                data=ModelParamsData.model_validate(
+                    {"$schema": "https://example.com", "generatedAt": fetched, "count": 0, "models": []}
+                ),
+            ),
+            lm_arena=SyncResult(
+                source="lm-arena",
+                fetchedAt=fetched,
+                data=LMArenaCatalogData(dataset="x", split="latest", metadata=[], configurations={}),
+            ),
+            live_bench=SyncResult(
+                source="livebench",
+                fetchedAt=fetched,
+                data=LiveBenchCatalogData(
+                    dataset="x", release="2026-12-01", metadata=[], categories={}, rows=[]
+                ),
+            ),
+            databricks=SyncResult(source="databricks", fetchedAt=fetched, data=databricks),
+        )
+    )
+
+
+def _provider(provider_id: str, models: dict[str, dict[str, object]]) -> dict[str, object]:
+    return {
+        "id": provider_id,
+        "env": [],
+        "npm": "@ai-sdk/openai-compatible",
+        "name": provider_id,
+        "doc": "https://example.com",
+        "models": models,
+    }
+
+
+def test_output_token_limit_parser_reads_request_limits_not_throughput() -> None:
+    limits = parse_databricks_output_token_limits(RATE_LIMITS_HTML)
+
+    assert limits["meta-llama-4-maverick"].output == 8192
+    assert limits["meta-llama-4-maverick"].source_url.endswith(
+        "/limits#maximum-output-tokens-for-open-models"
+    )
+    assert limits["openai-gpt-oss-120-b"].output == 25_000
+    # Alternate "Output token limit" header is supported.
+    assert limits["gemma-3-12-b"].output == 8192
+    assert limits["llama-4-maverick"].output == 4096
+    assert limits["llama-4-maverick"].source_url.endswith("/limits#output-token-limits")
+    # ITPM/OTPM tables are per-minute throughput and never become request limits.
+    assert "gpt-5-5" not in limits
+    assert 20_000 not in {value.output for value in limits.values()}
+
+
+def test_output_token_limit_parser_fails_without_documented_table() -> None:
+    import pytest
+
+    with pytest.raises(ValueError, match="maximum output-token"):
+        parse_databricks_output_token_limits(
+            "<table><tr><th>Model<th>ITPM limit<th>OTPM limit<tr><td>X<td>1<td>2</table>"
+        )
+
+
+def test_context_window_extraction_is_conservative() -> None:
+    cases = {
+        "The model supports a 256K context window and up to 25K output tokens.": 256_000,
+        "It supports a 500,000-token context window and function calling.": 500_000,
+        "It supports a context window of up to 1,048,576 tokens.": 1_048_576,
+        "The model supports a context length of 1 million tokens.": 1_000_000,
+        "It features a 128K token context window.": 128_000,
+        "A model with a context of 128,000 tokens that was built by Meta.": 128_000,
+        "Gemma 3 has up to a 128K token context and multilingual support.": 128_000,
+        "Handles long contexts up to ~32K tokens.": None,
+        "Designed to handle ultra-long contexts and multi-step workflows.": None,
+        "Reasoning across the full context window for long-context workloads.": None,
+        "An embedding window of 8192 tokens and up to 25K output tokens.": None,
+        "A 128K context window, later expanded to a 256K context window.": None,
+    }
+    for description, expected in cases.items():
+        assert extract_databricks_context_window(description) == expected, description
+
+    [model] = _documented(
+        '<h2 id="glm">Zhipu AI GLM 5.3</h2><p>Endpoint name: databricks-glm-5-3</p>'
+        "<p>It supports a context window of up to 1,048,576 tokens, and up to 65,536 output tokens.</p>"
+    )
+    assert model.context_window == 1_048_576
+
+
+def test_delegated_limit_families() -> None:
+    models = {
+        model.endpoint_name: model
+        for model in _documented(
+            """
+            <h2 id="gpt">OpenAI GPT-5.5</h2><p>Endpoint name: databricks-gpt-5-5</p>
+            <h2 id="claude">Anthropic Claude Opus 5</h2><p>Endpoint name: databricks-claude-opus-5</p>
+            <h2 id="gemini">Google Gemini 3.5 Flash</h2><p>Endpoint name: databricks-gemini-3-5-flash</p>
+            <h2 id="gemma">Google Gemma 3 12B</h2><p>Endpoint name: databricks-gemma-3-12b</p>
+            <h2 id="oss">OpenAI GPT OSS 120B</h2><p>Endpoint name: databricks-gpt-oss-120b</p>
+            <h2 id="llama">Meta Llama 4 Maverick</h2><p>Endpoint name: databricks-llama-4-maverick</p>
+            <h2 id="kimi">Moonshot AI Kimi K3</h2><p>Endpoint name: databricks-kimi-k3</p>
+            """
+        )
+    }
+    proprietary = ModelsDevSyncClient.model.validate_python(
+        {"p": _provider("p", {"m": _models_dev_model("m")})}
+    )["p"].models["m"]
+    open_weights = proprietary.model_copy(update={"open_weights": True})
+
+    assert delegates_provider_limits(models["databricks-gpt-5-5"], proprietary)
+    assert delegates_provider_limits(models["databricks-claude-opus-5"], proprietary)
+    assert delegates_provider_limits(models["databricks-gemini-3-5-flash"], proprietary)
+    assert not delegates_provider_limits(models["databricks-gemma-3-12b"], proprietary)
+    assert not delegates_provider_limits(models["databricks-gpt-oss-120b"], open_weights)
+    assert not delegates_provider_limits(models["databricks-llama-4-maverick"], proprietary)
+    assert not delegates_provider_limits(models["databricks-kimi-k3"], proprietary)
+
+
+def test_limit_delegations_come_from_the_databricks_statement() -> None:
+    assert parse_databricks_limit_delegations(DELEGATION_HTML) == [
+        "OpenAI",
+        "Google Gemini",
+        "Anthropic",
+    ]
+    assert parse_databricks_limit_delegations("<p>No delegation statement.</p>") == []
+    gpt = _documented(
+        '<h2 id="gpt">OpenAI GPT-5.5</h2><p>Endpoint name: databricks-gpt-5-5</p>',
+        intro="",
+    )[0]
+    proprietary = ModelsDevSyncClient.model.validate_python(
+        {"p": _provider("p", {"m": _models_dev_model("m")})}
+    )["p"].models["m"]
+    assert gpt.limit_delegations == []
+    assert not delegates_provider_limits(gpt, proprietary)
+
+
+def test_public_limits_follow_databricks_first_precedence_with_member_sources() -> None:
+    catalog = _limits_catalog(
+        {
+            "openai": _provider(
+                "openai",
+                {
+                    "gpt-5.5": _models_dev_model("gpt-5.5", name="GPT-5.5"),
+                    "gpt-5.1": _models_dev_model(
+                        "gpt-5.1",
+                        name="GPT-5.1",
+                        limit={"context": 400_000, "output": 128_000},
+                    ),
+                },
+            ),
+            "meta": _provider(
+                "meta",
+                {
+                    "llama-4-maverick": _models_dev_model(
+                        "llama-4-maverick",
+                        name="Llama 4 Maverick",
+                        open_weights=True,
+                        limit={"context": 1_000_000, "output": 16_384},
+                    )
+                },
+            ),
+            "zhipuai": _provider(
+                "zhipuai",
+                {
+                    "glm-5.3": _models_dev_model(
+                        "glm-5.3",
+                        name="GLM-5.3",
+                        open_weights=True,
+                        limit={"context": 200_000, "output": 65_536},
+                    )
+                },
+            ),
+        },
+        """
+        <h2 id="openai-gpt-5-5">OpenAI GPT-5.5</h2><p>Endpoint name: databricks-gpt-5-5</p>
+        <p>GPT-5.5 is OpenAI's frontier model.</p>
+        <h2 id="openai-gpt-5-1">OpenAI GPT-5.1</h2><p>Endpoint name: databricks-gpt-5-1</p>
+        <p>GPT-5.1 supports a 272K context window.</p>
+        <h2 id="meta-llama-4-maverick">Meta Llama 4 Maverick</h2>
+        <p>Endpoint name: databricks-llama-4-maverick</p><p>A mixture-of-experts model.</p>
+        <h2 id="zhipu-ai-glm-5-3">Zhipu AI GLM 5.3</h2><p>Endpoint name: databricks-glm-5-3</p>
+        <p>It supports a context window of up to 1,048,576 tokens.</p>
+        """,
+    )
+    page = "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models"
+    output_page = (
+        "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits"
+        "#maximum-output-tokens-for-open-models"
+    )
+
+    def urls(model_id: str) -> dict[str, list[str]]:
+        model = catalog.models[model_id]
+        return {
+            key: [source.url for source in value]
+            for key, value in model.sources.items()
+            if key == "limits" or key.startswith("limits.")
+        }
+
+    gpt = catalog.models["databricks-gpt-5-5"]
+    assert gpt.limits.model_dump(exclude_none=True) == {
+        "context": 1_050_000,
+        "input": 922_000,
+        "output": 128_000,
+    }
+    delegated = ["https://models.dev/models/openai/gpt-5.5", page]
+    assert urls("databricks-gpt-5-5") == {
+        "limits.context": delegated,
+        "limits.input": delegated,
+        "limits.output": delegated,
+        "limits": delegated,
+    }
+
+    # Explicit Databricks context overrides the provider; input is never inferred.
+    gpt_5_1 = catalog.models["databricks-gpt-5-1"]
+    assert gpt_5_1.limits.model_dump(exclude_none=True) == {"context": 272_000, "output": 128_000}
+    assert urls("databricks-gpt-5-1") == {
+        "limits.context": [f"{page}#openai-gpt-5-1"],
+        "limits.output": ["https://models.dev/models/openai/gpt-5.1", page],
+        "limits": [f"{page}#openai-gpt-5-1", "https://models.dev/models/openai/gpt-5.1", page],
+    }
+
+    # Hosted open models publish only Databricks-documented members.
+    maverick = catalog.models["databricks-llama-4-maverick"]
+    assert maverick.limits.model_dump(exclude_none=True) == {"output": 8192}
+    assert urls("databricks-llama-4-maverick") == {
+        "limits.output": [output_page],
+        "limits": [output_page],
+    }
+
+    glm = catalog.models["databricks-glm-5-3"]
+    assert glm.limits.model_dump(exclude_none=True) == {"context": 1_048_576}
+    assert urls("databricks-glm-5-3") == {
+        "limits.context": [f"{page}#zhipu-ai-glm-5-3"],
+        "limits": [f"{page}#zhipu-ai-glm-5-3"],
+    }
+    assert catalog.models["databricks-gpt-5-5"].description == "GPT-5.5 is OpenAI's frontier model."
+
+
+def test_github_api_requests_use_optional_token(monkeypatch) -> None:
+    api = "https://api.github.com/repos/LiveBench/livebench.github.io/contents/public"
+    raw = "https://raw.githubusercontent.com/LiveBench/livebench.github.io/main/public/table.csv"
+    for name in ("GITHUB_TOKEN", "GH_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    assert github_request_headers(api, {"accept": "json"}) == {"accept": "json"}
+
+    monkeypatch.setenv("GH_TOKEN", "fallback-token")
+    assert github_request_headers(api, {})["authorization"] == "Bearer fallback-token"
+    monkeypatch.setenv("GITHUB_TOKEN", "workflow-token")
+    assert github_request_headers(api, {})["authorization"] == "Bearer workflow-token"
+    assert "authorization" not in github_request_headers(raw, {})
+
+
+def _public_fetcher(requests: list[tuple[str, dict[str, str]]]):
+    import json
+
+    responses = {
+        "supported-models": """<h1>Supported models</h1>
+            <h2 id="meta-llama-4-maverick">Meta Llama 4 Maverick</h2>
+            <p>Endpoint name: databricks-llama-4-maverick</p>""",
+        "query-openai-responses": """
+            <h2 id="databricks-hosted-foundation-models">Models</h2><p><code>databricks-gpt-5-5</code></p>
+            <h2 id="supported-input-types">Inputs</h2><p>Text</p><h2 id="limitations">Limits</h2>""",
+        "web-search": '<h2 id="supported-models">Models</h2><p><code>system.ai.gpt-5-5</code></p>',
+        "foundation-model-apis/limits": RATE_LIMITS_HTML,
+        "retired-models-policy": """<table><tr><th>Partner model<th>Retirement date<th>Replacement
+            <tr><td>GPT-5<td>Pay-per-token: July 16, 2026<td>GPT-5.5</table>""",
+        "tokens-per-second": json.dumps(
+            {
+                "generated_at": "2026-12-01T00:00:00Z",
+                "max_tokens": 512,
+                "results": [
+                    {"model": "openai/gpt-5.5", "ok": True, "tokens_per_second": 100, "ttft_millis": 250, "successful_runs": 1}
+                ],
+            }
+        ),
+        "api.github.com": json.dumps(
+            [{"name": "table_2026_12_01.csv"}, {"name": "categories_2026_12_01.json"}]
+        ),
+        "categories_2026_12_01.json": '{"Coding": ["code"]}',
+        "table_2026_12_01.csv": "model,code\ngpt-5.5,80\n",
+        "page-data.json": "{}",
+        "cards.json": "{}",
+    }
+
+    def fetch(url: str, headers) -> bytes:
+        requests.append((url, dict(headers)))
+        return next(value for key, value in responses.items() if key in url).encode()
+
+    return fetch
+
+
+def test_public_generation_needs_no_databricks_workspace(monkeypatch) -> None:
+    from urllib.parse import urlsplit
+
+    from dbx_model_catalog_sync import DatabricksSyncClient, LiveBenchSyncClient
+
+    for name in list(__import__("os").environ):
+        if name.startswith("DATABRICKS_"):
+            monkeypatch.delenv(name)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+    requests: list[tuple[str, dict[str, str]]] = []
+    options = SyncClientOptions(cache_enabled=False)
+    fetcher = _public_fetcher(requests)
+
+    databricks = DatabricksSyncClient(fetcher, options).read()
+    live_bench = LiveBenchSyncClient(fetcher, options).read()
+
+    assert databricks.output_token_limits["meta-llama-4-maverick"].output == 8192
+    assert live_bench.rows[0].model == "gpt-5.5"
+    hosts = {urlsplit(url).hostname for url, _ in requests}
+    assert hosts <= {
+        "api.github.com",
+        "docs.databricks.com",
+        "learn.microsoft.com",
+        "raw.githubusercontent.com",
+        "www.databricks.com",
+    }
+    assert not any("serving-endpoints" in url for url, _ in requests)
+    assert not any("authorization" in headers for _, headers in requests)
+
+
+def test_refresh_workflow_authenticates_github_without_databricks_credentials() -> None:
+    from pathlib import Path
+
+    workflow = (
+        Path(__file__).resolve().parents[4] / ".github" / "workflows" / "refresh-catalog.yml"
+    ).read_text(encoding="utf-8")
+
+    assert "contents: write" in workflow
+    assert "GITHUB_TOKEN: ${{ github.token }}" in workflow
+    assert re.search(r"DATABRICKS_\w+|serving-endpoints", workflow, re.I) is None
+
+
+def test_readme_limit_example_matches_schema_v16_shape() -> None:
+    import json
+    from pathlib import Path
+
+    from dbx_model_catalog.models import Limits, SourceLink
+
+    readme = (Path(__file__).resolve().parents[4] / "README.md").read_text(encoding="utf-8")
+    section = re.split(r"^#+ Source precedence and token limits$", readme, maxsplit=1, flags=re.M)[1]
+    example = json.loads(re.search(r"```json\n(.*?)```", section, re.S).group(1))
+
+    for record in example.values():
+        limits = Limits.model_validate(record["limits"])
+        for key, links in record["sources"].items():
+            assert key == "limits" or getattr(limits, key.removeprefix("limits.")) is not None
+            [SourceLink.model_validate(link) for link in links]
 
 
 def test_python_utilities() -> None:

@@ -1,0 +1,54 @@
+{
+  "search": {
+    "gpt 6.3": [
+      "databricks-gpt-6-3",
+      "databricks-gpt-6-1-sol",
+      "databricks-gpt-5-2"
+    ],
+    "gpt": [
+      "databricks-gpt-6-1-sol",
+      "databricks-gpt-6-3",
+      "databricks-gpt-5-2"
+    ]
+  },
+  "filters": [
+    {
+      "filters": {
+        "capability": [
+          "tools"
+        ],
+        "limit": null
+      },
+      "ids": [
+        "databricks-claude-sonnet-4-5",
+        "databricks-gpt-6-3",
+        "databricks-meta-llama-3-3-70b-instruct",
+        "databricks-gpt-5-2",
+        "databricks-gpt-6-1-sol"
+      ]
+    },
+    {
+      "filters": {
+        "status": [
+          "active"
+        ],
+        "query": "gpt",
+        "limit": 3
+      },
+      "ids": [
+        "databricks-gpt-6-1-sol",
+        "databricks-gpt-6-3",
+        "databricks-gpt-5-2"
+      ]
+    }
+  ],
+  "resolve": {
+    "system.ai.gpt-6-3": "databricks-gpt-6-3",
+    "databricks-gpt-6-3": "databricks-gpt-6-3",
+    "gpt-6.3": "databricks-gpt-6-3"
+  },
+  "accessible": [
+    "databricks-gpt-5-2",
+    "databricks-gpt-6-3"
+  ]
+}

@@ -1,0 +1,2123 @@
+{
+  "contract_version": 1,
+  "catalog": {
+    "schema_version": 16,
+    "updated_at": "2026-12-03T18:16:40.015612Z",
+    "models": {
+      "databricks-gpt-6-1-sol": {
+        "name": "OpenAI GPT-6.1 Sol",
+        "description": "GPT-6.1 Sol is an OpenAI general-purpose model for agentic coding, reasoning, and tool use. It supports text and image inputs. For reasoning controls, see Query reasoning models. Availability: Pay-per-token. See supported regions. AI models can make mistakes, misunderstand intent, and hallucinate or give incorrect answers. Databricks recommends customers evaluate their models to ensure they're operating as intended.",
+        "aliases": [
+          "system.ai.gpt-6-1-sol",
+          "openai/gpt-6.1-sol"
+        ],
+        "type": "chat",
+        "family": "gpt-sol",
+        "publisher": "OpenAI",
+        "open_weights": false,
+        "status": "active",
+        "release_date": "2026-09-29",
+        "last_updated": "2026-09-29",
+        "knowledge_cutoff": "2026-04-30",
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "application/pdf"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "capabilities": {
+          "attachments": true,
+          "tools": true,
+          "structured_output": true,
+          "temperature": false,
+          "responses": true,
+          "apply_patch": true,
+          "web_search": true,
+          "reasoning": {
+            "supported": true,
+            "effort": [
+              "none",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ]
+          }
+        },
+        "limits": {
+          "context": 1050000,
+          "input": 922000,
+          "output": 128000
+        },
+        "rate_limits": {
+          "input_tokens_per_minute": 1000000,
+          "output_tokens_per_minute": 100000,
+          "queries_per_hour": 360000
+        },
+        "latency": {
+          "score": 9463.0,
+          "measurements": {
+            "time_to_first_token_ms": 1087.472,
+            "output_tokens_per_second": 61.133,
+            "successful_run_count": 5,
+            "completion_token_count": 512,
+            "measured_at": "2026-08-03T07:12:50.895356Z"
+          }
+        },
+        "tasks": [],
+        "use_cases": [
+          "chat",
+          "reasoning",
+          "tool use",
+          "agentic workflows",
+          "search",
+          "document analysis",
+          "image understanding"
+        ],
+        "availability": {
+          "aws": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          },
+          "azure": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          },
+          "gcp": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          }
+        },
+        "price": {
+          "aws": {
+            "DBU": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "short_context_input": 28.571,
+                "short_context_output": 142.857,
+                "short_context_cache_read": 1.429,
+                "short_context_cache_write": 35.714,
+                "long_context_input": 57.143,
+                "long_context_output": 214.286,
+                "long_context_cache_read": 2.857,
+                "long_context_cache_write": 71.429,
+                "priority_pay_per_token_short_context_input": 57.143,
+                "priority_pay_per_token_short_context_output": 285.714,
+                "priority_pay_per_token_short_context_cache_read": 2.857,
+                "priority_pay_per_token_short_context_cache_write": 71.429,
+                "priority_pay_per_token_long_context_input": 114.286,
+                "priority_pay_per_token_long_context_output": 428.571,
+                "priority_pay_per_token_long_context_cache_read": 5.714,
+                "priority_pay_per_token_long_context_cache_write": 142.857
+              }
+            },
+            "USD": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "short_context_input": 2.0,
+                "short_context_output": 10.0,
+                "short_context_cache_read": 0.1,
+                "short_context_cache_write": 2.5,
+                "long_context_input": 4.0,
+                "long_context_output": 15.0,
+                "long_context_cache_read": 0.2,
+                "long_context_cache_write": 5.0,
+                "priority_pay_per_token_short_context_input": 4.0,
+                "priority_pay_per_token_short_context_output": 20.0,
+                "priority_pay_per_token_short_context_cache_read": 0.2,
+                "priority_pay_per_token_short_context_cache_write": 5.0,
+                "priority_pay_per_token_long_context_input": 8.0,
+                "priority_pay_per_token_long_context_output": 30.0,
+                "priority_pay_per_token_long_context_cache_read": 0.4,
+                "priority_pay_per_token_long_context_cache_write": 10.0
+              }
+            }
+          }
+        },
+        "average_price": {
+          "DBU": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "short_context_input": 28.571,
+              "short_context_output": 142.857,
+              "short_context_cache_read": 1.429,
+              "short_context_cache_write": 35.714,
+              "long_context_input": 57.143,
+              "long_context_output": 214.286,
+              "long_context_cache_read": 2.857,
+              "long_context_cache_write": 71.429,
+              "priority_pay_per_token_short_context_input": 57.143,
+              "priority_pay_per_token_short_context_output": 285.714,
+              "priority_pay_per_token_short_context_cache_read": 2.857,
+              "priority_pay_per_token_short_context_cache_write": 71.429,
+              "priority_pay_per_token_long_context_input": 114.286,
+              "priority_pay_per_token_long_context_output": 428.571,
+              "priority_pay_per_token_long_context_cache_read": 5.714,
+              "priority_pay_per_token_long_context_cache_write": 142.857
+            }
+          },
+          "USD": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "short_context_input": 2.0,
+              "short_context_output": 10.0,
+              "short_context_cache_read": 0.1,
+              "short_context_cache_write": 2.5,
+              "long_context_input": 4.0,
+              "long_context_output": 15.0,
+              "long_context_cache_read": 0.2,
+              "long_context_cache_write": 5.0,
+              "priority_pay_per_token_short_context_input": 4.0,
+              "priority_pay_per_token_short_context_output": 20.0,
+              "priority_pay_per_token_short_context_cache_read": 0.2,
+              "priority_pay_per_token_short_context_cache_write": 5.0,
+              "priority_pay_per_token_long_context_input": 8.0,
+              "priority_pay_per_token_long_context_output": 30.0,
+              "priority_pay_per_token_long_context_cache_read": 0.4,
+              "priority_pay_per_token_long_context_cache_write": 10.0
+            }
+          }
+        },
+        "sources": {
+          "name": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-61-sol"
+            }
+          ],
+          "description": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-61-sol"
+            }
+          ],
+          "aliases": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-61-sol"
+            }
+          ],
+          "family": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-6.1-sol"
+            }
+          ],
+          "publisher": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-61-sol"
+            }
+          ],
+          "modalities": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-61-sol"
+            }
+          ],
+          "capabilities": [
+            {
+              "label": "Databricks Responses documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/model-serving/query-openai-responses"
+            }
+          ],
+          "open_weights": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-6.1-sol"
+            }
+          ],
+          "release_date": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-6.1-sol"
+            }
+          ],
+          "last_updated": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-6.1-sol"
+            }
+          ],
+          "limits.context": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-6.1-sol"
+            }
+          ],
+          "limits": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-6.1-sol"
+            }
+          ],
+          "limits.input": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-6.1-sol"
+            }
+          ],
+          "limits.output": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-6.1-sol"
+            }
+          ],
+          "knowledge_cutoff": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-6.1-sol"
+            }
+          ],
+          "rate_limits": [
+            {
+              "label": "Databricks rate-limit documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits"
+            }
+          ],
+          "latency": [
+            {
+              "label": "vicaroai/tokens-per-second",
+              "url": "https://github.com/vicaroai/tokens-per-second"
+            }
+          ],
+          "availability": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-61-sol"
+            }
+          ]
+        },
+        "notices": [
+          {
+            "kind": "important",
+            "text": "Customers are responsible for ensuring their compliance with applicable model terms.",
+            "sources": [
+              {
+                "label": "Databricks documentation",
+                "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-61-sol"
+              },
+              {
+                "label": "applicable model terms",
+                "url": "https://docs.databricks.com/aws/en/machine-learning/model-serving/acceptable-use-models"
+              }
+            ]
+          }
+        ],
+        "rankings": [
+          {
+            "domain": "search_style_control",
+            "category": "overall",
+            "rank": 2,
+            "published_at": "2026-11-19",
+            "variant": {
+              "reasoning_effort": "max"
+            },
+            "sources": [
+              {
+                "label": "LM Arena",
+                "url": "https://arena.ai/leaderboard"
+              },
+              {
+                "label": "LM Arena dataset",
+                "url": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/blob/main/search_style_control/latest-00000-of-00001.parquet?sql_row=1"
+              }
+            ],
+            "metric": "rating",
+            "rating": 1248.881808775761,
+            "lower": 1241.3632481690197,
+            "upper": 1256.4003693825025,
+            "variance": 14.715439169286372,
+            "votes": 33142
+          }
+        ],
+        "benchmarks": []
+      },
+      "databricks-gpt-5-2": {
+        "name": "OpenAI GPT-5.2",
+        "description": "GPT-5.2 is a general purpose large language model with reasoning capabilities developed by OpenAI. This model builds directly upon GPT-5.1, offering higher accuracy, improved token efficiency on medium-to-complex tasks, and more deliberate scaffolded reasoning. This model excels at structured extraction, multi-step workflows, and multimodal tasks. It supports multimodal inputs. AI models can make mistakes, misunderstand intent, and hallucinate or give incorrect answers. Databricks recommends customers evaluate their models to ensure they're operating as intended.",
+        "aliases": [
+          "system.ai.gpt-5-2",
+          "openai/gpt-5.2"
+        ],
+        "type": "chat",
+        "family": "gpt",
+        "publisher": "OpenAI",
+        "open_weights": false,
+        "status": "active",
+        "release_date": "2025-12-11",
+        "last_updated": "2025-12-11",
+        "knowledge_cutoff": "2025-08-31",
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "capabilities": {
+          "attachments": true,
+          "tools": true,
+          "structured_output": true,
+          "temperature": true,
+          "responses": true,
+          "apply_patch": true,
+          "web_search": true,
+          "reasoning": {
+            "supported": true,
+            "effort": [
+              "none",
+              "low",
+              "medium",
+              "high"
+            ]
+          }
+        },
+        "limits": {
+          "context": 400000,
+          "input": 272000,
+          "output": 128000
+        },
+        "rate_limits": {
+          "input_tokens_per_minute": 1000000,
+          "output_tokens_per_minute": 100000,
+          "queries_per_hour": 360000
+        },
+        "tasks": [],
+        "use_cases": [
+          "chat",
+          "reasoning",
+          "tool use",
+          "agentic workflows",
+          "search",
+          "document analysis",
+          "image understanding"
+        ],
+        "availability": {
+          "aws": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          },
+          "azure": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          },
+          "gcp": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          }
+        },
+        "price": {
+          "aws": {
+            "DBU": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "input": 25.0,
+                "output": 200.0,
+                "cache_read": 2.5,
+                "priority_pay_per_token_input": 50.0,
+                "priority_pay_per_token_output": 400.0,
+                "priority_pay_per_token_cache_read": 5.0
+              }
+            },
+            "USD": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "input": 1.75,
+                "output": 14.0,
+                "cache_read": 0.175,
+                "priority_pay_per_token_input": 3.5,
+                "priority_pay_per_token_output": 28.0,
+                "priority_pay_per_token_cache_read": 0.35
+              }
+            }
+          }
+        },
+        "average_price": {
+          "DBU": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "input": 25.0,
+              "output": 200.0,
+              "cache_read": 2.5,
+              "priority_pay_per_token_input": 50.0,
+              "priority_pay_per_token_output": 400.0,
+              "priority_pay_per_token_cache_read": 5.0
+            }
+          },
+          "USD": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "input": 1.75,
+              "output": 14.0,
+              "cache_read": 0.175,
+              "priority_pay_per_token_input": 3.5,
+              "priority_pay_per_token_output": 28.0,
+              "priority_pay_per_token_cache_read": 0.35
+            }
+          }
+        },
+        "sources": {
+          "name": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-52"
+            }
+          ],
+          "description": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-52"
+            }
+          ],
+          "aliases": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-52"
+            }
+          ],
+          "family": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "publisher": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-52"
+            }
+          ],
+          "modalities": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-52"
+            }
+          ],
+          "capabilities": [
+            {
+              "label": "Databricks Responses documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/model-serving/query-openai-responses"
+            }
+          ],
+          "open_weights": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "release_date": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "last_updated": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "limits.context": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "limits": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "limits.input": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "limits.output": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "knowledge_cutoff": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "rate_limits": [
+            {
+              "label": "Databricks rate-limit documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits"
+            }
+          ],
+          "availability": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-52"
+            }
+          ]
+        },
+        "notices": [
+          {
+            "kind": "important",
+            "text": "Customers are responsible for ensuring their compliance with applicable model terms.",
+            "sources": [
+              {
+                "label": "Databricks documentation",
+                "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-52"
+              },
+              {
+                "label": "applicable model terms",
+                "url": "https://docs.databricks.com/aws/en/machine-learning/model-serving/acceptable-use-models"
+              }
+            ]
+          }
+        ],
+        "rankings": [
+          {
+            "domain": "document",
+            "category": "overall",
+            "rank": 44,
+            "published_at": "2026-11-30",
+            "variant": {
+              "reasoning_effort": "high"
+            },
+            "sources": [
+              {
+                "label": "LM Arena",
+                "url": "https://arena.ai/leaderboard"
+              },
+              {
+                "label": "LM Arena dataset",
+                "url": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/blob/main/document/latest-00000-of-00001.parquet?sql_row=43"
+              }
+            ],
+            "metric": "rating",
+            "rating": 1404.4810621579516,
+            "lower": 1395.1570827915816,
+            "upper": 1413.8050415243215,
+            "variance": 22.6311397004079,
+            "votes": 7542
+          }
+        ],
+        "benchmarks": []
+      },
+      "databricks-gemini-3-pro-image": {
+        "name": "Google Gemini 3 Pro Image",
+        "description": "Gemini 3 Pro Image is Google's image-generation Gemini model. A single request can return generated images alongside text. This model doesn't support function calling. AI models can make mistakes, misunderstand intent, and hallucinate or give incorrect answers. Databricks recommends customers evaluate their models to ensure they're operating as intended.",
+        "aliases": [
+          "system.ai.databricks-gemini-3-pro-image",
+          "google/gemini-3-pro-image",
+          "gemini-3-pro-image"
+        ],
+        "type": "image",
+        "family": "nano-banana-pro",
+        "publisher": "Google",
+        "open_weights": false,
+        "status": "active",
+        "release_date": "2026-05-28",
+        "last_updated": "2026-05-28",
+        "knowledge_cutoff": "2025-01-01",
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text",
+            "image"
+          ]
+        },
+        "capabilities": {
+          "attachments": true,
+          "tools": false,
+          "temperature": true,
+          "responses": false,
+          "apply_patch": false,
+          "web_search": true,
+          "reasoning": {
+            "supported": true,
+            "effort": [
+              "low",
+              "high"
+            ]
+          }
+        },
+        "limits": {
+          "context": 65536,
+          "output": 32768
+        },
+        "rate_limits": {
+          "input_tokens_per_minute": 1000000,
+          "output_tokens_per_minute": 100000,
+          "queries_per_hour": 360000
+        },
+        "tasks": [],
+        "use_cases": [
+          "reasoning",
+          "search",
+          "document analysis",
+          "image understanding",
+          "image generation"
+        ],
+        "availability": {
+          "aws": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          },
+          "azure": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          },
+          "gcp": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          }
+        },
+        "price": {
+          "aws": {
+            "DBU": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "input": 35.714,
+                "output": 2142.86
+              }
+            },
+            "USD": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "input": 2.5,
+                "output": 150.0002
+              }
+            }
+          }
+        },
+        "average_price": {
+          "DBU": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "input": 35.714,
+              "output": 2142.86
+            }
+          },
+          "USD": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "input": 2.5,
+              "output": 150.0002
+            }
+          }
+        },
+        "sources": {
+          "name": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#google-gemini-3-pro-image"
+            }
+          ],
+          "description": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#google-gemini-3-pro-image"
+            }
+          ],
+          "aliases": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#google-gemini-3-pro-image"
+            }
+          ],
+          "type": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/google/gemini-3-pro-image"
+            }
+          ],
+          "family": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/google/gemini-3-pro-image"
+            }
+          ],
+          "publisher": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#google-gemini-3-pro-image"
+            }
+          ],
+          "modalities": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#google-gemini-3-pro-image"
+            }
+          ],
+          "capabilities": [
+            {
+              "label": "Databricks web-search documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/model-serving/web-search"
+            }
+          ],
+          "open_weights": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/google/gemini-3-pro-image"
+            }
+          ],
+          "release_date": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/google/gemini-3-pro-image"
+            }
+          ],
+          "last_updated": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/google/gemini-3-pro-image"
+            }
+          ],
+          "limits.context": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/google/gemini-3-pro-image"
+            }
+          ],
+          "limits": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/google/gemini-3-pro-image"
+            }
+          ],
+          "limits.output": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/google/gemini-3-pro-image"
+            }
+          ],
+          "knowledge_cutoff": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/google/gemini-3-pro-image"
+            }
+          ],
+          "rate_limits": [
+            {
+              "label": "Databricks rate-limit documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits"
+            }
+          ],
+          "availability": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#google-gemini-3-pro-image"
+            }
+          ]
+        },
+        "notices": [
+          {
+            "kind": "important",
+            "text": "See Applicable model terms for Gemini 3 Pro Image. This model is hosted on a global endpoint and requires cross geography routing to be enabled. This model generates images as output, in addition to text. Google uses pass-through pricing for this model, and output image tokens are billed separately from output text tokens. See Google's Gemini 3 Pro Image pricing for details. Gemini 3 Pro Image is only available through Foundation Model APIs pay-per-token. It isn't supported for provisioned throughput, AI Functions batch inference, ai_query, or AI Playground.",
+            "sources": [
+              {
+                "label": "Databricks documentation",
+                "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#google-gemini-3-pro-image"
+              },
+              {
+                "label": "Applicable model terms",
+                "url": "https://docs.databricks.com/aws/en/machine-learning/model-serving/acceptable-use-models"
+              },
+              {
+                "label": "cross geography routing to be enabled",
+                "url": "https://docs.databricks.com/aws/en/resources/databricks-geos#cross-geo-processing"
+              },
+              {
+                "label": "Google's Gemini 3 Pro Image pricing",
+                "url": "https://ai.google.dev/gemini-api/docs/pricing#gemini-3-pro-image"
+              }
+            ]
+          }
+        ],
+        "rankings": [],
+        "benchmarks": []
+      },
+      "databricks-meta-llama-3-3-70b-instruct": {
+        "name": "Meta Llama 3.3 70B Instruct",
+        "description": "Meta-Llama-3.3-70B-Instruct is a state-of-the-art large language model with a context of 128,000 tokens that was built and trained by Meta. The model supports multiple languages and is optimized for dialogue use cases. Learn more about the Meta Llama 3.3. AI models can make mistakes, misunderstand intent, and hallucinate or give incorrect answers. Databricks recommends customers evaluate their models to ensure they're operating as intended.",
+        "aliases": [
+          "system.ai.meta-llama-3-3-70b-instruct",
+          "meta/llama-3.3-70b-instruct"
+        ],
+        "type": "chat",
+        "family": "llama",
+        "publisher": "Meta",
+        "open_weights": true,
+        "status": "active",
+        "release_date": "2024-12-06",
+        "last_updated": "2024-12-06",
+        "knowledge_cutoff": "2023-12-01",
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "capabilities": {
+          "attachments": false,
+          "tools": true,
+          "structured_output": true,
+          "temperature": true,
+          "responses": false,
+          "apply_patch": false,
+          "web_search": false
+        },
+        "limits": {
+          "context": 128000,
+          "output": 8192
+        },
+        "rate_limits": {
+          "input_tokens_per_minute": 1000000,
+          "output_tokens_per_minute": 100000,
+          "queries_per_hour": 360000
+        },
+        "tasks": [],
+        "use_cases": [
+          "chat",
+          "tool use",
+          "agentic workflows"
+        ],
+        "availability": {
+          "aws": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          },
+          "azure": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          },
+          "gcp": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          }
+        },
+        "price": {
+          "aws": {
+            "DBU": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "input": 7.143,
+                "output": 21.429,
+                "priority_pay_per_token_input": 12.5,
+                "priority_pay_per_token_output": 37.5
+              }
+            },
+            "USD": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "input": 0.5,
+                "output": 1.5,
+                "priority_pay_per_token_input": 0.875,
+                "priority_pay_per_token_output": 2.625
+              }
+            }
+          }
+        },
+        "average_price": {
+          "DBU": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "input": 7.143,
+              "output": 21.429,
+              "priority_pay_per_token_input": 12.5,
+              "priority_pay_per_token_output": 37.5
+            }
+          },
+          "USD": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "input": 0.5,
+              "output": 1.5,
+              "priority_pay_per_token_input": 0.875,
+              "priority_pay_per_token_output": 2.625
+            }
+          }
+        },
+        "sources": {
+          "name": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
+            }
+          ],
+          "description": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
+            }
+          ],
+          "aliases": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
+            }
+          ],
+          "family": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/meta/llama-3.3-70b-instruct"
+            }
+          ],
+          "publisher": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
+            }
+          ],
+          "modalities": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
+            }
+          ],
+          "capabilities": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/meta/llama-3.3-70b-instruct"
+            }
+          ],
+          "open_weights": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/meta/llama-3.3-70b-instruct"
+            }
+          ],
+          "release_date": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/meta/llama-3.3-70b-instruct"
+            }
+          ],
+          "last_updated": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/meta/llama-3.3-70b-instruct"
+            }
+          ],
+          "limits.context": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
+            }
+          ],
+          "limits": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
+            }
+          ],
+          "limits.output": [
+            {
+              "label": "Databricks output-token limit documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits#maximum-output-tokens-for-open-models"
+            }
+          ],
+          "knowledge_cutoff": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/meta/llama-3.3-70b-instruct"
+            }
+          ],
+          "rate_limits": [
+            {
+              "label": "Databricks rate-limit documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits"
+            }
+          ],
+          "availability": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
+            }
+          ]
+        },
+        "notices": [
+          {
+            "kind": "important",
+            "text": "Starting December 11, 2024, Meta-Llama-3.3-70B-Instruct replaces support for Meta-Llama-3.1-70B-Instruct in Foundation Model APIs pay-per-token endpoints. See Applicable model terms for the LLama 3.3 Community License and Acceptable Use Policy.",
+            "sources": [
+              {
+                "label": "Databricks documentation",
+                "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
+              },
+              {
+                "label": "Applicable model terms",
+                "url": "https://docs.databricks.com/aws/en/machine-learning/model-serving/acceptable-use-models"
+              }
+            ]
+          }
+        ],
+        "rankings": [
+          {
+            "domain": "text_style_control",
+            "category": "overall",
+            "rank": 274,
+            "published_at": "2026-11-22",
+            "sources": [
+              {
+                "label": "LM Arena",
+                "url": "https://arena.ai/leaderboard"
+              },
+              {
+                "label": "LM Arena dataset",
+                "url": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/blob/main/text_style_control/latest-00000-of-00001.parquet?sql_row=273"
+              }
+            ],
+            "metric": "rating",
+            "rating": 1318.1408166631147,
+            "lower": 1314.6276178961875,
+            "upper": 1321.654015430042,
+            "variance": 3.2129891668885993,
+            "votes": 54472
+          }
+        ],
+        "benchmarks": []
+      },
+      "databricks-claude-sonnet-4-5": {
+        "name": "Anthropic Claude Sonnet 4.5",
+        "description": "Claude Sonnet 4.5 is Anthropic’s most advanced hybrid reasoning model. It offers two modes: near-instant responses and extended thinking for deeper reasoning based on the complexity of the task. Claude Sonnet 4.5 specializes in application that require a balance of practical throughput and advanced thinking such as customer-facing agents, production coding workflows, and content generation at scale. AI models can make mistakes, misunderstand intent, and hallucinate or give incorrect answers. Databricks recommends customers evaluate their models to ensure they're operating as intended.",
+        "aliases": [
+          "system.ai.claude-sonnet-4-5",
+          "anthropic/claude-sonnet-4-5"
+        ],
+        "type": "chat",
+        "family": "claude-sonnet",
+        "publisher": "Anthropic",
+        "open_weights": false,
+        "status": "active",
+        "release_date": "2025-09-29",
+        "last_updated": "2025-09-29",
+        "knowledge_cutoff": "2025-01-31",
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "application/pdf"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "capabilities": {
+          "attachments": true,
+          "tools": true,
+          "structured_output": true,
+          "temperature": true,
+          "responses": false,
+          "apply_patch": false,
+          "web_search": false,
+          "reasoning": {
+            "supported": true,
+            "budget": {
+              "min": 1024
+            }
+          }
+        },
+        "limits": {
+          "context": 200000,
+          "output": 64000
+        },
+        "rate_limits": {
+          "input_tokens_per_minute": 1000000,
+          "output_tokens_per_minute": 100000,
+          "queries_per_hour": 360000
+        },
+        "tasks": [],
+        "use_cases": [
+          "chat",
+          "reasoning",
+          "tool use",
+          "agentic workflows",
+          "document analysis",
+          "image understanding"
+        ],
+        "availability": {
+          "aws": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          },
+          "azure": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          },
+          "gcp": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          }
+        },
+        "price": {
+          "aws": {
+            "DBU": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "input": 42.857,
+                "output": 214.286,
+                "cache_read": 4.286,
+                "cache_write": 53.571,
+                "cache_write_1hr": 85.714
+              }
+            },
+            "USD": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "input": 3.0,
+                "output": 15.0,
+                "cache_read": 0.3,
+                "cache_write": 3.75,
+                "cache_write_1hr": 6.0
+              }
+            }
+          }
+        },
+        "average_price": {
+          "DBU": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "input": 42.857,
+              "output": 214.286,
+              "cache_read": 4.286,
+              "cache_write": 53.571,
+              "cache_write_1hr": 85.714
+            }
+          },
+          "USD": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "input": 3.5,
+              "output": 17.5,
+              "cache_read": 0.35,
+              "cache_write": 4.375,
+              "cache_write_1hr": 7.0
+            }
+          }
+        },
+        "sources": {
+          "name": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#-anthropic-claude-sonnet-45"
+            }
+          ],
+          "description": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#-anthropic-claude-sonnet-45"
+            }
+          ],
+          "aliases": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#-anthropic-claude-sonnet-45"
+            }
+          ],
+          "family": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/anthropic/claude-sonnet-4-5"
+            }
+          ],
+          "publisher": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#-anthropic-claude-sonnet-45"
+            }
+          ],
+          "modalities": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#-anthropic-claude-sonnet-45"
+            }
+          ],
+          "capabilities": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/anthropic/claude-sonnet-4-5"
+            }
+          ],
+          "open_weights": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/anthropic/claude-sonnet-4-5"
+            }
+          ],
+          "release_date": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/anthropic/claude-sonnet-4-5"
+            }
+          ],
+          "last_updated": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/anthropic/claude-sonnet-4-5"
+            }
+          ],
+          "limits.context": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/anthropic/claude-sonnet-4-5"
+            }
+          ],
+          "limits": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/anthropic/claude-sonnet-4-5"
+            }
+          ],
+          "limits.output": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/anthropic/claude-sonnet-4-5"
+            }
+          ],
+          "knowledge_cutoff": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/anthropic/claude-sonnet-4-5"
+            }
+          ],
+          "rate_limits": [
+            {
+              "label": "Databricks rate-limit documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits"
+            }
+          ],
+          "availability": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#-anthropic-claude-sonnet-45"
+            }
+          ]
+        },
+        "notices": [
+          {
+            "kind": "important",
+            "text": "Customers are responsible for ensuring their compliance with the terms of Anthropic's usage policy.",
+            "sources": [
+              {
+                "label": "Databricks documentation",
+                "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#-anthropic-claude-sonnet-45"
+              },
+              {
+                "label": "usage policy",
+                "url": "https://docs.databricks.com/aws/en/machine-learning/model-serving/acceptable-use-models"
+              }
+            ]
+          }
+        ],
+        "rankings": [
+          {
+            "domain": "document",
+            "category": "overall",
+            "rank": 29,
+            "published_at": "2026-11-30",
+            "sources": [
+              {
+                "label": "LM Arena",
+                "url": "https://arena.ai/leaderboard"
+              },
+              {
+                "label": "LM Arena dataset",
+                "url": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/blob/main/document/latest-00000-of-00001.parquet?sql_row=28"
+              }
+            ],
+            "metric": "rating",
+            "rating": 1449.3648071706516,
+            "lower": 1443.1811985524996,
+            "upper": 1455.5484157888038,
+            "variance": 9.95377467968701,
+            "votes": 32843
+          }
+        ],
+        "benchmarks": []
+      },
+      "databricks-gte-large-en": {
+        "name": "GTE Large (En)",
+        "description": "General Text Embedding (GTE) is a text embedding model that can map any text to a 1024-dimension embedding vector and an embedding window of 8192 tokens. These vectors can be used in vector indexes for LLMs, and for tasks like retrieval, classification, question-answering, clustering, or semantic search. This endpoint serves the English version of the model and does not generate normalized embeddings. Embedding models are especially effective when used in tandem with LLMs for retrieval augmented generation (RAG) use cases. GTE can be used to find relevant text snippets in large chunks of documents that can be used in the context of an LLM.",
+        "aliases": [
+          "system.ai.gte-large-en"
+        ],
+        "type": "embedding",
+        "family": "gte",
+        "publisher": "Alibaba Cloud",
+        "status": "active",
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "embedding"
+          ]
+        },
+        "capabilities": {
+          "responses": false,
+          "apply_patch": false,
+          "web_search": false
+        },
+        "rate_limits": {
+          "input_tokens_per_minute": null,
+          "output_tokens_per_minute": null,
+          "queries_per_hour": 540000
+        },
+        "tasks": [],
+        "use_cases": [
+          "embeddings",
+          "retrieval"
+        ],
+        "availability": {
+          "aws": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          },
+          "azure": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          },
+          "gcp": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          }
+        },
+        "price": {
+          "aws": {
+            "DBU": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "input": 1.857,
+                "priority_pay_per_token_input": 3.25
+              }
+            },
+            "USD": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "input": 0.13,
+                "priority_pay_per_token_input": 0.2275
+              }
+            }
+          }
+        },
+        "average_price": {
+          "DBU": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "input": 1.857,
+              "priority_pay_per_token_input": 3.25
+            }
+          },
+          "USD": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "input": 0.13,
+              "priority_pay_per_token_input": 0.2275
+            }
+          }
+        },
+        "sources": {
+          "name": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#gte-large-en"
+            }
+          ],
+          "description": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#gte-large-en"
+            }
+          ],
+          "aliases": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#gte-large-en"
+            }
+          ],
+          "family": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#gte-large-en"
+            }
+          ],
+          "publisher": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#gte-large-en"
+            }
+          ],
+          "modalities": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#gte-large-en"
+            }
+          ],
+          "rate_limits": [
+            {
+              "label": "Databricks rate-limit documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits"
+            }
+          ],
+          "availability": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#gte-large-en"
+            }
+          ]
+        },
+        "notices": [],
+        "rankings": [],
+        "benchmarks": []
+      },
+      "databricks-qwen3-embedding-0-6b": {
+        "name": "Alibaba Cloud Qwen3-Embedding-0.6B",
+        "description": "Qwen3-Embedding-0.6B is a compact text embedding model with ~600M parameters, designed for semantic tasks such as retrieval, similarity search, clustering, and classification. It encodes text into dense vectors that represent meaning rather than surface form. The model supports 100+ languages (including code) and handles long contexts up to ~32K tokens, making it suitable for embedding long documents. It produces embeddings with a configurable dimensionality up to 1024 and is instruction-aware, allowing task-specific biasing through prompts. Built on a transformer encoder and fine-tuned specifically for embedding generation, Qwen3-Embedding-0.6B balances embedding quality with efficient inference. Embedding models are especially effective when used in tandem with LLMs for retrieval augmented generation (RAG) use cases. Qwen3-Embedding-0.6B can be used to find relevant text snippets in large chunks of documents that can be used in the context of an LLM.",
+        "aliases": [
+          "system.ai.qwen3-embedding-0-6b",
+          "qwen3-embedding-0.6b"
+        ],
+        "type": "embedding",
+        "family": "text-embedding",
+        "publisher": "Alibaba Cloud",
+        "open_weights": true,
+        "status": "beta",
+        "release_date": "2025-06-03",
+        "last_updated": "2026-04-16",
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "embedding"
+          ]
+        },
+        "capabilities": {
+          "attachments": false,
+          "tools": false,
+          "temperature": false,
+          "responses": false,
+          "apply_patch": false,
+          "web_search": false
+        },
+        "rate_limits": {
+          "input_tokens_per_minute": null,
+          "output_tokens_per_minute": null,
+          "queries_per_hour": 2160000
+        },
+        "tasks": [],
+        "use_cases": [
+          "embeddings",
+          "retrieval"
+        ],
+        "availability": {
+          "aws": {
+            "status": "beta",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          },
+          "azure": {
+            "status": "beta",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          },
+          "gcp": {
+            "status": "beta",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          }
+        },
+        "price": {
+          "aws": {
+            "DBU": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "input": 0.286,
+                "priority_pay_per_token_input": 0.5
+              }
+            },
+            "USD": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "input": 0.02,
+                "priority_pay_per_token_input": 0.035
+              }
+            }
+          }
+        },
+        "average_price": {
+          "DBU": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "input": 0.286,
+              "priority_pay_per_token_input": 0.5
+            }
+          },
+          "USD": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "input": 0.02,
+              "priority_pay_per_token_input": 0.035
+            }
+          }
+        },
+        "sources": {
+          "name": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#alibaba-cloud-qwen3-embedding-06b"
+            }
+          ],
+          "description": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#alibaba-cloud-qwen3-embedding-06b"
+            }
+          ],
+          "aliases": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#alibaba-cloud-qwen3-embedding-06b"
+            }
+          ],
+          "type": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/digitalocean/qwen3-embedding-0.6b"
+            }
+          ],
+          "family": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/digitalocean/qwen3-embedding-0.6b"
+            }
+          ],
+          "publisher": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#alibaba-cloud-qwen3-embedding-06b"
+            }
+          ],
+          "status": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/digitalocean/qwen3-embedding-0.6b"
+            }
+          ],
+          "modalities": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#alibaba-cloud-qwen3-embedding-06b"
+            }
+          ],
+          "capabilities": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/digitalocean/qwen3-embedding-0.6b"
+            }
+          ],
+          "open_weights": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/digitalocean/qwen3-embedding-0.6b"
+            }
+          ],
+          "release_date": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/digitalocean/qwen3-embedding-0.6b"
+            }
+          ],
+          "last_updated": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/digitalocean/qwen3-embedding-0.6b"
+            }
+          ],
+          "rate_limits": [
+            {
+              "label": "Databricks rate-limit documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits"
+            }
+          ],
+          "availability": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#alibaba-cloud-qwen3-embedding-06b"
+            }
+          ]
+        },
+        "notices": [
+          {
+            "kind": "info",
+            "text": "The Qwen3-Embedding-0.6B model is in Public Preview.",
+            "sources": [
+              {
+                "label": "Databricks documentation",
+                "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#alibaba-cloud-qwen3-embedding-06b"
+              },
+              {
+                "label": "Public Preview",
+                "url": "https://docs.databricks.com/aws/en/release-notes/release-types"
+              }
+            ]
+          }
+        ],
+        "rankings": [],
+        "benchmarks": []
+      },
+      "team-mistral-large": {
+        "name": "Mistral Large",
+        "description": "",
+        "aliases": [
+          "mistral-large-latest",
+          "mistral/mistral-large-latest"
+        ],
+        "type": "chat",
+        "status": "active",
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "capabilities": {
+          "responses": false,
+          "apply_patch": false,
+          "web_search": false
+        },
+        "tasks": [],
+        "use_cases": [],
+        "availability": {},
+        "price": {},
+        "average_price": {},
+        "sources": {},
+        "notices": [],
+        "rankings": [],
+        "benchmarks": []
+      },
+      "team-openai-gpt": {
+        "name": "OpenAI GPT-5.2",
+        "description": "Team OpenAI route",
+        "aliases": [],
+        "type": "chat",
+        "family": "gpt",
+        "publisher": "OpenAI",
+        "open_weights": false,
+        "status": "active",
+        "release_date": "2025-12-11",
+        "last_updated": "2025-12-11",
+        "knowledge_cutoff": "2025-08-31",
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "capabilities": {
+          "attachments": true,
+          "tools": true,
+          "structured_output": true,
+          "temperature": true,
+          "responses": true,
+          "apply_patch": true,
+          "web_search": true,
+          "reasoning": {
+            "supported": true,
+            "effort": [
+              "none",
+              "low",
+              "medium",
+              "high"
+            ]
+          }
+        },
+        "limits": {
+          "context": 400000,
+          "input": 272000,
+          "output": 128000
+        },
+        "rate_limits": {
+          "input_tokens_per_minute": 1000000,
+          "output_tokens_per_minute": 100000,
+          "queries_per_hour": 360000
+        },
+        "tasks": [],
+        "use_cases": [
+          "chat",
+          "reasoning",
+          "tool use",
+          "agentic workflows",
+          "search",
+          "document analysis",
+          "image understanding"
+        ],
+        "availability": {
+          "aws": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          },
+          "azure": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          },
+          "gcp": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ]
+          }
+        },
+        "price": {
+          "aws": {
+            "DBU": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "input": 25.0,
+                "output": 200.0,
+                "cache_read": 2.5,
+                "priority_pay_per_token_input": 50.0,
+                "priority_pay_per_token_output": 400.0,
+                "priority_pay_per_token_cache_read": 5.0
+              }
+            },
+            "USD": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "input": 1.75,
+                "output": 14.0,
+                "cache_read": 0.175,
+                "priority_pay_per_token_input": 3.5,
+                "priority_pay_per_token_output": 28.0,
+                "priority_pay_per_token_cache_read": 0.35
+              }
+            }
+          }
+        },
+        "average_price": {
+          "DBU": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "input": 25.0,
+              "output": 200.0,
+              "cache_read": 2.5,
+              "priority_pay_per_token_input": 50.0,
+              "priority_pay_per_token_output": 400.0,
+              "priority_pay_per_token_cache_read": 5.0
+            }
+          },
+          "USD": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "input": 1.75,
+              "output": 14.0,
+              "cache_read": 0.175,
+              "priority_pay_per_token_input": 3.5,
+              "priority_pay_per_token_output": 28.0,
+              "priority_pay_per_token_cache_read": 0.35
+            }
+          }
+        },
+        "sources": {
+          "name": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-52"
+            }
+          ],
+          "aliases": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-52"
+            }
+          ],
+          "family": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "publisher": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-52"
+            }
+          ],
+          "modalities": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-52"
+            }
+          ],
+          "capabilities": [
+            {
+              "label": "Databricks Responses documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/model-serving/query-openai-responses"
+            }
+          ],
+          "open_weights": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "release_date": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "last_updated": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "limits.context": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "limits": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "limits.input": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "limits.output": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "knowledge_cutoff": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/openai/gpt-5.2"
+            }
+          ],
+          "rate_limits": [
+            {
+              "label": "Databricks rate-limit documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits"
+            }
+          ],
+          "availability": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-52"
+            }
+          ]
+        },
+        "notices": [
+          {
+            "kind": "important",
+            "text": "Customers are responsible for ensuring their compliance with applicable model terms.",
+            "sources": [
+              {
+                "label": "Databricks documentation",
+                "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-52"
+              },
+              {
+                "label": "applicable model terms",
+                "url": "https://docs.databricks.com/aws/en/machine-learning/model-serving/acceptable-use-models"
+              }
+            ]
+          }
+        ],
+        "rankings": [
+          {
+            "domain": "document",
+            "category": "overall",
+            "rank": 44,
+            "published_at": "2026-11-30",
+            "variant": {
+              "reasoning_effort": "high"
+            },
+            "sources": [
+              {
+                "label": "LM Arena",
+                "url": "https://arena.ai/leaderboard"
+              },
+              {
+                "label": "LM Arena dataset",
+                "url": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/blob/main/document/latest-00000-of-00001.parquet?sql_row=43"
+              }
+            ],
+            "metric": "rating",
+            "rating": 1404.4810621579516,
+            "lower": 1395.1570827915816,
+            "upper": 1413.8050415243215,
+            "variance": 22.6311397004079,
+            "votes": 7542
+          }
+        ],
+        "benchmarks": []
+      }
+    }
+  },
+  "workspace": {
+    "status": "current",
+    "workspace": "id:1234567890123456",
+    "persistent": true,
+    "refreshed_at": "2026-12-03T18:00:00Z",
+    "attempted_at": "2026-12-03T18:00:00Z",
+    "age_seconds": 0.0
+  },
+  "endpoints": {
+    "team-mistral-large": {
+      "name": "team-mistral-large",
+      "display_name": "Mistral Large",
+      "task": "llm/v1/chat",
+      "type": "chat",
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "state": "READY",
+      "source": "external",
+      "capabilities": {},
+      "identities": [
+        {
+          "kind": "endpoint_name",
+          "value": "team-mistral-large"
+        },
+        {
+          "kind": "external_model",
+          "value": "mistral-large-latest"
+        },
+        {
+          "kind": "external_model",
+          "value": "mistral/mistral-large-latest"
+        }
+      ],
+      "fields": {
+        "capabilities.apply_patch": "placeholder",
+        "capabilities.responses": "placeholder",
+        "capabilities.web_search": "placeholder",
+        "description": "placeholder",
+        "modalities": "workspace",
+        "name": "workspace",
+        "status": "placeholder",
+        "type": "workspace"
+      }
+    },
+    "team-openai-gpt": {
+      "name": "team-openai-gpt",
+      "description": "Team OpenAI route",
+      "task": "llm/v1/chat",
+      "type": "chat",
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "state": "READY",
+      "source": "external",
+      "capabilities": {},
+      "identities": [
+        {
+          "kind": "endpoint_name",
+          "value": "team-openai-gpt"
+        },
+        {
+          "kind": "external_model",
+          "value": "gpt-5.2"
+        },
+        {
+          "kind": "external_model",
+          "value": "openai/gpt-5.2"
+        }
+      ],
+      "match": {
+        "id": "databricks-gpt-5-2",
+        "kind": "external_model",
+        "value": "gpt-5.2"
+      },
+      "fields": {
+        "capabilities.tools": "public",
+        "description": "workspace",
+        "family": "public",
+        "name": "public"
+      }
+    }
+  }
+}
