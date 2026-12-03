@@ -62,7 +62,6 @@
   },
   "devDependencies": {
     "@databricks/appkit-ui": "catalog:",
-    "@dbx-model-catalog/test-harness": "workspace:*",
     "@dbx-tools/ui": "catalog:",
     "@lobehub/icons": "catalog:",
     "@tanstack/react-table": "catalog:",
