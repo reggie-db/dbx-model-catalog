@@ -2,6 +2,8 @@ import type {
   CatalogModelRecord,
   CatalogSearchIndexDocument,
   CatalogSearchIndexPayload,
+  CatalogSearchQualityScores,
+  CatalogSearchWeights,
 } from "./_generated/schemas.js";
 
 // The fuzzy string scoring formulas follow RapidFuzz's MIT-licensed behavior.
@@ -88,6 +90,52 @@ export function searchCatalogMatches<T extends CatalogModelRecord>(
   scored.sort((left, right) => compareScored(left, right, requestedVersion));
   const results = scored.map(({ identityExact: _identityExact, releaseDate: _releaseDate, version: _version, ...candidate }) => candidate);
   return limit === null ? results : results.slice(0, limit);
+}
+
+/** Query-independent quality signals carried by one search document. */
+export type CatalogSearchQuality = Pick<CatalogSearchIndexDocument, "quality_score" | "scores">;
+
+const qualityFields = ["leaderboard", "benchmark", "version", "freshness", "lifecycle"] as const;
+const documentDescriptionFields = new Set(["description", "notice"]);
+const documentExactFields = new Set(["id", "name", "alias"]);
+
+/** Quality signals for precomputed scores, weighted like the published search index. */
+export function catalogSearchQuality(
+  scores: CatalogSearchQualityScores,
+  weights: CatalogSearchWeights,
+): CatalogSearchQuality {
+  let weighted = 0;
+  let total = 0;
+  for (const name of qualityFields) {
+    weighted += scores[name] * weights[name];
+    total += weights[name];
+  }
+  return {
+    quality_score: round3(weighted / total),
+    scores: Object.fromEntries(qualityFields.map(name => [name, round3(scores[name])])) as unknown as CatalogSearchQualityScores,
+  };
+}
+
+/** Search document for one record, with text fields derived exactly as the published index does. */
+export function catalogSearchDocument(
+  record: CatalogModelRecord,
+  quality: CatalogSearchQuality,
+): CatalogSearchIndexDocument {
+  const fields = searchFields(record);
+  const unique = (values: string[]) => [...new Set(values)];
+  const recordVersion = version(record.name);
+  return {
+    id: record.id,
+    exact_identities: unique(fields.filter(item => documentExactFields.has(item.name)).map(item => item.value)),
+    identities: unique(fields.filter(item => item.identity).map(item => item.value)),
+    keywords: unique(fields.filter(item => !documentDescriptionFields.has(item.name)).map(item => item.value)).join(" "),
+    description: unique(fields.filter(item => documentDescriptionFields.has(item.name)).map(item => item.value)).join(" "),
+    tokens: [...new Set(fields.flatMap(item => tokens(item.value)))].sort(),
+    ...(record.family == null ? {} : { family: record.family }),
+    version: recordVersion.length ? recordVersion : version(record.id),
+    quality_score: quality.quality_score,
+    scores: { ...quality.scores },
+  };
 }
 
 function scoreRecord(

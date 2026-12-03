@@ -1,5 +1,5 @@
-import os
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -11,8 +11,16 @@ from dbx_model_catalog import (
     CatalogFilters,
     CatalogModelRecord,
     CatalogSearchIndexPayload,
+    EffectiveModelCatalog,
     ModelCatalog,
-    ModelCatalogClient,
+    WorkspaceRefresh,
+    WorkspaceRefreshStatus,
+    create_model_catalog_client,
+)
+from dbx_model_catalog.effective import build_effective_catalog
+from dbx_model_catalog.serving_endpoints import (
+    ServingEndpointsResponse,
+    normalize_serving_endpoints,
 )
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -60,47 +68,64 @@ class StreamModelsResponse(BaseMessage):
     payload: CatalogModelRecord
 
 
-def _catalog_path() -> Path | None:
-    configured = os.environ.get("DBX_MODEL_CATALOG_PATH")
-    return Path(configured).expanduser().resolve() if configured else None
+class OverlayServingEndpointsRequest(BaseMessage):
+    action: Literal["overlay_serving_endpoints"] = "overlay_serving_endpoints"
+    payload: ServingEndpointsResponse
 
 
-def _catalog_service() -> ModelCatalogClient:
-    path = _catalog_path()
-    return (
-        ModelCatalogClient.from_json(path.read_bytes())
-        if path is not None
-        else ModelCatalogClient.from_published()
-    )
+class OverlayServingEndpointsResponse(BaseMessage):
+    action: Literal["effective_catalog"] = "effective_catalog"
+    payload: EffectiveModelCatalog
 
 
-catalog = _catalog_service()
+# The published catalog, or the file named by DBX_MODEL_CATALOG_PATH.
+catalog = create_model_catalog_client()
 
 
 @channel(name="models", description="Read and filter the model catalog")
 class ModelsConsumer(AsyncJsonWebsocketConsumer):
     @ws_handler
     async def get_catalog(self, _message: GetCatalogRequest) -> GetCatalogResponse:
-        return GetCatalogResponse(payload=catalog.catalog)
+        return GetCatalogResponse(payload=catalog.catalog())
 
     @ws_handler
     async def get_search_index(
         self,
         _message: GetSearchIndexRequest,
     ) -> GetSearchIndexResponse:
-        return GetSearchIndexResponse(payload=catalog.search_index)
+        return GetSearchIndexResponse(payload=catalog.search_index())
 
     @ws_handler
     async def list_models(self, message: ListModelsRequest) -> ListModelsResponse:
-        return ListModelsResponse(payload=catalog.filter(message.payload))
+        return ListModelsResponse(payload=catalog.list(message.payload))
 
     @ws_handler
     async def stream_models(
         self,
         message: StreamModelsRequest,
     ) -> AsyncIterator[StreamModelsResponse]:
-        for model in catalog.filter(message.payload):
+        for model in catalog.stream(message.payload):
             yield StreamModelsResponse(payload=model)
+
+    @ws_handler
+    async def overlay_serving_endpoints(
+        self,
+        message: OverlayServingEndpointsRequest,
+    ) -> OverlayServingEndpointsResponse:
+        """Merge a caller-supplied Serving Endpoints listing over the public catalog."""
+        now = datetime.now(UTC)
+        return OverlayServingEndpointsResponse(
+            payload=build_effective_catalog(
+                catalog.public_catalog,
+                normalize_serving_endpoints(message.payload),
+                workspace=WorkspaceRefresh(
+                    status=WorkspaceRefreshStatus.current,
+                    refreshed_at=now,
+                    attempted_at=now,
+                    age_seconds=0,
+                ),
+            )
+        )
 
 
 app = FastAPI(title="dbx-model-catalog", version="1.0.0")

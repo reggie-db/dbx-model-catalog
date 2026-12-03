@@ -1,0 +1,25 @@
+{
+  "description": "An endpoint that supplies only its name is accessible but gets no catalog record, because no type can be derived from a task; an endpoint without a name is skipped.",
+  "refresh": {
+    "status": "current",
+    "workspace": "id:1234567890123456",
+    "persistent": true,
+    "refreshed_at": "2026-12-03T18:00:00Z",
+    "attempted_at": "2026-12-03T18:00:00Z",
+    "age_seconds": 0
+  },
+  "search": [
+    "mystery"
+  ],
+  "filters": [
+    {
+      "capability": [
+        "tools"
+      ],
+      "limit": null
+    }
+  ],
+  "resolve": [
+    "mystery-endpoint"
+  ]
+}

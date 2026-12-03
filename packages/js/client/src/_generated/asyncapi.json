@@ -35,6 +35,12 @@
         "list_models_response": {
           "$ref": "#/components/messages/list_models_response"
         },
+        "overlay_serving_endpoints_request": {
+          "$ref": "#/components/messages/overlay_serving_endpoints_request"
+        },
+        "overlay_serving_endpoints_response": {
+          "$ref": "#/components/messages/overlay_serving_endpoints_response"
+        },
         "stream_models_request": {
           "$ref": "#/components/messages/stream_models_request"
         },
@@ -114,6 +120,29 @@
         ]
       }
     },
+    "overlay_serving_endpoints": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/models"
+      },
+      "description": "",
+      "summary": "",
+      "messages": [
+        {
+          "$ref": "#/channels/models/messages/overlay_serving_endpoints_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/models"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/models/messages/overlay_serving_endpoints_response"
+          }
+        ]
+      }
+    },
     "stream_models": {
       "action": "receive",
       "channel": {
@@ -189,6 +218,22 @@
           "$ref": "#/components/correlationIds/ref"
         }
       },
+      "overlay_serving_endpoints_request": {
+        "payload": {
+          "$ref": "#/components/schemas/OverlayServingEndpointsRequest"
+        },
+        "correlationId": {
+          "$ref": "#/components/correlationIds/ref"
+        }
+      },
+      "overlay_serving_endpoints_response": {
+        "payload": {
+          "$ref": "#/components/schemas/OverlayServingEndpointsResponse"
+        },
+        "correlationId": {
+          "$ref": "#/components/correlationIds/ref"
+        }
+      },
       "stream_models_request": {
         "payload": {
           "$ref": "#/components/schemas/StreamModelsRequest"
@@ -207,6 +252,49 @@
       }
     },
     "schemas": {
+      "AiGatewayModelProfile": {
+        "description": "AI Gateway relative quality, speed, and cost profile.",
+        "properties": {
+          "quality": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Quality"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Speed"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cost"
+          }
+        },
+        "title": "AiGatewayModelProfile",
+        "type": "object"
+      },
       "Availability": {
         "additionalProperties": false,
         "description": "Model availability on one Databricks cloud provider.",
@@ -1343,6 +1431,188 @@
         "title": "DefaultEffort",
         "type": "string"
       },
+      "EffectiveEndpoint": {
+        "additionalProperties": false,
+        "description": "Accessible endpoint: normalized live metadata, public match, and field provenance.",
+        "properties": {
+          "name": {
+            "description": "Invocable serving endpoint name.",
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Display Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Description"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Databricks serving task, such as llm/v1/chat.",
+            "title": "Task"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Type"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Catalog type mapped from a known task."
+          },
+          "modalities": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Modalities"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Modalities mapped from a known task."
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Endpoint readiness, such as READY.",
+            "title": "State"
+          },
+          "source": {
+            "$ref": "#/components/schemas/WorkspaceEndpointSource"
+          },
+          "family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Family"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/WorkspaceEndpointCapabilities"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceModelProfile"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "identities": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityCandidate"
+            },
+            "title": "Identities",
+            "type": "array"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchedPublicIdentity"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "fields": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldOrigin"
+            },
+            "description": "Origin of each overlay or placeholder field (dotted path). Matched records inherit every unlisted field from the public record, attributed by the record's sources; placeholder values are schema-required, not facts.",
+            "title": "Fields",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "source",
+          "capabilities",
+          "identities",
+          "fields"
+        ],
+        "title": "EffectiveEndpoint",
+        "type": "object"
+      },
+      "EffectiveModelCatalog": {
+        "additionalProperties": false,
+        "description": "Public catalog merged with one workspace's accessible endpoints.",
+        "properties": {
+          "contract_version": {
+            "title": "Contract Version",
+            "type": "integer"
+          },
+          "catalog": {
+            "$ref": "#/components/schemas/ModelCatalog"
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceRefresh"
+          },
+          "endpoints": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/EffectiveEndpoint"
+            },
+            "description": "Accessible endpoints keyed by invocable endpoint name, which is also the record id in catalog.models when the endpoint has a record. An unmatched endpoint whose task maps to no catalog type is listed here only. Records without an entry are public references not confirmed accessible in the workspace.",
+            "title": "Endpoints",
+            "type": "object"
+          }
+        },
+        "required": [
+          "contract_version",
+          "catalog",
+          "workspace",
+          "endpoints"
+        ],
+        "title": "EffectiveModelCatalog",
+        "type": "object"
+      },
       "EffortEnum": {
         "description": "Normalized reasoning effort level.",
         "enum": [
@@ -1357,6 +1627,137 @@
         ],
         "title": "EffortEnum",
         "type": "string"
+      },
+      "ExternalModel": {
+        "description": "External model provider and name reported for a served entity.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Provider"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Task"
+          }
+        },
+        "title": "ExternalModel",
+        "type": "object"
+      },
+      "FieldOrigin": {
+        "description": "Where an effective record field value came from.",
+        "enum": [
+          "workspace",
+          "public",
+          "placeholder"
+        ],
+        "title": "FieldOrigin",
+        "type": "string"
+      },
+      "FoundationModel": {
+        "description": "Foundation model metadata reported for a served entity.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Display Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Description"
+          },
+          "docs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Docs"
+          },
+          "model_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Model Class"
+          },
+          "ai_gateway_model_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiGatewayModelProfile"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "FoundationModel",
+        "type": "object"
       },
       "GetCatalogRequest": {
         "properties": {
@@ -1428,6 +1829,33 @@
           "payload"
         ],
         "title": "GetSearchIndexResponse",
+        "type": "object"
+      },
+      "IdentityCandidate": {
+        "additionalProperties": false,
+        "description": "One exact identity reported for an endpoint.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "endpoint_name",
+              "served_entity",
+              "foundation_model",
+              "external_model",
+              "model_service"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "IdentityCandidate",
         "type": "object"
       },
       "Input": {
@@ -1610,6 +2038,42 @@
         "title": "ListModelsResponse",
         "type": "object"
       },
+      "MatchedPublicIdentity": {
+        "additionalProperties": false,
+        "description": "Public catalog record an endpoint matched, and the endpoint identity that matched it.",
+        "properties": {
+          "id": {
+            "description": "Public catalog record id.",
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "endpoint_name",
+              "served_entity",
+              "foundation_model",
+              "external_model",
+              "model_service"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "description": "Endpoint identity that matched exactly.",
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "value"
+        ],
+        "title": "MatchedPublicIdentity",
+        "type": "object"
+      },
       "Modalities": {
         "additionalProperties": false,
         "description": "Model input and output modalities.",
@@ -1748,6 +2212,42 @@
         "title": "Output",
         "type": "string"
       },
+      "OverlayServingEndpointsRequest": {
+        "properties": {
+          "action": {
+            "const": "overlay_serving_endpoints",
+            "default": "overlay_serving_endpoints",
+            "title": "Action",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ServingEndpointsResponse"
+          }
+        },
+        "required": [
+          "payload"
+        ],
+        "title": "OverlayServingEndpointsRequest",
+        "type": "object"
+      },
+      "OverlayServingEndpointsResponse": {
+        "properties": {
+          "action": {
+            "const": "effective_catalog",
+            "default": "effective_catalog",
+            "title": "Action",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/EffectiveModelCatalog"
+          }
+        },
+        "required": [
+          "payload"
+        ],
+        "title": "OverlayServingEndpointsResponse",
+        "type": "object"
+      },
       "Price": {
         "additionalProperties": false,
         "description": "Normalized Databricks price in one currency.",
@@ -1772,49 +2272,6 @@
           "rates"
         ],
         "title": "Price",
-        "type": "object"
-      },
-      "ProblemDetails": {
-        "description": "An RFC 9457 problem details object, the payload of an error frame. See https://python.chanx.dev/en/latest/protocol.html#protocol-errors",
-        "properties": {
-          "type": {
-            "description": "A URI reference that identifies the problem type.",
-            "format": "uri-reference",
-            "type": "string"
-          },
-          "title": {
-            "description": "A short, human-readable summary of the problem type.",
-            "type": "string"
-          },
-          "status": {
-            "description": "The HTTP status code generated by the origin server for this occurrence of the problem.",
-            "maximum": 599,
-            "minimum": 100,
-            "type": "integer"
-          },
-          "detail": {
-            "description": "A human-readable explanation specific to this occurrence of the problem.",
-            "type": "string"
-          },
-          "instance": {
-            "description": "A URI reference that identifies the specific occurrence of the problem. It may or may not yield further information if dereferenced.",
-            "format": "uri-reference",
-            "type": "string"
-          },
-          "errors": {
-            "description": "The validation failures, when type is validation-failed.",
-            "items": {
-              "$ref": "#/components/schemas/ValidationFailure"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "type",
-          "title",
-          "detail"
-        ],
-        "title": "ProblemDetails",
         "type": "object"
       },
       "Rankings": {
@@ -2247,6 +2704,324 @@
         "title": "Schedule",
         "type": "object"
       },
+      "ServedEntity": {
+        "description": "One served entity in a Serving Endpoints configuration.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "entity_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Entity Name"
+          },
+          "entity_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Entity Version"
+          },
+          "foundation_model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoundationModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "external_model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "ServedEntity",
+        "type": "object"
+      },
+      "ServedModel": {
+        "description": "Legacy served model in a Serving Endpoints configuration.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Model Name"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Model Version"
+          }
+        },
+        "title": "ServedModel",
+        "type": "object"
+      },
+      "ServingEndpoint": {
+        "description": "One serving endpoint from ``GET /api/2.0/serving-endpoints``.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Id"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Description"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Task"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServingEndpointState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServingEndpointConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "tags": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ServingEndpointTag"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "capabilities": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServingEndpointCapabilities"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "ServingEndpoint",
+        "type": "object"
+      },
+      "ServingEndpointCapabilities": {
+        "description": "Explicit endpoint capabilities reported by the workspace.",
+        "properties": {
+          "function_calling": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Function Calling"
+          }
+        },
+        "title": "ServingEndpointCapabilities",
+        "type": "object"
+      },
+      "ServingEndpointConfig": {
+        "description": "Served entities and legacy served models for one endpoint.",
+        "properties": {
+          "served_entities": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ServedEntity"
+            },
+            "title": "Served Entities",
+            "type": "array"
+          },
+          "served_models": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ServedModel"
+            },
+            "title": "Served Models",
+            "type": "array"
+          }
+        },
+        "title": "ServingEndpointConfig",
+        "type": "object"
+      },
+      "ServingEndpointState": {
+        "description": "Serving endpoint readiness and configuration update state.",
+        "properties": {
+          "ready": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ready"
+          },
+          "config_update": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Config Update"
+          }
+        },
+        "title": "ServingEndpointState",
+        "type": "object"
+      },
+      "ServingEndpointTag": {
+        "description": "User-defined serving endpoint tag.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "ServingEndpointTag",
+        "type": "object"
+      },
+      "ServingEndpointsResponse": {
+        "description": "Raw ``GET /api/2.0/serving-endpoints`` response body.",
+        "properties": {
+          "endpoints": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ServingEndpoint"
+            },
+            "title": "Endpoints",
+            "type": "array"
+          }
+        },
+        "title": "ServingEndpointsResponse",
+        "type": "object"
+      },
       "ServingMode": {
         "description": "Databricks serving mode available for the model.",
         "enum": [
@@ -2372,41 +3147,6 @@
         ],
         "title": "Unit",
         "type": "string"
-      },
-      "ValidationFailure": {
-        "description": "One validation failure, shaped like RFC 9457's validation example.",
-        "properties": {
-          "keyword": {
-            "description": "The JSON Schema keyword that failed, or custom.",
-            "type": "string"
-          },
-          "pointer": {
-            "description": "A JSON Pointer to the failing value in the frame; for required, the object lacking the member.",
-            "type": "string"
-          },
-          "detail": {
-            "description": "A human-readable message.",
-            "type": "string"
-          },
-          "property": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "integer"
-              }
-            ],
-            "description": "For required only: the missing member."
-          }
-        },
-        "required": [
-          "keyword",
-          "pointer",
-          "detail"
-        ],
-        "title": "ValidationFailure",
-        "type": "object"
       },
       "Variant": {
         "additionalProperties": false,
@@ -2611,6 +3351,180 @@
         },
         "title": "Variant2",
         "type": "object"
+      },
+      "WorkspaceEndpointCapabilities": {
+        "additionalProperties": false,
+        "description": "Capabilities the workspace states explicitly; ``None`` means unknown.",
+        "properties": {
+          "function_calling": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Function Calling"
+          }
+        },
+        "title": "WorkspaceEndpointCapabilities",
+        "type": "object"
+      },
+      "WorkspaceEndpointSource": {
+        "description": "How the workspace serves the endpoint's model.",
+        "enum": [
+          "foundation",
+          "external",
+          "custom"
+        ],
+        "title": "WorkspaceEndpointSource",
+        "type": "string"
+      },
+      "WorkspaceModelProfile": {
+        "additionalProperties": false,
+        "description": "AI Gateway relative quality, speed, and cost scores.",
+        "properties": {
+          "quality": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Quality"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Speed"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cost"
+          }
+        },
+        "title": "WorkspaceModelProfile",
+        "type": "object"
+      },
+      "WorkspaceRefresh": {
+        "additionalProperties": false,
+        "description": "Workspace overlay refresh state for one effective catalog.",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/WorkspaceRefreshStatus",
+            "description": "disabled: no workspace connection. current: overlay refreshed within the refresh interval. stale: a cached overlay served after a failed refresh. unavailable: discovery failed with no eligible cached overlay, so no workspace access is claimed."
+          },
+          "workspace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Normalized workspace identity: id:<workspace id> or host:<host[/path]>.",
+            "title": "Workspace"
+          },
+          "persistent": {
+            "default": false,
+            "description": "True when the overlay is stored in the shared persistent cache.",
+            "title": "Persistent",
+            "type": "boolean"
+          },
+          "refreshed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "When the served endpoint inventory was fetched.",
+            "title": "Refreshed At"
+          },
+          "attempted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "When the most recent refresh was attempted.",
+            "title": "Attempted At"
+          },
+          "age_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Age of the served inventory when this catalog was built.",
+            "title": "Age Seconds"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Most recent refresh error.",
+            "title": "Error"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "WorkspaceRefresh",
+        "type": "object"
+      },
+      "WorkspaceRefreshStatus": {
+        "description": "Whether, and how currently, workspace enrichment applies.",
+        "enum": [
+          "disabled",
+          "current",
+          "stale",
+          "unavailable"
+        ],
+        "title": "WorkspaceRefreshStatus",
+        "type": "string"
       }
     },
     "correlationIds": {

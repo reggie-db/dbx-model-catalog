@@ -14,7 +14,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from statistics import median
 from typing import Any, Generic, TypeVar
-from urllib.parse import quote, urljoin
+from urllib.parse import quote, urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 from bs4 import BeautifulSoup, Tag
@@ -24,6 +24,7 @@ from .models import (
     DatabricksCatalogData,
     DatabricksCloudProviderData,
     DatabricksNotice,
+    DatabricksOutputTokenLimit,
     DatabricksPricingCatalog,
     DatabricksSupportedModel,
     DatabricksSupportedModelsPage,
@@ -221,7 +222,14 @@ class LiveBenchSyncClient(SyncClient[LiveBenchCatalogData]):
         metadata_url = f"https://api.github.com/repos/{LIVEBENCH_REPOSITORY}/contents/public?ref={LIVEBENCH_BRANCH}"
         metadata = self.cache_get_or_set(
             metadata_url,
-            lambda: json.loads(self.fetcher(metadata_url, {"accept": "application/vnd.github+json"})),
+            lambda: json.loads(
+                self.fetcher(
+                    metadata_url,
+                    github_request_headers(
+                        metadata_url, {"accept": "application/vnd.github+json"}
+                    ),
+                )
+            ),
         )
         releases: dict[str, dict[str, str]] = {}
         for file in metadata:
@@ -316,6 +324,7 @@ class DatabricksSyncClient(SyncClient[DatabricksCatalogData]):
                 responses_html, web_search_html
             ),
             rateLimits=parse_databricks_rate_limits(rate_limits_html),
+            outputTokenLimits=parse_databricks_output_token_limits(rate_limits_html),
             retiredModels=parse_databricks_retired_models(retired_models_html),
             latency=parse_model_latency_benchmark(latency_payload),
         )
@@ -375,8 +384,11 @@ def parse_databricks_supported_models_page(html: str, source_url: str) -> Databr
                 model.paragraphs.append(text)
         else:
             model.paragraphs.append(text)
+    delegations = parse_databricks_limit_delegations(soup.get_text(" "))
     for model in models:
         model.description = _join_paragraphs(model.paragraphs)
+        model.context_window = extract_databricks_context_window(model.description)
+        model.limit_delegations = delegations
     models = [model for model in models if model.endpoint_name or model.service_name]
     return DatabricksSupportedModelsPage(
         metadata={
@@ -451,6 +463,91 @@ def parse_databricks_rate_limits(html: str) -> dict[str, dict[str, int | None]]:
     if not result:
         raise ValueError("Databricks documentation contained no model rate limits")
     return result
+
+
+_LIMIT_DELEGATION = re.compile(
+    r"For\s+(?P<families>[^.]+?)\s+models,\s+the\s+context\s+window\s+and\s+maximum\s+output\s+tokens\s+"
+    r"match\s+the\s+values\s+published\s+by\s+the\s+respective\s+model\s+provider",
+    re.IGNORECASE,
+)
+
+
+def parse_databricks_limit_delegations(text: str) -> list[str]:
+    """Model families whose context window and maximum output Databricks delegates to the provider.
+
+    Parsed from the supported-models statement, for example
+    "For OpenAI, Google Gemini, and Anthropic models, the context window and maximum
+    output tokens match the values published by the respective model provider."
+    Returns an empty list when the statement is absent, so no provider limits are trusted.
+    """
+    match = _LIMIT_DELEGATION.search(re.sub(r"\s+", " ", text))
+    if not match:
+        return []
+    families = re.split(r"\s*,\s*(?:and\s+)?|\s+and\s+", match.group("families"))
+    return [family.strip() for family in families if family.strip()]
+
+
+def parse_databricks_output_token_limits(
+    html: str, source_url: str = DATABRICKS_RATE_LIMITS_URL
+) -> dict[str, DatabricksOutputTokenLimit]:
+    """Parse per-request maximum output tokens, keyed by public model identity.
+
+    Only tables with a "Maximum output tokens" or "Output token limit" column are
+    read. ITPM/OTPM tables are per-minute throughput quotas, never request limits.
+    Earlier tables win, so the pay-per-token table precedes provisioned throughput.
+    """
+    result: dict[str, DatabricksOutputTokenLimit] = {}
+    for heading, rows in _html_tables_with_headings(html):
+        headers = [value.casefold() for value in rows[0]]
+        if any("tpm" in value or "per minute" in value for value in headers):
+            continue
+        column = next(
+            (
+                index
+                for index, value in enumerate(headers)
+                if re.search(r"\b(?:max(?:imum)? output tokens?|output tokens? limit)\b", value)
+            ),
+            None,
+        )
+        if not column:  # Column 0 names the model; None means no output-limit column.
+            continue
+        url = f"{source_url.split('#', 1)[0]}#{heading}" if heading else source_url
+        for row in rows[1:]:
+            key = _public_model_key(row[0]) if row else ""
+            value = _documented_integer(row[column]) if column < len(row) else None
+            if key and value:
+                result.setdefault(
+                    key, DatabricksOutputTokenLimit(output=value, sourceUrl=url)
+                )
+    if not result:
+        raise ValueError("Databricks documentation contained no maximum output-token limits")
+    return result
+
+
+_TOKEN_COUNT = r"(?P<count>\d[\d,]*(?:\.\d+)?)\s*(?P<unit>k|m|million|thousand)?\b"
+_CONTEXT_WINDOW_PATTERNS = (
+    # "256K context window", "500,000-token context window", "128K token context"
+    re.compile(rf"(?<![~\w.,]){_TOKEN_COUNT}(?:[\s-]*tokens?)?[\s-]+context\b", re.I),
+    # "context window of up to 1,048,576 tokens", "context length of 1 million tokens"
+    re.compile(
+        rf"\bcontext(?:\s+(?:window|length))?\s+of\s+(?:up\s+to\s+)?{_TOKEN_COUNT}\s+tokens\b",
+        re.I,
+    ),
+)
+_TOKEN_UNITS = {"k": 1_000, "thousand": 1_000, "m": 1_000_000, "million": 1_000_000}
+
+
+def extract_databricks_context_window(description: str) -> int | None:
+    """Return the context window a Databricks model description states explicitly.
+
+    Approximate (``~``) values and descriptions with conflicting values yield None.
+    """
+    values = {
+        round(float(match["count"].replace(",", "")) * _TOKEN_UNITS.get((match["unit"] or "").casefold(), 1))
+        for pattern in _CONTEXT_WINDOW_PATTERNS
+        for match in pattern.finditer(description)
+    }
+    return values.pop() if len(values) == 1 else None
 
 
 def parse_databricks_retired_models(html: str) -> list[dict[str, Any]]:
@@ -803,6 +900,14 @@ def fetch_url(url: str, headers: Mapping[str, str]) -> bytes:
         return response.read()
 
 
+def github_request_headers(url: str, headers: Mapping[str, str]) -> dict[str, str]:
+    """Add optional GITHUB_TOKEN/GH_TOKEN bearer auth to GitHub API requests only."""
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token and urlsplit(url).hostname == "api.github.com":
+        return {**headers, "authorization": f"Bearer {token}"}
+    return dict(headers)
+
+
 def _hf_token(start: str | Path | None = None) -> str | None:
     configured = os.environ.get("HF_TOKEN")
     if configured:
@@ -915,12 +1020,17 @@ class _TableParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.tables: list[list[list[str]]] = []
+        self.headings: list[str | None] = []
+        self._heading: str | None = None
         self._depth = 0
         self._rows: list[list[str]] | None = None
         self._row: list[str] | None = None
         self._cell: list[str] | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if re.fullmatch(r"h[1-6]", tag) and not self._depth:
+            self._heading = dict(attrs).get("id") or self._heading
+            return
         if tag == "table":
             self._depth += 1
             if self._depth == 1:
@@ -950,6 +1060,7 @@ class _TableParser(HTMLParser):
                 self._finish_row()
                 if self._rows:
                     self.tables.append(self._rows)
+                    self.headings.append(self._heading)
                 self._rows = None
             self._depth -= 1
 
@@ -973,12 +1084,17 @@ class _TableParser(HTMLParser):
 
 
 def _html_tables(html: str) -> list[list[list[str]]]:
+    return [rows for _, rows in _html_tables_with_headings(html)]
+
+
+def _html_tables_with_headings(html: str) -> list[tuple[str | None, list[list[str]]]]:
+    """Return unique top-level tables with the id of the nearest preceding heading."""
     parser = _TableParser()
     parser.feed(html)
-    unique: dict[tuple[tuple[str, ...], ...], list[list[str]]] = {}
-    for rows in parser.tables:
+    unique: dict[tuple[tuple[str, ...], ...], tuple[str | None, list[list[str]]]] = {}
+    for heading, rows in zip(parser.headings, parser.tables, strict=True):
         key = tuple(tuple(cell for cell in row) for row in rows)
-        unique.setdefault(key, rows)
+        unique.setdefault(key, (heading, rows))
     return list(unique.values())
 
 

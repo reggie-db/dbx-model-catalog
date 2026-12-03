@@ -1,0 +1,17 @@
+{
+  "description": "Initial discovery failed with no cached overlay: the public catalog stays usable, enrichment is reported unavailable, and no endpoint is claimed accessible.",
+  "refresh": {
+    "status": "unavailable",
+    "workspace": "id:1234567890123456",
+    "persistent": false,
+    "attempted_at": "2026-12-03T18:00:00Z",
+    "error": "HTTPError: HTTP Error 403: Forbidden"
+  },
+  "search": [
+    "gpt"
+  ],
+  "filters": [],
+  "resolve": [
+    "databricks-gpt-5-2"
+  ]
+}

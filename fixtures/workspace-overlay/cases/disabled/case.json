@@ -1,0 +1,20 @@
+{
+  "description": "No workspace connection: the public catalog with no access claims.",
+  "refresh": {
+    "status": "disabled"
+  },
+  "search": [
+    "gpt 5.2"
+  ],
+  "filters": [
+    {
+      "capability": [
+        "tools"
+      ],
+      "limit": null
+    }
+  ],
+  "resolve": [
+    "openai/gpt-5.2"
+  ]
+}

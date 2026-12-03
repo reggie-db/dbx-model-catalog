@@ -5,6 +5,9 @@ import re
 from datetime import datetime
 from pathlib import Path
 from shutil import copyfile
+from typing import Any
+
+from pydantic import BaseModel, RootModel
 
 from .database import write_catalog_database
 from .models import ModelCatalog
@@ -19,6 +22,42 @@ CATALOG_VERSION_DIRECTORY = "catalog"
 CATALOG_VERSION_INDEX = "index.json"
 
 
+def _omit_optional_nulls(value: Any, data: Any) -> Any:
+    """Drop null members of optional fields from a dumped payload.
+
+    Required fields that allow null (for example ``RateLimits`` throughput values)
+    keep their explicit null, so the published JSON still validates against the
+    same schema. Unknown optional values are omitted rather than published as null.
+    """
+    if isinstance(value, RootModel):
+        return _omit_optional_nulls(value.root, data)
+    if isinstance(value, BaseModel) and isinstance(data, dict):
+        for name, info in type(value).model_fields.items():
+            key = info.serialization_alias or info.alias or name
+            if key not in data:
+                continue
+            if data[key] is None and not info.is_required():
+                del data[key]
+            else:
+                _omit_optional_nulls(getattr(value, name), data[key])
+    elif isinstance(value, dict) and isinstance(data, dict):
+        for nested, dumped in zip(value.values(), data.values(), strict=True):
+            _omit_optional_nulls(nested, dumped)
+    elif isinstance(value, (list, tuple)) and isinstance(data, list):
+        for nested, dumped in zip(value, data, strict=True):
+            _omit_optional_nulls(nested, dumped)
+    return data
+
+
+def dump_published_json(model: BaseModel, *, indent: int | None = None) -> bytes:
+    """Serialize a published payload with optional unknown members omitted."""
+    data = _omit_optional_nulls(model, model.model_dump(mode="json", by_alias=True))
+    separators = (",", ":") if indent is None else (",", ": ")
+    return json.dumps(
+        data, ensure_ascii=False, indent=indent, separators=separators
+    ).encode("utf-8")
+
+
 def catalog_schema_directory(schema_version: int) -> str:
     return f"v{schema_version}"
 
@@ -29,12 +68,12 @@ def write_catalog_artifacts(
 ) -> Path:
     directory = Path(output_directory)
     directory.mkdir(parents=True, exist_ok=True)
-    payload = catalog.model_dump_json(by_alias=True).encode("utf-8")
+    payload = dump_published_json(catalog)
     json_path = directory / "catalog.json"
     json_path.write_bytes(payload + b"\n")
     search_index = build_catalog_search_index(catalog)
     (directory / "search-index.json").write_bytes(
-        search_index.model_dump_json(by_alias=True).encode("utf-8") + b"\n"
+        dump_published_json(search_index) + b"\n"
     )
     write_catalog_database(catalog, search_index, directory / "catalog.sqlite")
 

@@ -1,0 +1,75 @@
+{
+  "description": "Workspace identity resolution: header (X-Databricks-Org-Id, then X-Databricks-Workspace-Id), then host pattern or o query parameter, then lowercase host plus non-root path.",
+  "cases": [
+    {
+      "host": "https://adb-1234567890123456.7.azuredatabricks.net",
+      "headers": {},
+      "expected": "id:1234567890123456"
+    },
+    {
+      "host": "ADB-1234567890123456.7.AzureDatabricks.net",
+      "headers": {
+        "Authorization": "Bearer example-token"
+      },
+      "expected": "id:1234567890123456"
+    },
+    {
+      "host": "https://1234567890123456.7.gcp.databricks.com/",
+      "headers": {},
+      "expected": "id:1234567890123456"
+    },
+    {
+      "host": "https://dbc-a1b2c3d4-e5f6.cloud.databricks.com/?o=987654321",
+      "headers": {},
+      "expected": "id:987654321"
+    },
+    {
+      "host": "dbc-a1b2c3d4-e5f6.cloud.databricks.com",
+      "headers": {
+        "x-databricks-org-id": "555"
+      },
+      "expected": "id:555"
+    },
+    {
+      "host": "https://adb-1234567890123456.7.azuredatabricks.net",
+      "headers": {
+        "X-Databricks-Org-Id": " 777 "
+      },
+      "expected": "id:777"
+    },
+    {
+      "host": "https://dbc-a1b2c3d4-e5f6.cloud.databricks.com",
+      "headers": {
+        "X-Databricks-Workspace-Id": "246"
+      },
+      "expected": "id:246"
+    },
+    {
+      "host": "https://adb-1234567890123456.7.azuredatabricks.net",
+      "headers": {
+        "x-databricks-workspace-id": "246",
+        "X-Databricks-Org-Id": "777"
+      },
+      "expected": "id:777"
+    },
+    {
+      "host": "https://DBC-A1B2C3D4-E5F6.cloud.databricks.com/",
+      "headers": {
+        "Authorization": "Bearer example-token"
+      },
+      "expected": "host:dbc-a1b2c3d4-e5f6.cloud.databricks.com"
+    },
+    {
+      "host": "https://Proxy.Example.com:8443/Databricks/Workspace/",
+      "headers": {},
+      "expected": "host:proxy.example.com:8443/Databricks/Workspace"
+    },
+    {
+      "host": "https://dbc-a1b2c3d4-e5f6.cloud.databricks.com/?o=",
+      "headers": {
+        "x-databricks-org-id": ""
+      },
+      "expected": "host:dbc-a1b2c3d4-e5f6.cloud.databricks.com"
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "endpoints": [
+    {
+      "name": "llama-pt",
+      "state": {
+        "ready": "READY",
+        "config_update": "NOT_UPDATING"
+      },
+      "config": {
+        "served_entities": [
+          {
+            "name": "meta_llama_v3_3_70b_instruct-1",
+            "entity_name": "system.ai.meta-llama-3-3-70b-instruct",
+            "entity_version": "1",
+            "min_provisioned_throughput": 0,
+            "max_provisioned_throughput": 9500
+          }
+        ]
+      },
+      "task": "llm/v1/chat"
+    },
+    {
+      "name": "support-agent",
+      "state": {
+        "ready": "READY",
+        "config_update": "NOT_UPDATING"
+      },
+      "config": {
+        "served_entities": [
+          {
+            "name": "support_agent-7",
+            "entity_name": "main.agents.support_agent",
+            "entity_version": "7",
+            "workload_size": "Small"
+          }
+        ]
+      },
+      "task": "agent/v1/responses",
+      "description": "Customer support agent"
+    },
+    {
+      "name": "fraud-scorer",
+      "state": {
+        "ready": "NOT_READY",
+        "config_update": "IN_PROGRESS"
+      },
+      "config": {
+        "served_models": [
+          {
+            "name": "fraud_model-3",
+            "model_name": "fraud_model",
+            "model_version": "3"
+          }
+        ]
+      }
+    },
+    {
+      "name": "lensiq-detector",
+      "state": {
+        "ready": "READY",
+        "config_update": "NOT_UPDATING"
+      },
+      "config": {
+        "served_entities": [
+          {
+            "name": "lensiq_detector-2",
+            "entity_name": "main.vision.lensiq_detector",
+            "entity_version": "2",
+            "workload_size": "Small"
+          }
+        ]
+      }
+    }
+  ]
+}

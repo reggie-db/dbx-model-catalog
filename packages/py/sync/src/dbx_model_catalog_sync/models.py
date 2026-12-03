@@ -198,6 +198,8 @@ class DatabricksSupportedModel(LooseModel):
     supported_inputs: list[str] = Field(default_factory=list, alias="supportedInputs")
     status: str | None = None
     description: str = ""
+    context_window: int | None = Field(default=None, alias="contextWindow")
+    limit_delegations: list[str] = Field(default_factory=list, alias="limitDelegations")
     paragraphs: list[str] = Field(default_factory=list)
     notices: list[DatabricksNotice] = Field(default_factory=list)
     links: list[dict[str, str]] = Field(default_factory=list)
@@ -239,12 +241,20 @@ class DatabricksPricingCatalog(LooseModel):
     entries: list[dict[str, Any]] = Field(default_factory=list)
 
 
+class DatabricksOutputTokenLimit(LooseModel):
+    output: int
+    source_url: str = Field(alias="sourceUrl")
+
+
 class DatabricksCatalogData(LooseModel):
     pricing: DatabricksPricingCatalog
     cloud_providers: dict[str, DatabricksCloudProviderData] = Field(alias="cloudProviders")
     capabilities: dict[str, list[str]] = Field(default_factory=dict)
     rate_limits: dict[str, dict[str, int | None]] = Field(
         default_factory=dict, alias="rateLimits"
+    )
+    output_token_limits: dict[str, DatabricksOutputTokenLimit] = Field(
+        default_factory=dict, alias="outputTokenLimits"
     )
     retired_models: list[dict[str, Any]] = Field(
         default_factory=list, alias="retiredModels"

@@ -18,6 +18,8 @@ const nodeResult = await Bun.build({
   entrypoints: [resolve(root, 'src/index.ts'), resolve(root, 'src/cli.ts')],
   external,
   format: 'esm',
+  // The WebSocket transport is a separate chunk so its optional peers load only when used.
+  splitting: true,
   outdir: dist,
   target: 'node',
 });
@@ -30,22 +32,12 @@ const browserResult = await Bun.build({
   entrypoints: [resolve(root, 'src/browser.ts')],
   external,
   format: 'esm',
+  splitting: true,
   outdir: dist,
   target: 'browser',
 });
 if (!browserResult.success) {
   for (const log of browserResult.logs) console.error(log);
-  process.exit(1);
-}
-const pynectResult = await Bun.build({
-  entrypoints: [resolve(root, 'src/pynect.ts')],
-  external,
-  format: 'esm',
-  outdir: dist,
-  target: 'browser',
-});
-if (!pynectResult.success) {
-  for (const log of pynectResult.logs) console.error(log);
   process.exit(1);
 }
 await emitDeclarations();

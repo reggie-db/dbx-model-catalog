@@ -1,0 +1,35 @@
+{
+  "search": {
+    "mistral": [
+      "team-mistral-large",
+      "databricks-gpt-6-1-sol",
+      "databricks-gemini-3-pro-image",
+      "databricks-gpt-5-2",
+      "databricks-claude-sonnet-4-5"
+    ]
+  },
+  "filters": [
+    {
+      "filters": {
+        "publisher": [
+          "OpenAI"
+        ],
+        "limit": null
+      },
+      "ids": [
+        "databricks-gpt-5-2",
+        "team-openai-gpt",
+        "databricks-gpt-6-1-sol"
+      ]
+    }
+  ],
+  "resolve": {
+    "team-openai-gpt": "team-openai-gpt",
+    "mistral/mistral-large-latest": "team-mistral-large",
+    "openai/gpt-5.2": "databricks-gpt-5-2"
+  },
+  "accessible": [
+    "team-mistral-large",
+    "team-openai-gpt"
+  ]
+}

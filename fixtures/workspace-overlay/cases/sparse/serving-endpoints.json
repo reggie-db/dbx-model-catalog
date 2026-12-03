@@ -1,0 +1,10 @@
+{
+  "endpoints": [
+    {
+      "name": "mystery-endpoint"
+    },
+    {
+      "id": "a1b2c3"
+    }
+  ]
+}

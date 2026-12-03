@@ -1,0 +1,13 @@
+[
+  {
+    "name": "mystery-endpoint",
+    "source": "custom",
+    "capabilities": {},
+    "identities": [
+      {
+        "kind": "endpoint_name",
+        "value": "mystery-endpoint"
+      }
+    ]
+  }
+]

@@ -1,0 +1,59 @@
+{
+  "endpoints": [
+    {
+      "name": "team-openai-gpt",
+      "state": {
+        "ready": "READY",
+        "config_update": "NOT_UPDATING"
+      },
+      "config": {
+        "served_entities": [
+          {
+            "name": "gpt-5-2-entity",
+            "external_model": {
+              "provider": "openai",
+              "name": "gpt-5.2",
+              "task": "llm/v1/chat",
+              "openai_config": {
+                "openai_api_key": "{{secrets/llm/openai}}"
+              }
+            }
+          }
+        ]
+      },
+      "task": "llm/v1/chat",
+      "endpoint_type": "EXTERNAL_MODEL",
+      "description": "Team OpenAI route"
+    },
+    {
+      "name": "team-mistral-large",
+      "state": {
+        "ready": "READY",
+        "config_update": "NOT_UPDATING"
+      },
+      "config": {
+        "served_entities": [
+          {
+            "name": "mistral-large",
+            "external_model": {
+              "provider": "mistral",
+              "name": "mistral-large-latest",
+              "task": "llm/v1/chat",
+              "mistral_config": {
+                "mistral_api_key": "{{secrets/llm/mistral}}"
+              }
+            }
+          }
+        ]
+      },
+      "task": "llm/v1/chat",
+      "endpoint_type": "EXTERNAL_MODEL",
+      "tags": [
+        {
+          "key": "display_name",
+          "value": "Mistral Large"
+        }
+      ]
+    }
+  ]
+}

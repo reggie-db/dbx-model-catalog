@@ -1,0 +1,27 @@
+{
+  "description": "External model endpoints: one matches a public record through its external model identity and keeps its invocable name; one has no public match and becomes a sparse workspace record. Secret references in provider config are ignored.",
+  "refresh": {
+    "status": "current",
+    "workspace": "id:1234567890123456",
+    "persistent": true,
+    "refreshed_at": "2026-12-03T18:00:00Z",
+    "attempted_at": "2026-12-03T18:00:00Z",
+    "age_seconds": 0
+  },
+  "search": [
+    "mistral"
+  ],
+  "filters": [
+    {
+      "publisher": [
+        "OpenAI"
+      ],
+      "limit": null
+    }
+  ],
+  "resolve": [
+    "team-openai-gpt",
+    "mistral/mistral-large-latest",
+    "openai/gpt-5.2"
+  ]
+}

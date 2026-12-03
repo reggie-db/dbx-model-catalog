@@ -8,13 +8,15 @@ import brotli
 import pytest
 
 from dbx_model_catalog import (
-    MODEL_CATALOG_SCHEMA_VERSION,
     PUBLISHED_CATALOG_SCHEMA_VERSION,
     PUBLISHED_CATALOG_URL,
     CatalogFilters,
     CatalogModelRecord,
     CatalogQueryOptions,
     ModelCatalogClient,
+)
+from dbx_model_catalog.models import MODEL_CATALOG_SCHEMA_VERSION
+from dbx_model_catalog.query import (
     SerializableCatalogQuery,
     parse_catalog_query,
     serialize_catalog_query,
@@ -168,14 +170,14 @@ def test_published_client_uses_persistent_cache_and_refreshes(
 def test_writes_normalized_catalog_artifact(
     catalog: dict[str, object], tmp_path
 ) -> None:
-    parsed = ModelCatalogClient.from_catalog(catalog).catalog
+    parsed = ModelCatalogClient.from_catalog(catalog).catalog()
     json_path = write_catalog_artifacts(parsed, tmp_path)
 
-    assert ModelCatalogClient.from_json(json_path.read_bytes()).catalog == parsed
+    assert ModelCatalogClient.from_json(json_path.read_bytes()).catalog() == parsed
     version_directory = tmp_path / "catalog" / f"v{parsed.schema_version}"
     assert ModelCatalogClient.from_json(
         (version_directory / "catalog.json").read_bytes()
-    ).catalog == parsed
+    ).catalog() == parsed
     search_index = json.loads((tmp_path / "search-index.json").read_text())
     assert search_index["catalog_schema_version"] == parsed.schema_version
     assert len(search_index["documents"]) == len(parsed.models)
@@ -218,7 +220,7 @@ def test_preserves_previous_schema_lanes(
     (previous / "search-index.json").write_text("{}\n")
     (previous / "catalog.sqlite").write_bytes(b"previous schema database")
 
-    parsed = ModelCatalogClient.from_catalog(catalog).catalog
+    parsed = ModelCatalogClient.from_catalog(catalog).catalog()
     write_catalog_artifacts(parsed, tmp_path)
 
     version_index = json.loads((tmp_path / "catalog" / "index.json").read_text())
@@ -317,7 +319,7 @@ def test_validates_and_applies_catalog_filters(
     client = ModelCatalogClient.from_catalog(catalog)
 
     assert CatalogFilters(query="   ").query is None
-    results = client.filter(
+    results = client.list(
         CatalogFilters(query="  gpt  ", status=["active"], limit=1)
     )
 

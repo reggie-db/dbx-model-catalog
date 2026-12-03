@@ -1,14 +1,88 @@
-import { createModelCatalogClient } from "./local-client.js";
-import type { CatalogClient } from "./types.js";
-import { createModelCatalogIndex, type ModelCatalogIndex } from "./catalog-index.js";
-import {
-  PUBLISHED_CATALOG_SEARCH_INDEX_URL,
-  PUBLISHED_CATALOG_URL,
-} from "./_generated/published.js";
-import { parseCatalogSearchIndex, parseModelCatalog } from "./validation.js";
+import { createCatalogClient, workspaceOverlay } from "./local-client.js";
+import { type CatalogSourceOptions, type ModelCatalogSourceInput, loadBrowserSource } from "./sources.js";
+import type { ModelCatalogClient } from "./types.js";
+import { type BrowserModelServingClientOption, connectBrowserModelServing } from "./workspace-connection.js";
+import type { WorkspaceCacheOptions } from "./workspace-overlay.js";
 
-export type * from "./_generated/schemas.js";
-export type * from "./types.js";
+/** Options for the browser `createModelCatalogClient`. */
+interface BrowserModelCatalogClientOptions extends CatalogSourceOptions {
+  /**
+   * Workspace connection: a `{ host, headers }` connection or a sync or async function returning
+   * one. SDK clients need the Node entry point.
+   */
+  modelServingClient?: BrowserModelServingClientOption;
+  /** Workspace overlay refresh and cache settings. Defaults to process memory. */
+  workspaceCache?: WorkspaceCacheOptions;
+}
+
+/**
+ * Create a catalog client from any source: the published catalog by default, an `http(s)` catalog
+ * URL (its `search-index.json` is read from the same directory), a `ws(s)` URL of the Python
+ * catalog server (needs the optional `pynect` and `@chanx-js/client` peers), or an in-memory
+ * catalog with `options.searchIndex`. With `modelServingClient` every read serves the
+ * workspace-effective catalog, whatever the source.
+ */
+export async function createModelCatalogClient(
+  source?: ModelCatalogSourceInput,
+  options: BrowserModelCatalogClientOptions = {},
+): Promise<ModelCatalogClient> {
+  // Validate the optional workspace connection before any request.
+  const connector = options.modelServingClient === undefined
+    ? undefined
+    : connectBrowserModelServing(options.modelServingClient, { fetch: options.fetch });
+  const loaded = await loadBrowserSource(source, options);
+  return createCatalogClient(loaded, workspaceOverlay(connector, options.workspaceCache));
+}
+
+export type { BrowserModelCatalogClientOptions as ModelCatalogClientOptions };
+export type { ModelCatalogSourceInput } from "./sources.js";
+export type { ModelCatalogClient, ModelCatalogSource, ModelCatalogSourceKind } from "./types.js";
+export type {
+  Availability,
+  AveragePrice,
+  Benchmark,
+  Capabilities,
+  CatalogFilters,
+  CatalogModel,
+  CatalogModelRecord,
+  CatalogSearchIndexDocument,
+  CatalogSearchIndexPayload,
+  CatalogSearchQualityScores,
+  EffectiveEndpoint,
+  EffectiveModelCatalog,
+  FieldOrigin,
+  IdentityCandidate,
+  Latency,
+  Limits,
+  MatchedPublicIdentity,
+  Modalities,
+  ModelCatalog,
+  Notice,
+  Price,
+  Rankings,
+  RateLimits,
+  Reasoning,
+  Retirement,
+  SourceLink,
+  Status,
+  Type,
+  WorkspaceEndpointCapabilities,
+  WorkspaceEndpointSource,
+  WorkspaceModelProfile,
+  WorkspaceRefresh,
+  WorkspaceRefreshStatus,
+} from "./_generated/schemas.js";
+export type { CatalogIdentityMatch } from "./catalog-index.js";
+export type { ModelIdentity, ModelIdentityKind } from "./identity.js";
+export type { CatalogSearchMatch } from "./search.js";
+export type { CachedWorkspaceOverlay, WorkspaceCacheOptions } from "./workspace-overlay.js";
+export type { WorkspaceCacheStore, WorkspaceCatalogCache } from "./workspace-cache.js";
+export type {
+  BrowserModelServingClientOption,
+  ModelServingConnection,
+  ModelServingConnectionGenerator,
+} from "./workspace-connection.js";
+export { EFFECTIVE_CATALOG_CONTRACT_VERSION } from "./effective.js";
 export {
   PUBLISHED_CATALOG_DATABASE_URL,
   PUBLISHED_CATALOG_INDEX_URL,
@@ -18,47 +92,24 @@ export {
   PUBLISHED_CATALOG_SEARCH_INDEX_URL,
   PUBLISHED_CATALOG_URL,
 } from "./_generated/published.js";
-
-export interface LoadModelCatalogOptions {
-  catalogUrl?: string;
-  fetch?: typeof globalThis.fetch;
-  searchIndexUrl?: string;
-}
-
-export async function loadModelCatalog(
-  options: LoadModelCatalogOptions = {},
-): Promise<CatalogClient> {
-  const index = await loadModelCatalogIndex(options);
-  return createModelCatalogClient(index.catalog, index.searchIndex);
-}
-
-export async function loadModelCatalogIndex(
-  options: LoadModelCatalogOptions = {},
-): Promise<ModelCatalogIndex> {
-  const loader = options.fetch ?? globalThis.fetch;
-  const catalogUrl = options.catalogUrl ?? PUBLISHED_CATALOG_URL;
-  const searchIndexUrl = options.searchIndexUrl ?? (
-    options.catalogUrl
-      ? new URL("search-index.json", options.catalogUrl).toString()
-      : PUBLISHED_CATALOG_SEARCH_INDEX_URL
-  );
-  const [catalogResponse, searchIndexResponse] = await Promise.all([
-    loader(catalogUrl),
-    loader(searchIndexUrl),
-  ]);
-  if (!catalogResponse.ok) throw new Error(`Catalog request failed with ${catalogResponse.status}`);
-  if (!searchIndexResponse.ok) {
-    throw new Error(`Search index request failed with ${searchIndexResponse.status}`);
-  }
-  return createModelCatalogIndex(
-    parseModelCatalog(await catalogResponse.json()),
-    parseCatalogSearchIndex(await searchIndexResponse.json()),
-  );
-}
-
-export * from "./catalog-index.js";
-export * from "./identity.js";
-export * from "./validation.js";
-export { createModelCatalogClient } from "./local-client.js";
-export { filterCatalogRecords } from "./local-client.js";
-export { searchCatalogMatches, searchCatalogRecords } from "./search.js";
+export {
+  CatalogAveragePriceSchema,
+  CatalogCapabilitiesSchema,
+  CatalogLatencySchema,
+  CatalogModelRecordSchema,
+  CatalogModelSchema,
+  CatalogPreferenceRankingSchema,
+  CatalogPriceSchema,
+  CatalogRankingSchema,
+  CatalogRateLimitsSchema,
+  CatalogScoreRankingSchema,
+  CatalogSearchIndexSchema,
+  CatalogStatusSchema,
+  EffectiveModelCatalogSchema,
+  ModelCatalogSchema,
+  WorkspaceRefreshSchema,
+  parseCatalogModelRecord,
+  parseCatalogSearchIndex,
+  parseEffectiveModelCatalog,
+  parseModelCatalog,
+} from "./validation.js";

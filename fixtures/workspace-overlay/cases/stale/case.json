@@ -1,0 +1,19 @@
+{
+  "description": "A refresh failed and a cached overlay within the seven-day bound is served, marked stale with its age and the refresh error.",
+  "refresh": {
+    "status": "stale",
+    "workspace": "host:dbc-a1b2c3d4-e5f6.cloud.databricks.com",
+    "persistent": true,
+    "refreshed_at": "2026-12-01T18:00:00Z",
+    "attempted_at": "2026-12-03T18:00:00Z",
+    "age_seconds": 172800,
+    "error": "URLError: <urlopen error [Errno 8] nodename nor servname provided, or not known>"
+  },
+  "search": [
+    "claude"
+  ],
+  "filters": [],
+  "resolve": [
+    "databricks-claude-sonnet-4-5"
+  ]
+}

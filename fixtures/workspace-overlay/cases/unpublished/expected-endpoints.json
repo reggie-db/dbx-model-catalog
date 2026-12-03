@@ -1,0 +1,64 @@
+[
+  {
+    "name": "databricks-gpt-5-2",
+    "task": "llm/v1/chat",
+    "type": "chat",
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "state": "READY",
+    "source": "foundation",
+    "capabilities": {},
+    "identities": [
+      {
+        "kind": "endpoint_name",
+        "value": "databricks-gpt-5-2"
+      },
+      {
+        "kind": "model_service",
+        "value": "system.ai.gpt-5-2"
+      }
+    ]
+  },
+  {
+    "name": "databricks-gpt-6-3",
+    "display_name": "GPT 6.3",
+    "description": "Private preview of OpenAI GPT 6.3.",
+    "task": "llm/v1/chat",
+    "type": "chat",
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "state": "READY",
+    "source": "foundation",
+    "family": "gpt",
+    "capabilities": {
+      "function_calling": true
+    },
+    "profile": {
+      "quality": 0.97,
+      "speed": 0.52,
+      "cost": 0.71
+    },
+    "identities": [
+      {
+        "kind": "endpoint_name",
+        "value": "databricks-gpt-6-3"
+      },
+      {
+        "kind": "model_service",
+        "value": "system.ai.gpt-6-3"
+      }
+    ]
+  }
+]

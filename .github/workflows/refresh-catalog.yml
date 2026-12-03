@@ -32,8 +32,13 @@ jobs:
           bun-version-file: .bun-version
       - name: Install Node dependencies
         run: bun install
+      # This is the only workflow that regenerates catalog data. It reads public
+      # sources only: no workspace host, profile, or token is configured here.
+      # GITHUB_TOKEN authenticates GitHub API reads (LiveBench discovery) so they
+      # are not limited by the anonymous shared-runner rate limit.
       - name: Build published catalog
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: bun run sync --refresh --output-directory packages/js/web
       - name: Validate catalog database

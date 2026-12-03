@@ -1,0 +1,13 @@
+{
+  "search": {
+    "gpt": [
+      "databricks-gpt-6-1-sol",
+      "databricks-gpt-5-2"
+    ]
+  },
+  "filters": [],
+  "resolve": {
+    "databricks-gpt-5-2": "databricks-gpt-5-2"
+  },
+  "accessible": []
+}

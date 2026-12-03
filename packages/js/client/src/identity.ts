@@ -1,4 +1,5 @@
 import type { CatalogModelRecord } from "./_generated/schemas.js";
+import { WORKSPACE_OVERLAY_RULES } from "./_generated/workspace-rules.js";
 
 export type ModelIdentityKind = "endpoint" | "model-service" | "provider" | "alias";
 
@@ -8,32 +9,8 @@ export interface ModelIdentity {
   readonly value: string;
 }
 
-const providerPrefixes = new Set([
-  "alibaba",
-  "anthropic",
-  "deepseek",
-  "google",
-  "meta",
-  "moonshot",
-  "openai",
-  "xai",
-  "zhipu",
-]);
-
-const providerFamilies = [
-  "claude",
-  "deepseek",
-  "gemini",
-  "gemma",
-  "glm",
-  "gpt",
-  "grok",
-  "gte",
-  "bge",
-  "kimi",
-  "llama",
-  "qwen",
-] as const;
+const providerPrefixes: ReadonlySet<string> = new Set(WORKSPACE_OVERLAY_RULES.provider_prefixes);
+const providerFamilies: readonly string[] = WORKSPACE_OVERLAY_RULES.provider_families;
 
 /** Normalize endpoint, system-service, and provider identities for exact joins. */
 export function normalizeModelIdentity(value: string): string {

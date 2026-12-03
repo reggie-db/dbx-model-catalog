@@ -14,19 +14,28 @@ const asyncApi = (await Bun.file(asyncApiPath).json()) as {
   components?: { schemas?: Record<string, unknown> };
 };
 const schemas = asyncApi.components?.schemas;
-if (!schemas?.ModelCatalog || !schemas.CatalogSearchIndexPayload) {
+if (
+  !schemas?.ModelCatalog ||
+  !schemas.CatalogSearchIndexPayload ||
+  !schemas.EffectiveModelCatalog ||
+  !schemas.ServingEndpointsResponse
+) {
   throw new Error('Generated AsyncAPI is missing catalog schemas');
 }
 const rewriteReferences = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(rewriteReferences);
   if (!value || typeof value !== 'object') return value;
   return Object.fromEntries(
-    Object.entries(value).map(([key, nested]) => [
-      key,
-      key === '$ref' && typeof nested === 'string'
-        ? nested.replace('#/components/schemas/', '#/$defs/')
-        : rewriteReferences(nested),
-    ]),
+    Object.entries(value)
+      // Pydantic marks optional members `default: null`; zod would materialize those nulls,
+      // while published payloads (and Python) omit unknown members.
+      .filter(([key, nested]) => !(key === 'default' && nested === null))
+      .map(([key, nested]) => [
+        key,
+        key === '$ref' && typeof nested === 'string'
+          ? nested.replace('#/components/schemas/', '#/$defs/')
+          : rewriteReferences(nested),
+      ]),
   );
 };
 const schemaDocument = (name: string) => ({
@@ -37,7 +46,20 @@ await Bun.write(
   new URL('../src/_generated/json-schema.ts', import.meta.url),
   '// Generated from the Python-owned AsyncAPI contract. Do not edit.\n' +
     `export const MODEL_CATALOG_JSON_SCHEMA = ${JSON.stringify(schemaDocument('ModelCatalog'))} as const;\n` +
-    `export const CATALOG_SEARCH_INDEX_JSON_SCHEMA = ${JSON.stringify(schemaDocument('CatalogSearchIndexPayload'))} as const;\n`,
+    `export const CATALOG_SEARCH_INDEX_JSON_SCHEMA = ${JSON.stringify(schemaDocument('CatalogSearchIndexPayload'))} as const;\n` +
+    `export const EFFECTIVE_MODEL_CATALOG_JSON_SCHEMA = ${JSON.stringify(schemaDocument('EffectiveModelCatalog'))} as const;\n` +
+    `export const SERVING_ENDPOINTS_RESPONSE_JSON_SCHEMA = ${JSON.stringify(schemaDocument('ServingEndpointsResponse'))} as const;\n`,
+);
+const rules = await Bun.file(
+  new URL(
+    '../../../py/core/src/dbx_model_catalog/schema/workspace-overlay-rules.json',
+    import.meta.url,
+  ),
+).json();
+await Bun.write(
+  new URL('../src/_generated/workspace-rules.ts', import.meta.url),
+  '// Generated from the Python-owned workspace overlay rules. Do not edit.\n' +
+    `export const WORKSPACE_OVERLAY_RULES = ${JSON.stringify(rules, null, 2)} as const;\n`,
 );
 const catalog = (await Bun.file(catalogPath).json()) as {
   schema_version?: unknown;

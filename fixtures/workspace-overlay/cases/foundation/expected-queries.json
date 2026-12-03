@@ -1,0 +1,44 @@
+{
+  "search": {
+    "claude sonnet": [
+      "databricks-claude-sonnet-4-5"
+    ]
+  },
+  "filters": [
+    {
+      "filters": {
+        "capability": [
+          "tools"
+        ],
+        "limit": null
+      },
+      "ids": [
+        "databricks-claude-sonnet-4-5",
+        "databricks-meta-llama-3-3-70b-instruct",
+        "databricks-gpt-5-2",
+        "databricks-gpt-6-1-sol"
+      ]
+    },
+    {
+      "filters": {
+        "type": [
+          "embedding"
+        ],
+        "limit": null
+      },
+      "ids": [
+        "databricks-qwen3-embedding-0-6b",
+        "databricks-gte-large-en"
+      ]
+    }
+  ],
+  "resolve": {
+    "system.ai.claude-sonnet-4-5": "databricks-claude-sonnet-4-5",
+    "databricks-gte-large-en": "databricks-gte-large-en"
+  },
+  "accessible": [
+    "databricks-claude-sonnet-4-5",
+    "databricks-gemini-3-pro-image",
+    "databricks-gte-large-en"
+  ]
+}

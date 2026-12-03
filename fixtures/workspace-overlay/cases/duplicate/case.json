@@ -1,0 +1,26 @@
+{
+  "description": "Two endpoints expose one public model: each stays independently addressable with its own state and explicit capability, and both inherit the public metadata.",
+  "refresh": {
+    "status": "current",
+    "workspace": "id:1234567890123456",
+    "persistent": true,
+    "refreshed_at": "2026-12-03T18:00:00Z",
+    "attempted_at": "2026-12-03T18:00:00Z",
+    "age_seconds": 0
+  },
+  "search": [
+    "claude sonnet 4.5"
+  ],
+  "filters": [
+    {
+      "capability": [
+        "tools"
+      ],
+      "limit": null
+    }
+  ],
+  "resolve": [
+    "claude-sonnet-pt",
+    "system.ai.claude-sonnet-4-5"
+  ]
+}

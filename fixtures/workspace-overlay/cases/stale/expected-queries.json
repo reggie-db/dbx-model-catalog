@@ -1,0 +1,16 @@
+{
+  "search": {
+    "claude": [
+      "databricks-claude-sonnet-4-5",
+      "databricks-qwen3-embedding-0-6b",
+      "databricks-gte-large-en"
+    ]
+  },
+  "filters": [],
+  "resolve": {
+    "databricks-claude-sonnet-4-5": "databricks-claude-sonnet-4-5"
+  },
+  "accessible": [
+    "databricks-claude-sonnet-4-5"
+  ]
+}

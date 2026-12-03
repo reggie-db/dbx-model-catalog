@@ -1,5 +1,9 @@
 name: Release
 
+# Packages the catalog artifacts already committed under packages/js/web.
+# Catalog data is regenerated only by refresh-catalog.yml; this workflow never
+# runs the sync.
+
 on:
   push:
     tags:

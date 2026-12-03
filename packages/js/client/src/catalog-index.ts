@@ -18,37 +18,25 @@ export interface EnrichedLiveModel<T> {
   readonly published?: CatalogIdentityMatch;
 }
 
-/** Immutable identity and search index over one catalog snapshot. */
-export class ModelCatalogIndex {
-  readonly records: readonly CatalogModelRecord[];
+/**
+ * Exact (case-insensitive) then normalized identity lookup; never fuzzy. A normalized key is
+ * ambiguous, and resolves to nothing, only when identities of two different records normalize
+ * to it; identities of one record that normalize alike keep the first identity's match.
+ */
+export class CatalogIdentityIndex {
   private readonly exact = new Map<string, CatalogIdentityMatch>();
   private readonly normalized = new Map<string, CatalogIdentityMatch | null>();
 
-  constructor(
-    readonly catalog: ModelCatalog,
-    readonly searchIndex: CatalogSearchIndexPayload,
-  ) {
-    if (catalog.schema_version !== searchIndex.catalog_schema_version) {
-      throw new Error(
-        `Catalog schema v${catalog.schema_version} does not match search index schema v${searchIndex.catalog_schema_version}`,
-      );
-    }
-    if (catalog.updated_at !== searchIndex.updated_at) {
-      throw new Error("Catalog and search index timestamps do not match");
-    }
-    this.records = Object.entries(catalog.models).map(([id, model]) => ({ ...model, id }));
-    for (const record of this.records) {
+  constructor(records: Iterable<CatalogModelRecord>) {
+    for (const record of records) {
       for (const identity of modelIdentities(record)) {
         this.exact.set(identity.value.toLowerCase(), { identity, record });
         const key = normalizeModelIdentity(identity.value);
         const current = this.normalized.get(key);
-        this.normalized.set(key, current === undefined ? { identity, record } : null);
+        if (current === undefined) this.normalized.set(key, { identity, record });
+        else if (current !== null && current.record.id !== record.id) this.normalized.set(key, null);
       }
     }
-  }
-
-  get(id: string): CatalogModelRecord | undefined {
-    return this.catalog.models[id] ? { ...this.catalog.models[id]!, id } : undefined;
   }
 
   resolve(value: string): CatalogIdentityMatch | undefined {
@@ -64,6 +52,40 @@ export class ModelCatalogIndex {
     }
     return undefined;
   }
+}
+
+/** Immutable identity and search index over one catalog snapshot. */
+export class ModelCatalogIndex {
+  readonly records: readonly CatalogModelRecord[];
+  private readonly identities: CatalogIdentityIndex;
+
+  constructor(
+    readonly catalog: ModelCatalog,
+    readonly searchIndex: CatalogSearchIndexPayload,
+  ) {
+    if (catalog.schema_version !== searchIndex.catalog_schema_version) {
+      throw new Error(
+        `Catalog schema v${catalog.schema_version} does not match search index schema v${searchIndex.catalog_schema_version}`,
+      );
+    }
+    if (catalog.updated_at !== searchIndex.updated_at) {
+      throw new Error("Catalog and search index timestamps do not match");
+    }
+    this.records = catalogRecords(catalog);
+    this.identities = new CatalogIdentityIndex(this.records);
+  }
+
+  get(id: string): CatalogModelRecord | undefined {
+    return this.catalog.models[id] ? { ...this.catalog.models[id]!, id } : undefined;
+  }
+
+  resolve(value: string): CatalogIdentityMatch | undefined {
+    return this.identities.resolve(value);
+  }
+
+  matchAny(values: readonly string[]): CatalogIdentityMatch | undefined {
+    return this.identities.matchAny(values);
+  }
 
   list(filters: CatalogFilters = {}): CatalogModelRecord[] {
     return filterCatalogRecords(this.records, this.searchIndex, filters);
@@ -72,6 +94,11 @@ export class ModelCatalogIndex {
   search(query: string, limit: number | null = 50): CatalogSearchMatch[] {
     return searchCatalogMatches(this.searchIndex, this.records, query, limit);
   }
+}
+
+/** Catalog records with their map keys as ids, in catalog order. */
+export function catalogRecords(catalog: ModelCatalog): CatalogModelRecord[] {
+  return Object.entries(catalog.models).map(([id, model]) => ({ ...model, id }));
 }
 
 export function createModelCatalogIndex(

@@ -1,53 +1,343 @@
 # dbx-model-catalog
 
-`dbx-model-catalog` publishes a normalized catalog of Databricks-supported AI
-models. Records combine model metadata, availability, pricing, limits,
-capabilities, retirement notices, rankings, benchmarks, and links to the source
-for each field.
+A model catalog for Databricks Model Serving that treats Databricks as the
+source of truth, with Node and Python clients that can merge in the serving
+endpoints your workspace exposes.
 
-The catalog reads public documentation and public datasets only. It does not
-authenticate to Databricks, inspect a workspace, or determine which endpoints
-a customer can use. Applications should discover live endpoints through their
-existing Databricks client and join those identities to this catalog. Unknown
-live endpoints remain valid when public documentation has not caught up.
+`dbx-model-catalog` publishes a normalized catalog of the AI models Databricks
+supports. Each record combines identity, availability by cloud, pricing, token
+limits, capabilities, lifecycle and retirement notices, leaderboard rankings,
+and benchmarks, and cites the source of every field. The catalog is built from
+public sources only and is published as JSON, a search index, and SQLite.
+
+The Node package `@dbx-tools/dbx-model-catalog` and the Python package
+`dbx-model-catalog` read the published catalog without credentials. Give either
+client a Databricks connection and it also lists your workspace's serving
+endpoints and merges them over the public records. Private and unpublished
+models then appear in the same `get`, `search`, and `list` calls.
 
 The project is maintained in
 [`reggie-db/dbx-model-catalog`](https://github.com/reggie-db/dbx-model-catalog).
-JavaScript packages use the `@dbx-tools` scope.
 
-## Published catalog
+## Why Databricks is the source of truth
 
-- Schema registry: <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/index.json>
-- Schema v16 JSON: <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/catalog.json>
-- Schema v16 SQLite: <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/catalog.sqlite>
-- Latest JSON alias: <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog.json>
+Provider datasets describe a model as its provider serves it. A Databricks
+serving endpoint can differ: Databricks hosts open-weight models with its own
+limits, and a workspace can expose models that public documentation doesn't
+list yet. The catalog resolves every field in this order:
 
-Raw GitHub artifacts from `main` provide the JSON and SQLite endpoints for
-clients without requiring GitHub API authentication. Each contract is
-published under `catalog/v<schema_version>/` so clients can stay on a
-compatible schema while newer schemas coexist. The root `catalog.json`,
-`search-index.json`, and `catalog.sqlite` files remain backward-compatible
-aliases for the latest publication.
+1. Live Serving Endpoints metadata from your workspace, when a client is given a
+   workspace connection.
+2. Public Databricks documentation, including the supported-models page, the
+   Foundation Model APIs limits page, pricing, and the retired-models policy.
+3. Provider data, only where Databricks delegates to the provider. The
+   supported-models page states that context windows and maximum output tokens
+   for OpenAI, Google Gemini, and Anthropic models match the provider's
+   published values. The sync parses that statement on each refresh.
 
-In the explorer, model names open the model details. Ranking and benchmark
-values link to their upstream leaderboards; LM Arena entries use the official
-Arena leaderboard and retain the exact Hugging Face dataset row as a secondary
-source. The Columns menu controls visibility. Drag a table header handle to
-reorder columns. Drag a column divider to resize it or double-click the divider
-to restore its default width. Column visibility, order, and widths are saved in
-local browser storage. Search matches across the catalog; each column header provides
-field-specific filtering. Model details omit empty sections. The braces and
-table icons switch between structured details and wrapped, syntax-highlighted
-JSON. Single-source values link directly to their source; numbered source
-markers are reserved for fields with multiple sources. Opening a model updates
-the URL with a `model` query parameter, so the current detail view can be shared.
+For example, Databricks documents only a maximum output of 8,192 tokens for
+Llama 4 Maverick, so `databricks-llama-4-maverick` publishes
+`"limits": { "output": 8192 }` and no context or input value. GPT-5.5 is an
+OpenAI model, so `databricks-gpt-5-5` keeps the provider's context, input, and
+output limits. A value that no trusted source documents is omitted from the
+record. Treat a missing member as unknown, not as zero or unlimited.
 
-The catalog has this top-level shape:
+## How the catalog fits with Databricks and dbx-tools
+
+| Layer                                                          | Responsibility                                                                                                                                                          |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Databricks Model Serving                                       | Serves endpoints and owns authentication, access control, and the Serving Endpoints API.                                                                                |
+| dbx-model-catalog                                              | Publishes the public catalog from public sources. Its Node and Python clients read that catalog and optionally merge one workspace's Serving Endpoints listing over it. |
+| [dbx-tools](https://github.com/reggie-db/dbx-tools) `@dbx-tools/model` | Fuzzy model selection, model-class routing, protocol choice, protocol gateways, and invocation probes built on this catalog.                                    |
+
+The catalog matches endpoint identities exactly and never invokes an endpoint.
+Ranking a loose model name, choosing a protocol, and probing an endpoint stay in
+dbx-tools. See [Migrating dbx-tools](docs/dbx-tools-migration.md) for the call
+mapping.
+
+## Read the public catalog
+
+Install the client for your language:
+
+```bash
+bun add @dbx-tools/dbx-model-catalog
+uv add dbx-model-catalog
+```
+
+With no arguments, the client loads the published catalog and makes no
+workspace request. The Node and Python clients have the same methods and differ
+only in casing and async style.
+
+```ts
+import { createModelCatalogClient } from "@dbx-tools/dbx-model-catalog";
+
+await using client = await createModelCatalogClient();
+const maverick = await client.get("databricks-llama-4-maverick");
+const ranked = await client.search("reasoning model with tools", 5);
+const chat = await client.list({ type: ["chat"], status: ["active"], limit: 10 });
+```
+
+```py
+from dbx_model_catalog import create_model_catalog_client
+
+with create_model_catalog_client() as client:
+    maverick = client.get("databricks-llama-4-maverick")
+    ranked = client.search("reasoning model with tools", 5)
+    chat = client.list({"type": ["chat"], "status": ["active"], "limit": 10})
+```
+
+`get` and `resolve` match an id, alias, or normalized identity exactly. `search`
+ranks records by text relevance combined with version, freshness, lifecycle,
+leaderboard, and benchmark scores. `list` and `stream` apply filters and rank by
+`query` when one is given. `workspaceStatus()` (Node) and `workspace_status()`
+(Python) report `disabled` for a public-only client.
+
+## Add your workspace's serving endpoints
+
+Pass a Databricks SDK client as `modelServingClient` (Node) or
+`model_serving_client` (Python). The SDK client keeps ownership of the host and
+authentication, so build it the way your application already does, for example
+from a configuration profile. Python needs the `workspace` extra:
+`uv add "dbx-model-catalog[workspace]"`.
+
+```ts
+import { WorkspaceClient } from "@databricks/sdk-experimental";
+import { createModelCatalogClient } from "@dbx-tools/dbx-model-catalog";
+
+const workspaceClient = new WorkspaceClient({ profile: "my-profile" });
+await using client = await createModelCatalogClient(undefined, { modelServingClient: workspaceClient });
+
+const terra = await client.get("databricks-gpt-6-1-terra");
+const accessible = await client.isAccessible("databricks-gpt-6-1-terra");
+const status = await client.workspaceStatus();
+```
+
+```py
+from databricks.sdk import WorkspaceClient
+from dbx_model_catalog import create_model_catalog_client
+
+workspace_client = WorkspaceClient(profile="my-profile")
+with create_model_catalog_client(model_serving_client=workspace_client) as client:
+    terra = client.get("databricks-gpt-6-1-terra")
+    accessible = client.is_accessible("databricks-gpt-6-1-terra")
+    status = client.workspace_status()
+```
+
+On the first read, the client does the following:
+
+1. Lists `GET /api/2.0/serving-endpoints`, following `next_page_token` until it
+   reads every page.
+2. Normalizes each endpoint's task, state, served entities, foundation or
+   external model, family, explicit function-calling capability, and AI Gateway
+   quality, speed, and cost profile.
+3. Matches each endpoint to a public record by exact identity and merges live
+   values over public values. Fields the endpoint doesn't report keep the
+   public value and its sources.
+4. Adds a record for each unmatched endpoint whose task maps to a catalog type.
+   A workspace that exposes `databricks-gpt-6-1-terra` before the public
+   documentation lists it returns that model from `get`, `search`, and `list`,
+   keyed by its invocable endpoint name.
+5. Marks every listed endpoint accessible. Public records without an endpoint
+   stay searchable for reference, and `isAccessible` returns `false` for them.
+6. Reports the refresh state in `workspaceStatus()` / `workspace_status()`:
+   `disabled`, `current`, `stale`, or `unavailable`.
+
+An endpoint with no task, or a task with no catalog type, such as a custom Unity
+Catalog model endpoint, stays addressable: it appears in the effective catalog's
+`endpoints` and `isAccessible` returns `true`. It gets no record, because any
+type would be invented, so it's absent from `get`, `search`, and `list`.
+
+Workspace enrichment is read-only. It calls the Serving Endpoints listing and
+the SCIM `Me` lookup used for cache isolation, and it doesn't invoke any
+endpoint. A failed refresh doesn't throw. The client serves its last overlay as
+`stale` or falls back to the public catalog as `unavailable`. GitHub Actions
+never needs workspace credentials, because published artifacts contain public
+data only.
+
+`modelServingClient` accepts one of these forms:
+
+| Form                                                   | Node | Python | Notes                                                                      |
+| ------------------------------------------------------ | ---- | ------ | -------------------------------------------------------------------------- |
+| `@databricks/sdk-experimental` `WorkspaceClient`       | Yes  |        | Reuses the SDK's host, authentication, and transport.                      |
+| `@databricks/sdk-modelserving/v1` `ModelServingClient` | Yes  |        | Exposes no host or principal, so the overlay is cached for the session only. |
+| `databricks.sdk.WorkspaceClient`                       |      | Yes    | Reuses the SDK's host and authentication.                                  |
+| `{ host, headers }` / `ModelServingConnection`         | Yes  | Yes    | `host` is a bare host or a workspace URL. Headers are never cached.        |
+| Function returning a connection                        | Yes  | Yes    | Called once per refresh attempt, so refreshed credentials take effect.     |
+
+The browser entry point, `@dbx-tools/dbx-model-catalog/browser`, accepts only
+connections and functions and keeps overlays in memory. An unsupported value
+fails before any request. The clients never resolve profiles or stored
+credentials themselves. Both SDK shapes are typed structurally, so neither
+package has a Databricks SDK runtime dependency.
+
+## Common workflows
+
+### Pass credentials you already hold
+
+Use a connection when your code already has a host and a token, for example a
+short-lived token issued for the current request:
+
+```ts
+import { createModelCatalogClient } from "@dbx-tools/dbx-model-catalog";
+
+await using client = await createModelCatalogClient(undefined, {
+  modelServingClient: {
+    host: process.env.DATABRICKS_HOST!,
+    headers: { Authorization: `Bearer ${process.env.DATABRICKS_TOKEN}` },
+  },
+});
+const tools = await client.list({ capability: ["tools"], limit: null });
+```
+
+```py
+import os
+from dbx_model_catalog import ModelServingConnection, create_model_catalog_client
+
+with create_model_catalog_client(
+    model_serving_client=ModelServingConnection(
+        host=os.environ["DATABRICKS_HOST"],
+        headers={"Authorization": f"Bearer {os.environ['DATABRICKS_TOKEN']}"},
+    ),
+) as client:
+    tools = client.list({"capability": ["tools"], "limit": None})
+```
+
+For credentials that expire during a long-lived process, pass a function that
+returns the current connection instead.
+
+### Check endpoint access and field provenance
+
+The effective catalog reports which public record each endpoint matched and
+where each overlaid value came from:
+
+```ts
+import { WorkspaceClient } from "@databricks/sdk-experimental";
+import { createModelCatalogClient } from "@dbx-tools/dbx-model-catalog";
+
+await using client = await createModelCatalogClient(undefined, {
+  modelServingClient: new WorkspaceClient({ profile: "my-profile" }),
+});
+const effective = await client.effectiveCatalog();
+for (const [name, endpoint] of Object.entries(effective.endpoints)) {
+  console.log(name, endpoint.match?.id, endpoint.fields);
+}
+console.log(effective.workspace.status, effective.workspace.persistent);
+```
+
+```py
+from databricks.sdk import WorkspaceClient
+from dbx_model_catalog import create_model_catalog_client
+
+with create_model_catalog_client(model_serving_client=WorkspaceClient(profile="my-profile")) as client:
+    effective = client.effective_catalog()
+    for name, endpoint in effective.endpoints.items():
+        print(name, endpoint.match and endpoint.match.id, endpoint.fields)
+    print(effective.workspace.status, effective.workspace.persistent)
+```
+
+### Load the catalog from another source
+
+The first argument to `createModelCatalogClient` or
+`create_model_catalog_client` selects the public catalog source. Every source
+builds the same client, so workspace enrichment works with each of them.
+
+| Source                          | Loads                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------ |
+| None                            | The published catalog, or the file named by `DBX_MODEL_CATALOG_PATH`                       |
+| `https://.../catalog.json`      | That catalog. Node also reads the `search-index.json` beside it.                           |
+| A file path                     | That file. Node also reads the `search-index.json` beside it. Python also reads Brotli.    |
+| A `ModelCatalog` value          | That catalog. Node needs its search index as the `searchIndex` option.                     |
+| `ws://` or `wss://` URL (Node)  | The catalog and search index from the Python catalog server                                |
+
+The package READMEs cover every source, the browser entry point, and cache
+options: [Node](packages/js/client/README.md) and
+[Python](packages/py/core/README.md).
+
+### Query the published files without a client
+
+Download the JSON catalog or the SQLite database directly:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/catalog.json \
+  -o catalog.json
+curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/catalog.sqlite \
+  -o catalog.sqlite
+sqlite3 catalog.sqlite "SELECT id, name FROM models WHERE status = 'active' ORDER BY name"
+```
+
+The browser entry point exports the published URLs and the catalog parser for
+code that reads the file directly:
+
+```ts
+import { PUBLISHED_CATALOG_URL, parseModelCatalog } from "@dbx-tools/dbx-model-catalog/browser";
+
+const response = await fetch(PUBLISHED_CATALOG_URL);
+if (!response.ok) throw new Error(`Catalog request failed: ${response.status}`);
+const catalog = parseModelCatalog(await response.json());
+const active = Object.entries(catalog.models).filter(([, model]) => model.status === "active");
+```
+
+### Run the catalog explorer
+
+Run the published static explorer image:
+
+```bash
+docker run --rm -p 8080:8080 ghcr.io/reggie-db/dbx-model-catalog:latest
+```
+
+Open <http://localhost:8080>. The browser fetches the schema-v16 catalog and
+search index from the repository's `main` branch at runtime. See
+[Catalog explorer and WebSocket server](#catalog-explorer-and-websocket-server)
+for the local server and container options.
+
+## How the public and workspace sources combine
+
+The scheduled publication reads public sources only. Workspace data enters at
+runtime, inside the client that holds the connection.
+
+```mermaid
+flowchart LR
+  subgraph public["Public sources"]
+    docs["Databricks supported-models pages (AWS, Azure, GCP)"]
+    limitsPage["Databricks Foundation Model APIs limits page"]
+    pricing["Databricks pricing pages"]
+    retired["Databricks retired-models policy"]
+    modelsdev["models.dev"]
+    arena["LM Arena dataset"]
+    livebench["LiveBench"]
+    latency["Latency benchmark"]
+  end
+  public --> action["refresh-catalog.yml scheduled GitHub Action, no workspace credentials"]
+  action --> artifacts["Schema v16 catalog.json, search-index.json, and catalog.sqlite on main"]
+  artifacts --> download["Client download: Node, Python, or explorer"]
+  download --> baseline["Public catalog"]
+  endpoints["Your workspace: GET /api/2.0/serving-endpoints"] -->|"optional modelServingClient"| overlay["Workspace overlay, cached per workspace and principal"]
+  baseline --> effective["Effective catalog"]
+  overlay --> effective
+```
+
+## Published artifacts
+
+Each schema version is published in its own directory under
+`packages/js/web/catalog/v<schema_version>/`, so clients can stay on a
+compatible schema while a newer one coexists. The root files are aliases for the
+latest publication.
+
+| Artifact                 | URL                                                                                                              |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Schema registry          | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/index.json>           |
+| Schema v16 JSON          | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/catalog.json>     |
+| Schema v16 search index  | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/search-index.json> |
+| Schema v16 SQLite        | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/catalog.sqlite>   |
+| Latest JSON alias        | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog.json>                 |
+
+Raw GitHub URLs don't require GitHub API authentication. The catalog has this
+top-level shape:
 
 ```json
 {
   "schema_version": 16,
-  "updated_at": "2026-11-05T00:00:00Z",
+  "updated_at": "2026-12-03T18:16:40Z",
   "models": {
     "databricks-model-id": {
       "name": "Model name",
@@ -60,289 +350,366 @@ The catalog has this top-level shape:
 }
 ```
 
-`updated_at` is the latest source-fetch timestamp represented by that catalog.
-Schema consumers should check `schema_version`. The complete JSON Schema is at
+`updated_at` is the latest source-fetch timestamp the catalog represents.
+Consumers must check `schema_version`. The JSON Schema is
 `packages/py/core/src/dbx_model_catalog/schema/model-catalog.schema.json`.
 
-## Raw HTTP clients
+The SQLite database has normalized `models`, `availability`, `rankings`,
+`benchmarks`, and `search_documents` tables. `model_search` is an FTS5 index
+built from the same search documents the clients use.
 
-Download the current catalog:
+## Source precedence and token limits
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/catalog.json \
-  -o catalog.json
+Descriptions come from the model's section of the Databricks supported-models
+page. When sources disagree on another field, Databricks documentation wins over
+provider datasets such as models.dev.
+
+`limits` is built one member at a time, and every member is optional:
+
+```mermaid
+flowchart TD
+  member["Each limits member: context, input, output"] --> documented{"Does Databricks document this member for the model?"}
+  documented -->|"context: stated in the model's description"| databricks["Publish the Databricks value"]
+  documented -->|"output: maximum-output-token table on the limits page"| databricks
+  documented -->|"No, or the member is input"| delegated{"Is the publisher family named in the supported-models delegation statement?"}
+  delegated -->|No| omit["Omit the member"]
+  delegated -->|"Yes: OpenAI, Anthropic, or Google Gemini"| openWeight{"Is the model open-weight, such as Gemma or GPT OSS?"}
+  openWeight -->|Yes| omit
+  openWeight -->|No| provider{"Does models.dev have a positive value?"}
+  provider -->|No| omit
+  provider -->|Yes| delegatedValue["Publish the provider value"]
+  delegatedValue --> inputCheck{"Is it input, and greater than the published context?"}
+  inputCheck -->|Yes| omit
+  inputCheck -->|No| keep["Keep the provider value"]
+  databricks --> cite["sources['limits.member'] cites the Databricks page"]
+  keep --> citeBoth["sources['limits.member'] cites models.dev and the supported-models page"]
+  omit --> none["No limits.member value and no sources entry"]
 ```
 
-Use it directly from JavaScript:
+- `limits.output` comes from the Databricks maximum-output-token tables on the
+  [limits page](https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits).
+  ITPM and OTPM values are per-minute quotas and appear only in `rate_limits`.
+- `limits.context` comes from an explicit value in the model's Databricks
+  description, such as "a 128K token context window".
+- Databricks documents no input limit, so `limits.input` comes only from a
+  delegated provider value. The catalog doesn't compute input as context minus
+  output.
+- Models from OpenAI, Anthropic, and Google Gemini take the matched models.dev
+  `context`, `input`, and `output` values that exist, unless Databricks
+  documents a different value. Open-weight models from these publishers are
+  hosted by Databricks and use only Databricks values.
+- Models from other publishers get only Databricks-documented members.
 
-```ts
-const response = await fetch(
-  "https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/catalog.json",
-);
-if (!response.ok) throw new Error(`Catalog request failed: ${response.status}`);
+`sources["limits.context"]`, `sources["limits.input"]`, and
+`sources["limits.output"]` cite each published member, and `sources["limits"]`
+is their deduplicated union. An omitted member has no source entry. For
+example:
 
-const catalog = await response.json();
-const activeModels = Object.entries(catalog.models)
-  .filter(([, model]) => model.status === "active");
+```json
+{
+  "databricks-llama-4-maverick": {
+    "limits": { "output": 8192 },
+    "sources": {
+      "limits.output": [
+        {
+          "label": "Databricks output-token limit documentation",
+          "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits#maximum-output-tokens-for-open-models"
+        }
+      ],
+      "limits": [
+        {
+          "label": "Databricks output-token limit documentation",
+          "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits#maximum-output-tokens-for-open-models"
+        }
+      ]
+    }
+  },
+  "databricks-gpt-5-5": {
+    "limits": { "context": 1050000, "input": 922000, "output": 128000 },
+    "sources": {
+      "limits.context": [
+        { "label": "models.dev", "url": "https://models.dev/models/openai/gpt-5.5" },
+        {
+          "label": "Databricks supported-models documentation",
+          "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models"
+        }
+      ]
+    }
+  }
+}
 ```
 
-Download and query the maintained SQLite database:
+`limits.input`, `limits.output`, and `limits` for GPT-5.5 cite the same two
+sources. With a workspace connection, a value the endpoint reports overrides the
+public value, and the endpoint's `fields` entry records `workspace` as its
+origin.
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/catalog.sqlite \
-  -o catalog.sqlite
-sqlite3 catalog.sqlite \
-  "SELECT id, name FROM models WHERE status = 'active' ORDER BY name"
+## Workspace connections, caching, and refresh
+
+The client normalizes `modelServingClient` once. Each refresh attempt then
+resolves a host, headers, and principal from it, derives a workspace identity,
+and selects a cache:
+
+```mermaid
+flowchart TD
+  option["modelServingClient or model_serving_client"] --> form{"Which form?"}
+  form -->|"SDK WorkspaceClient"| sdkHost["Host and authentication headers from the SDK configuration"]
+  form -->|"host and headers connection"| connHost["Host and headers as supplied"]
+  form -->|"Function returning a connection"| genHost["Call once per refresh attempt for host and headers"]
+  form -->|"Node ModelServingClient"| noHost["No host and no principal"]
+  form -->|"Anything else"| reject["Error before any request"]
+  sdkHost --> identity{"Workspace identity"}
+  connHost --> identity
+  genHost --> identity
+  identity -->|"X-Databricks-Org-Id or X-Databricks-Workspace-Id header"| byHeader["id: header value"]
+  identity -->|"Azure adb-ID.N.azuredatabricks.net, GCP ID.N.gcp.databricks.com, or o=ID query"| byHost["id: parsed workspace ID"]
+  identity -->|Otherwise| byName["host: lowercase host plus any non-root path"]
+  byHeader --> principal{"Does SCIM Me return an id or userName?"}
+  byHost --> principal
+  byName --> principal
+  principal -->|Yes| shared["Shared key: workspace, contract version, SHA-256 of principal"]
+  principal -->|No| session["Session-only memory cache"]
+  noHost --> session
+  shared --> store["Node: keyv-file in the user cache directory. Python: diskcache. Browser: memory."]
+  store --> refresh["Refresh after 5 minutes. On failure, serve the last overlay as stale for up to 7 days, else unavailable."]
+  session --> refresh
 ```
 
-The database includes normalized model, availability, ranking, benchmark, and
-search tables. `model_search` is an FTS5 index derived from the same Python
-search documents used by the browser.
+- The cache key combines the workspace identity, the effective-contract version,
+  and a SHA-256 hash of the principal's SCIM `id` (or `userName`). Two users of
+  one workspace get separate overlays.
+- The cache stores the normalized endpoint inventory only. Headers, tokens, and
+  the principal aren't stored.
+- Reads are lazy. The first read lists the endpoints, and later reads refresh at
+  most every five minutes. Concurrent reads share one request.
+- `workspaceStatus().persistent` (`workspace_status().persistent`) is `true`
+  only when the overlay is in the shared persistent store.
+- `refreshWorkspace()` forces a refresh and reports failures in its result.
+  `evictWorkspace()` drops the overlay for the current workspace and principal,
+  and `evictWorkspace({ all: true })` drops every cached overlay.
 
-## Python client
+The Node `workspaceCache` option and the Python `WorkspaceCacheOptions` change
+the refresh interval, stale limit, cache location, and persistence. The Python
+client also caches the published catalog download for one hour.
 
-The `dbx-model-catalog` Python package validates the published data with
-Pydantic and provides typed list, filter, query, and ranked search operations.
-`from_published()` caches the downloaded catalog for one hour by default.
-The client builds one in-memory search index per catalog snapshot. Ranking
-combines text relevance with separate version, freshness, lifecycle,
-leaderboard, and benchmark signals. Leaderboards are age-decayed and missing
-leaderboard or benchmark evidence is neutral, so a new model is not penalized
-while evaluations catch up.
+## Effective catalog contract
 
-```py
-from dbx_model_catalog import ModelCatalogClient
+`catalog()` returns the merged schema-v16 `ModelCatalog`, keyed by invocable
+endpoint name for workspace records. `effectiveCatalog()` (Node) and
+`effective_catalog()` (Python) return the runtime envelope. These types are not
+part of the published artifacts.
 
-catalog = ModelCatalogClient.from_published()
+| Type                    | Contents                                                                                                                                                                          |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EffectiveModelCatalog` | `contract_version`, the merged `catalog`, the `workspace` refresh state, and `endpoints`, every accessible endpoint keyed by name.                                                |
+| `WorkspaceRefresh`      | `status` (`disabled`, `current`, `stale`, or `unavailable`), the normalized `workspace` identity, `persistent`, `refreshed_at`, `attempted_at`, `age_seconds`, and `error`.       |
+| `EffectiveEndpoint`     | `name`, `display_name`, `description`, `task`, mapped `type` and `modalities`, `state`, `source` (`foundation`, `external`, or `custom`), `family`, `capabilities`, AI Gateway `profile`, `identities`, the public record it `match`ed, and `fields`. |
+| `FieldOrigin`           | The origin of each overlaid field in `fields`: `workspace`, `public`, or `placeholder`.                                                                                           |
 
-active = catalog.filter({"status": ["active"], "limit": 20})
-matches = catalog.search("reasoning model with tools", limit=5)
-model = catalog.get("databricks-model-id")
-```
+An unmatched endpoint record omits unknown optional fields. Values the schema
+requires but the endpoint can't supply, such as `status` and `description`, are
+marked `placeholder` and mean "not known". Absent capabilities stay unknown and
+never become `false`.
 
-Load a file or another compatible endpoint when needed:
+## Catalog explorer and WebSocket server
 
-```py
-from pathlib import Path
-from dbx_model_catalog import ModelCatalogClient
+Start the local server and explorer:
 
-local = ModelCatalogClient.from_json(Path("catalog.json").read_bytes())
-remote = ModelCatalogClient.from_url("https://example.com/catalog.json")
-```
-
-## Node client
-
-The workspace package is `@dbx-tools/dbx-model-catalog`. The default client
-loads the published JSON catalog and search index. It provides TypeScript
-implementations of the Python client's filters and ranked search.
-
-```ts
-import { connectModelCatalog } from "@dbx-tools/dbx-model-catalog";
-
-await using catalog = await connectModelCatalog();
-const models = await catalog.client.list({
-  query: "gpt",
-  status: ["active"],
-  limit: 10,
-});
-```
-
-Pass a catalog URL to load another publication. The client derives the adjacent
-`search-index.json` URL unless `searchIndexUrl` is supplied explicitly:
-
-```ts
-await using catalog = await connectModelCatalog("https://example.com/catalog.json");
-const completeCatalog = await catalog.client.catalog();
-```
-
-Set `DBX_MODEL_CATALOG_PATH` to load a local catalog in Node. The client loads
-`search-index.json` from the same directory by default. The browser entry point
-exports `loadModelCatalog()`, `createModelCatalogClient()`, generated types, and
-the published artifact URLs.
-
-For synchronous server-side use, import the bundled, validated snapshot. The
-package also provides a pure join helper that enriches live endpoint records
-supplied by the caller:
-
-```ts
-import {
-  bundledModelCatalogIndex,
-  enrichLiveModels,
-} from "@dbx-tools/dbx-model-catalog/snapshot";
-
-const enriched = enrichLiveModels(
-  bundledModelCatalogIndex,
-  liveEndpoints,
-  endpoint => [endpoint.name, endpoint.modelServiceName].filter(Boolean),
-);
-```
-
-The Bun CLI uses the same standalone client:
-
-```sh
-bun run chanx-model-catalog models gpt
-bun run chanx-model-catalog model-feed gpt
-bun run chanx-model-catalog models gpt --url https://example.com/catalog.json
-```
-
-## Server and explorer
-
-Start the local server and browser:
-
-```sh
+```bash
 bun run serve
 ```
 
-The server listens on `http://127.0.0.1:8787`. It exposes the Python client over
-Pynect WebSocket channels and provides `/health`, `/asyncapi`, and
-`/asyncapi.json`. The local browser uses the package's explicit `/pynect`
-adapter to connect to that server. The default Node and browser clients do not
-import the adapter. Static builds for Docker or another external host fetch the
-schema-scoped artifacts from the repository's `main` branch.
+The server listens on `http://127.0.0.1:8787`. It serves the explorer, the
+Python client over Pynect WebSocket channels at `/ws/models`, `/health`,
+`/asyncapi`, and `/asyncapi.json`. The local explorer connects to it with a
+`ws://` source. Static builds fetch the published files from GitHub, and search,
+sorting, and filtering run in the browser.
 
-In static mode, the explorer fetches `catalog.json` and `search-index.json`
-directly from GitHub. Ranked text search, table sorting, and column filtering
-run in the browser; no Python process or WebSocket server is involved.
-Search, filters, sorting, and the open model view are encoded in the URL hash,
-so copying the browser URL preserves the current results and selection. Column
-layout preferences remain local to each browser. Unknown or outdated view
-fields are ignored when older links are opened.
+The Node client reads from the same server with a `ws://` or `wss://` source.
+This transport needs the optional peers `pynect` and `@chanx-js/client`, which
+the default client doesn't install. Without them, the client fails with an error
+that names the packages to install.
 
-Set `DBX_MODEL_CATALOG_PATH` to use an explicit local JSON artifact. Without
-that variable, the Python service loads the published catalog.
+```ts
+import { createModelCatalogClient } from "@dbx-tools/dbx-model-catalog";
 
-### Static Docker demo
-
-Run the published public image from GHCR:
-
-```sh
-docker run --rm -p 8080:8080 ghcr.io/reggie-db/dbx-model-catalog:latest
+await using client = await createModelCatalogClient("ws://127.0.0.1:8787");
+const matches = await client.list({ query: "gpt", limit: 10 });
 ```
 
-The workflow also publishes immutable `sha-<commit>` tags for deployments that
-should not move automatically. To build the same image locally:
+The client downloads the catalog and search index once, then serves them
+locally, so `modelServingClient` enrichment works the same way. Set
+`DBX_MODEL_CATALOG_PATH` to serve a local JSON artifact instead of the published
+catalog.
 
-```sh
+In the explorer, the URL hash encodes search, filters, sorting, and the open
+model, so a copied URL restores the view. Column visibility, order, and widths
+are saved in local browser storage.
+
+### Static explorer container
+
+The container image serves only the compiled explorer from an unprivileged Bun
+static server, with `/healthz` for health checks. It contains no catalog
+artifacts. The workflow also publishes immutable `sha-<commit>` tags. Build and
+run the image locally:
+
+```bash
 bun run container:build
 bun run container:run
 ```
 
-Open <http://localhost:8080>. The container serves only the compiled explorer.
-At runtime the browser fetches the schema-scoped catalog and search index from
-`raw.githubusercontent.com` on the repository's `main` branch, so GitHub
-remains the source of truth. The image does not contain `catalog.json`,
-`search-index.json`, `catalog.sqlite`, or the version registry.
+`DBX_MODEL_CATALOG_HEAD_HTML` injects trusted head markup, such as an analytics
+script, without rebuilding the image. It accepts a raw head fragment, a script
+URL (wrapped in a deferred script element), or a JSON array of values. Values
+are inserted verbatim, so set it only from trusted deployment configuration.
 
-The image uses an unprivileged Bun static server and keeps `/healthz` available
-for container health checks. Set `DBX_MODEL_CATALOG_HEAD_HTML` to a complete raw
-head fragment, a script URL, or a JSON array containing multiple values. Plain
-HTTP and HTTPS URLs are automatically wrapped in deferred script elements. Raw
-markup is inserted unchanged, so an Umami deployment can supply its complete
-script element without rebuilding the image:
-
-```sh
-DBX_MODEL_CATALOG_HEAD_HTML='<script
-  defer
-  src="https://analytics.example.com/script.js"
-  data-website-id="YOUR_WEBSITE_ID"
-></script>' \
-  bun run container:run
-```
-
-For a script that does not require additional attributes, pass its URL directly:
-
-```sh
+```bash
 DBX_MODEL_CATALOG_HEAD_HTML=https://analytics.example.com/script.js \
   bun run container:run
 ```
 
-Use a JSON array when more than one script or head fragment is required.
+The repository also provides these container scripts:
 
-Only set this variable from trusted deployment configuration. Its values are
-inserted verbatim so script attributes and other head markup remain intact.
-
-Container operations are available as repository scripts:
-
-- `bun run container:build` builds and loads `dbx-model-catalog-demo`.
-- `bun run container:run` runs the image on port `8080` and forwards
-  `DBX_MODEL_CATALOG_HEAD_HTML` when it is set.
 - `bun run container:smoke` builds the image, checks `/healthz`, verifies head
   injection, and confirms that catalog payloads are absent.
 - `bun run container:publish` publishes with Buildx, provenance, and an SBOM.
-- `bun run container:verify` anonymously reads the registry manifest and checks
+- `bun run container:verify` reads the registry manifest anonymously and checks
   the runtime user, port, command, health check, and optional expected revision.
 
 Override `CONTAINER_IMAGE`, `CONTAINER_PORT`, or `CONTAINER_PLATFORM` when
-needed. Local registry and Docker host mappings are opt-in through
-`NPM_CONFIG_REGISTRY` and `CONTAINER_ADD_HOST`; neither has a repository default.
-The GitHub workflow uses the same publish and verification scripts.
+needed. `NPM_CONFIG_REGISTRY` and `CONTAINER_ADD_HOST` are opt-in and have no
+repository default.
 
 ## Catalog publication
 
-`.github/workflows/refresh-catalog.yml` runs every three days and can also be
-started manually. Each run:
+`.github/workflows/refresh-catalog.yml` runs on a schedule (`17 6 */3 * *`) and
+can be started manually. Each run:
 
-1. Fetches every configured source with `--refresh`.
+1. Fetches every configured public source with `--refresh`.
 2. Normalizes and validates the complete catalog.
 3. Builds and validates the JSON catalog, search index, and SQLite database.
-4. Publishes the latest aliases plus the current `catalog/v<schema_version>/`
-   lane and updates `catalog/index.json` without deleting older schema lanes.
-5. Commits the generated catalog artifacts when data changed.
+4. Publishes the latest aliases and the current `catalog/v<schema_version>/`
+   directory, and updates `catalog/index.json` without deleting older schema
+   directories.
+5. Commits the generated artifacts when data changed.
 
-Source responses and intermediate files remain ephemeral on the GitHub runner.
-`HF_TOKEN` is an optional Actions secret used for authenticated Hugging Face
-requests and higher rate limits.
+`refresh-catalog.yml` is the only workflow that regenerates catalog data.
+`check.yml` validates the committed artifacts, and `release.yml` packages them.
+Neither runs the sync.
+
+The workflow passes its scoped `github.token` as `GITHUB_TOKEN`. The sync sends
+it only to `api.github.com` requests, such as LiveBench release discovery, which
+avoids the anonymous shared-runner rate limit. It falls back to `GH_TOKEN`.
+`HF_TOKEN` is an optional Actions secret for authenticated Hugging Face
+requests. The workflow has no Databricks host, profile, or token and doesn't
+call the Serving Endpoints API. If a required source fails, the run stops before
+it commits anything.
 
 Run the same publication locally:
 
-```sh
+```bash
 bun run sync --refresh --output-directory packages/js/web
 ```
 
-## Development
+`bun run catalog:publish` writes to the same directory but reuses cached source
+responses.
+
+## Cross-language tests
+
+Python is the source of truth. It owns the schema, the service contract, and the
+workspace overlay rules, and `bun run generate` produces the TypeScript types in
+`packages/js/client/src/_generated` from them.
+
+`packages/test/harness` runs one test body against both the TypeScript
+implementation and the Python implementation, embedding CPython in the Bun test
+process. `packages/test/client` holds the contract suites for identity matching,
+workspace identity, Serving Endpoints normalization, the effective overlay, and
+search and filters. Passing them shows that Node matches Python.
+
+`fixtures/workspace-overlay` holds the shared Serving Endpoints inputs and the
+goldens that the Python implementation writes. Regenerate the goldens after an
+intentional Python change, then confirm that Node still matches:
+
+```bash
+UPDATE_WORKSPACE_GOLDENS=1 uv run --project packages/py/core pytest packages/py/core/tests/test_workspace_overlay.py
+bun run test:polyglot
+```
+
+## Package map
+
+| Path                         | Package                                      | Published | Contents                                                                                    |
+| ---------------------------- | -------------------------------------------- | --------- | ------------------------------------------------------------------------------------------- |
+| `packages/js/client`         | `@dbx-tools/dbx-model-catalog`               | npm       | Node and browser client, workspace overlay and cache, generated types and Zod schemas, CLI  |
+| `packages/js/web`            | `@dbx-tools/dbx-model-catalog-web`           | No        | Catalog explorer and the committed JSON, search index, and SQLite artifacts                 |
+| `packages/js/static-server`  | `@dbx-tools/dbx-model-catalog-static-server` | No        | Bun static server for the explorer container                                                |
+| `packages/py/core`           | `dbx-model-catalog`                          | PyPI      | Schema, Pydantic models, reference client, search, and workspace overlay                    |
+| `packages/py/sync`           | `dbx-model-catalog-sync`                     | PyPI      | Source ingestion, normalization, and catalog publication                                    |
+| `packages/py/server`         | `dbx-model-catalog-server`                   | PyPI      | Pynect WebSocket server used by the local explorer                                          |
+| `packages/test/harness`      | `@dbx-model-catalog/test-harness`            | No        | Polyglot test engine                                                                        |
+| `packages/test/client`       | `@dbx-model-catalog/test-client`             | No        | Cross-language client contract suites                                                       |
+| `fixtures/workspace-overlay` |                                              |           | Shared Serving Endpoints inputs and Python-written goldens                                   |
+
+The [Node client README](packages/js/client/README.md) and the
+[Python client README](packages/py/core/README.md) own the complete client
+reference. [Migrating dbx-tools](docs/dbx-tools-migration.md) maps the
+dbx-tools calls this package replaces.
+
+## Requirements and boundaries
+
+- The Node package supports Node.js `^22.12.0 || >=24.10.0 <=26.x` and Bun
+  1.2 or later. The Python packages require Python 3.12 or later.
+- Neither client package depends on a `@dbx-tools/*` package or on a Databricks
+  SDK at runtime. SDK clients are accepted structurally, and the Python SDK is
+  the optional `workspace` extra.
+- Workspace enrichment needs a connection you supply. The clients don't resolve
+  profiles, environment credentials, or stored tokens.
+- Browser callers supply their own short-lived headers.
+- Published artifacts contain public data only. Workspace endpoints, hosts,
+  principals, and access state exist only in a client's runtime overlay and
+  cache.
+- Fuzzy ranking, model-class selection, routing, protocol choice, and invocation
+  probes stay in dbx-tools.
+
+## Develop this repository
 
 Install dependencies and run the complete validation suite:
 
-```sh
+```bash
 bun install
 bun run check
 ```
 
-Build all generated clients, the Node package, the browser, and the Python
-distribution:
+`bun run check` regenerates the client contract, builds the Node package, runs
+the Python, Node, polyglot, explorer, and static-server tests, typechecks every
+workspace, builds the explorer, and builds the Python wheel. README and
+migration-guide examples are part of it: TypeScript blocks are typechecked
+against the exported APIs, and Python blocks run against the shared fixtures.
 
-```sh
-bun run build
+Other commands:
+
+```bash
+bun run build                      # generated clients, Node package, explorer, and Python wheel
+bun run catalog:publish            # regenerate packages/js/web artifacts from cached source responses
+bun run dbx-model-catalog models gpt --limit 5
+bun run dbx-model-catalog model-feed gpt --url ws://127.0.0.1:8787
 ```
 
+The CLI's `catalog`, `models`, and `model-feed` commands accept `--status`,
+`--type`, `--publisher`, `--task`, `--capability`, `--limit`, and `--url`, which
+takes an `https://` catalog URL, a `ws://` server URL, or a file path.
+
 Run `bun run release` from a clean, current `main` branch to create the next
-patch release. Pass `minor` or `major` to select another increment. The command
+patch release. Pass `minor` or `major` for another increment. The command
 versions every non-private npm workspace and Python project, runs the complete
-check, commits the version changes, creates the tag, and atomically pushes the
-commit and tag. The tag workflow publishes npm packages and creates a GitHub
-Release containing every npm `.tgz` archive and Python `.whl` file. It publishes
-all registry packages through trusted publishing with these GitHub environments:
+check, commits the version changes, creates the tag, and pushes the commit and
+tag atomically. The tag workflow publishes the npm and PyPI packages through
+trusted publishing and creates a GitHub Release with every npm `.tgz` and
+Python `.whl` file. It uses these GitHub environments:
 
 - `npm` for `@dbx-tools/dbx-model-catalog`
 - `pypi-dbx-model-catalog` for `dbx-model-catalog`
 - `pypi-dbx-model-catalog-server` for `dbx-model-catalog-server`
 - `pypi-dbx-model-catalog-sync` for `dbx-model-catalog-sync`
 
-Each npm or PyPI trusted publisher must use repository
-`reggie-db/dbx-model-catalog`, workflow `release.yml`, and its matching
-environment name. The npm package already exists. Use PyPI pending trusted
-publishers if any Python project does not exist yet.
-
-The repository layout is:
-
-- `packages/py/core`: schema, Pydantic models, loading, filtering, and search
-- `packages/py/server`: Pynect WebSocket server used by the local demo
-- `packages/py/sync`: source ingestion, normalization, and catalog publication
-- `packages/js/client`: generated service contract plus browser and Node/Bun clients
-- `packages/js/web`: catalog explorer and published JSON, search, and SQLite artifacts
-
-Python owns the schema and service contract. The generation step produces the
-TypeScript types in `packages/js/client/src/_generated`. The Node filtering
-implementation is checked against the Python client by a Bun test that compares
-complete records for the same filter matrix. Pynect remains limited to the
-server-backed demo and its integration test.
+Each trusted publisher must use repository `reggie-db/dbx-model-catalog`,
+workflow `release.yml`, and its matching environment name.
