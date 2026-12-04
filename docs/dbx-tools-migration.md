@@ -11,6 +11,29 @@ its copies.
 The dependency runs one way: dbx-tools depends on the catalog package, and the
 catalog package depends on no `@dbx-tools/*` package.
 
+## Browser WebSocket transport migration
+
+The browser export no longer discovers the Node-capable `pynect` and
+`@chanx-js/client` peers. Existing HTTP, in-memory, published-catalog, and
+workspace-enriched browser clients require no changes. A browser caller that
+uses a `ws://` or `wss://` catalog source must pass an explicit browser-safe
+`webSocketTransport`; without it, construction fails with an
+`options.webSocketTransport` error.
+
+```ts
+import {
+  type BrowserWebSocketCatalogTransport,
+  createModelCatalogClient,
+} from "@dbx-tools/dbx-model-catalog/browser";
+
+declare const webSocketTransport: BrowserWebSocketCatalogTransport;
+await using client = await createModelCatalogClient("wss://catalog.example.com", {
+  webSocketTransport,
+});
+```
+
+Node callers keep the existing `ws://` behavior and optional-peer installation.
+
 ## What moves and what stays
 
 Moves to the catalog package:

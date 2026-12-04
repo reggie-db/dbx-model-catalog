@@ -35,7 +35,7 @@ source builds the same client:
 | --- | --- |
 | none | The published catalog, or the files named by `DBX_MODEL_CATALOG_PATH` (Node) |
 | `https://.../catalog.json` | That catalog and the `search-index.json` beside it |
-| `ws://` or `wss://` server URL | The catalog and search index from the Python catalog server |
+| `ws://` or `wss://` server URL | The catalog and search index from the Python catalog server; Node uses the optional peers, while browsers require `options.webSocketTransport` |
 | file path or `file:` URL (Node) | That file and the `search-index.json` beside it |
 | a `ModelCatalog` value | That catalog, with its index as `options.searchIndex` |
 
@@ -56,12 +56,12 @@ console.log(local.source.kind, remote.source.location);
 
 ### The Python catalog server
 
-A `ws://` or `wss://` URL downloads the catalog and search index from the
-Python catalog server once, then serves them from the same local client, so
+In Node, a `ws://` or `wss://` URL downloads the catalog and search index from
+the Python catalog server once, then serves them from the same local client, so
 `modelServingClient` enrichment works the same way. This transport needs the
-optional peers `pynect` and `@chanx-js/client`; without them the client fails
-with an error telling you to install them. They are not runtime dependencies
-of the default client.
+optional peers `pynect` and `@chanx-js/client`; without them the Node client
+fails with an error telling you to install them. They are not runtime
+dependencies of the default client.
 
 ```ts
 import { createModelCatalogClient } from "@dbx-tools/dbx-model-catalog";
@@ -69,6 +69,28 @@ import { createModelCatalogClient } from "@dbx-tools/dbx-model-catalog";
 await using client = await createModelCatalogClient("ws://127.0.0.1:8787");
 const matches = await client.list({ query: "gpt", limit: 10 });
 ```
+
+The browser entry never imports those Node-capable peers. A browser caller that
+selects a WebSocket source supplies an explicit browser-safe adapter. The
+adapter is invoked only for `ws:` and `wss:` sources; HTTP, published, and
+in-memory clients do not load it.
+
+```ts
+import {
+  type BrowserWebSocketCatalogTransport,
+  createModelCatalogClient,
+} from "@dbx-tools/dbx-model-catalog/browser";
+
+declare const webSocketTransport: BrowserWebSocketCatalogTransport;
+
+await using client = await createModelCatalogClient("wss://catalog.example.com", {
+  webSocketTransport,
+});
+```
+
+Without `webSocketTransport`, a browser WebSocket source fails with the stable
+`options.webSocketTransport` error instead of resolving `pynect`, `fs-ext`, or
+another Node runtime through the browser bundle.
 
 ## Workspace-enriched catalog
 

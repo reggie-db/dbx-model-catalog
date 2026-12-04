@@ -1,11 +1,15 @@
 import { createCatalogClient, workspaceOverlay } from "./local-client.js";
-import { type CatalogSourceOptions, type ModelCatalogSourceInput, loadBrowserSource } from "./sources.js";
+import {
+  type BrowserCatalogSourceOptions,
+  type ModelCatalogSourceInput,
+  loadBrowserSource,
+} from "./sources.js";
 import type { ModelCatalogClient } from "./types.js";
 import { type BrowserModelServingClientOption, connectBrowserModelServing } from "./workspace-connection.js";
 import type { WorkspaceCacheOptions } from "./workspace-overlay.js";
 
 /** Options for the browser `createModelCatalogClient`. */
-interface BrowserModelCatalogClientOptions extends CatalogSourceOptions {
+interface BrowserModelCatalogClientOptions extends BrowserCatalogSourceOptions {
   /**
    * Workspace connection: a `{ host, headers }` connection or a sync or async function returning
    * one. SDK clients need the Node entry point.
@@ -18,8 +22,8 @@ interface BrowserModelCatalogClientOptions extends CatalogSourceOptions {
 /**
  * Create a catalog client from any source: the published catalog by default, an `http(s)` catalog
  * URL (its `search-index.json` is read from the same directory), a `ws(s)` URL of the Python
- * catalog server (needs the optional `pynect` and `@chanx-js/client` peers), or an in-memory
- * catalog with `options.searchIndex`. With `modelServingClient` every read serves the
+ * catalog server (with an explicit browser-safe `options.webSocketTransport` adapter), or an
+ * in-memory catalog with `options.searchIndex`. With `modelServingClient` every read serves the
  * workspace-effective catalog, whatever the source.
  */
 export async function createModelCatalogClient(
@@ -36,6 +40,10 @@ export async function createModelCatalogClient(
 
 export type { BrowserModelCatalogClientOptions as ModelCatalogClientOptions };
 export type { ModelCatalogSourceInput } from "./sources.js";
+export type {
+  BrowserWebSocketCatalogPayload,
+  BrowserWebSocketCatalogTransport,
+} from "./sources.js";
 export type { ModelCatalogClient, ModelCatalogSource, ModelCatalogSourceKind } from "./types.js";
 export type {
   Availability,

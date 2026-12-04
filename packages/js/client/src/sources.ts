@@ -28,6 +28,23 @@ export interface CatalogSourceOptions {
   searchIndex?: CatalogSearchIndexPayload | string;
 }
 
+/** Catalog payload returned by an explicit browser-safe WebSocket transport. */
+export interface BrowserWebSocketCatalogPayload {
+  catalog: ModelCatalog;
+  searchIndex: CatalogSearchIndexPayload;
+}
+
+/** Browser-safe adapter invoked only when a browser client selects a `ws:` or `wss:` source. */
+export type BrowserWebSocketCatalogTransport = (
+  url: string,
+) => Promise<BrowserWebSocketCatalogPayload>;
+
+/** Source-loading options for the browser entry point. */
+export interface BrowserCatalogSourceOptions extends CatalogSourceOptions {
+  /** Explicit browser-safe WebSocket transport. Node's optional `pynect` transport is not used. */
+  webSocketTransport?: BrowserWebSocketCatalogTransport;
+}
+
 export function isWebSocketUrl(value: string): boolean {
   return /^wss?:/i.test(value);
 }
@@ -39,12 +56,12 @@ export function isHttpUrl(value: string): boolean {
 /** Load a source in any runtime: published default, URL download, WebSocket, or in-memory. */
 export async function loadBrowserSource(
   source: ModelCatalogSourceInput | undefined,
-  options: CatalogSourceOptions,
+  options: BrowserCatalogSourceOptions,
 ): Promise<LoadedCatalog> {
   if (source === undefined) return loadPublished(options);
   if (typeof source === "string" || source instanceof URL) {
     const location = source.toString();
-    if (isWebSocketUrl(location)) return loadWebSocket(location);
+    if (isWebSocketUrl(location)) return loadBrowserWebSocket(location, options.webSocketTransport);
     return loadUrl(new URL(location, documentUrl()).toString(), options);
   }
   return loadMemory(source, options);
@@ -70,18 +87,21 @@ export function loadMemory(catalog: ModelCatalog, options: CatalogSourceOptions)
   return { catalog, searchIndex: options.searchIndex, source: { kind: "memory" } };
 }
 
-export async function loadWebSocket(url: string): Promise<LoadedCatalog> {
-  let transport: typeof import("./pynect.js");
-  try {
-    transport = await import("./pynect.js");
-  } catch (cause) {
+async function loadBrowserWebSocket(
+  url: string,
+  transport: BrowserWebSocketCatalogTransport | undefined,
+): Promise<LoadedCatalog> {
+  if (transport === undefined) {
     throw new Error(
-      "WebSocket catalog sources need the optional peers pynect and @chanx-js/client; "
-        + "install them with `bun add pynect @chanx-js/client`",
-      { cause },
+      "Browser WebSocket catalog sources require the explicit options.webSocketTransport adapter",
     );
   }
-  return { ...(await transport.downloadWebSocketCatalog(url)), source: { kind: "websocket", location: url } };
+  const payload = await transport(url);
+  return {
+    catalog: parseModelCatalog(payload.catalog),
+    searchIndex: parseCatalogSearchIndex(payload.searchIndex),
+    source: { kind: "websocket", location: url },
+  };
 }
 
 async function download(

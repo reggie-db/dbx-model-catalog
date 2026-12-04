@@ -14,6 +14,8 @@ const sharedApi = [
   "AveragePrice",
   "Benchmark",
   "BrowserModelServingClientOption",
+  "BrowserWebSocketCatalogPayload",
+  "BrowserWebSocketCatalogTransport",
   "CachedWorkspaceOverlay",
   "Capabilities",
   "CatalogAveragePriceSchema",

@@ -65,8 +65,23 @@ function loadSource(source: ModelCatalogSourceInput | undefined, options: Catalo
   }
   if (typeof source !== "string" && !(source instanceof URL)) return Promise.resolve(loadMemory(source, options));
   const location = source.toString();
-  if (isHttpUrl(location) || isWebSocketUrl(location)) return loadBrowserSource(location, options);
+  if (isWebSocketUrl(location)) return loadNodeWebSocket(location);
+  if (isHttpUrl(location)) return loadBrowserSource(location, options);
   return loadFiles(location.startsWith("file:") ? fileURLToPath(location) : location, options.searchIndex);
+}
+
+async function loadNodeWebSocket(url: string): Promise<LoadedCatalog> {
+  let transport: typeof import("./pynect.js");
+  try {
+    transport = await import("./pynect.js");
+  } catch (cause) {
+    throw new Error(
+      "WebSocket catalog sources need the optional peers pynect and @chanx-js/client; "
+        + "install them with `bun add pynect @chanx-js/client`",
+      { cause },
+    );
+  }
+  return { ...(await transport.downloadWebSocketCatalog(url)), source: { kind: "websocket", location: url } };
 }
 
 async function loadFiles(
@@ -111,6 +126,8 @@ export type {
   AveragePrice,
   Benchmark,
   BrowserModelServingClientOption,
+  BrowserWebSocketCatalogPayload,
+  BrowserWebSocketCatalogTransport,
   CachedWorkspaceOverlay,
   Capabilities,
   CatalogFilters,

@@ -125,4 +125,24 @@ describe('createModelCatalogClient source dispatch (browser)', () => {
     await using client = await createBrowserModelCatalogClient(catalog, { searchIndex });
     expect((await client.list({ query: 'gpt', limit: 1 }))[0]?.id).toBe('databricks-gpt-6-1-sol');
   });
+
+  test('a WebSocket source requires and lazily invokes an explicit browser transport', async () => {
+    await expect(createBrowserModelCatalogClient('ws://example.test'))
+      .rejects.toThrow('options.webSocketTransport');
+    const requested: string[] = [];
+    const webSocketTransport = async (url: string) => {
+      requested.push(url);
+      return { catalog, searchIndex };
+    };
+    await using client = await createBrowserModelCatalogClient('wss://example.test/catalog', {
+      webSocketTransport,
+    });
+    expect(client.source).toEqual({ kind: 'websocket', location: 'wss://example.test/catalog' });
+    expect(requested).toEqual(['wss://example.test/catalog']);
+
+    const { fetcher } = catalogFetch();
+    await using published = await createBrowserModelCatalogClient(undefined, { fetch: fetcher, webSocketTransport });
+    expect(published.source.kind).toBe('published');
+    expect(requested).toHaveLength(1);
+  });
 });
