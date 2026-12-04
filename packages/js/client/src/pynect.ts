@@ -1,7 +1,7 @@
 /**
- * WebSocket catalog transport over the Python server. Internal: `createModelCatalogClient`
- * imports this module dynamically for `ws://` and `wss://` sources, so the optional `pynect`
- * and `@chanx-js/client` peers load only then.
+ * Node WebSocket catalog transport over the Python server. Internal: the Node
+ * `createModelCatalogClient` imports this module dynamically for `ws://` and `wss://` sources,
+ * so the optional `pynect` and `@chanx-js/client` peers load only then.
  */
 import { createPynectClient } from "pynect";
 import { models } from "./_generated/channels.js";

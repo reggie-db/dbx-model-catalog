@@ -248,6 +248,7 @@ builds the same client, so workspace enrichment works with each of them.
 | A file path                     | That file. Node also reads the `search-index.json` beside it. Python also reads Brotli.    |
 | A `ModelCatalog` value          | That catalog. Node needs its search index as the `searchIndex` option.                     |
 | `ws://` or `wss://` URL (Node)  | The catalog and search index from the Python catalog server                                |
+| `ws://` or `wss://` URL (browser) | The same payload through an explicit browser-safe `webSocketTransport` adapter            |
 
 The package READMEs cover every source, the browser entry point, and cache
 options: [Node](packages/js/client/README.md) and
@@ -535,6 +536,21 @@ import { createModelCatalogClient } from "@dbx-tools/dbx-model-catalog";
 
 await using client = await createModelCatalogClient("ws://127.0.0.1:8787");
 const matches = await client.list({ query: "gpt", limit: 10 });
+```
+
+The browser entry does not import the Node transport or its optional peers.
+Browser WebSocket callers pass a browser-safe adapter explicitly:
+
+```ts
+import {
+  type BrowserWebSocketCatalogTransport,
+  createModelCatalogClient,
+} from "@dbx-tools/dbx-model-catalog/browser";
+
+declare const webSocketTransport: BrowserWebSocketCatalogTransport;
+await using client = await createModelCatalogClient("ws://127.0.0.1:8787", {
+  webSocketTransport,
+});
 ```
 
 The client downloads the catalog and search index once, then serves them
