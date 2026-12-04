@@ -190,7 +190,6 @@ jobs:
           PROJECT_DIRECTORY: ${{ matrix.project_directory }}
         run: uv build --project "$PROJECT_DIRECTORY" --out-dir "$DISTRIBUTION_DIRECTORY" --no-sources
       - name: Publish Python distribution
-        if: github.event_name == 'push'
         env:
           DISTRIBUTION_DIRECTORY: ${{ runner.temp }}/python-distribution
         run: >-
