@@ -2,6 +2,8 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+bash "$root/scripts/container-check-host.sh"
+
 image="${CONTAINER_IMAGE:-dbx-model-catalog-demo}"
 name="dbx-model-catalog-smoke-$$"
 marker='<meta name="container-smoke" content="passed">'
