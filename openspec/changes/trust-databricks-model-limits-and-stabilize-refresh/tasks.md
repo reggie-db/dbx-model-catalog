@@ -45,7 +45,7 @@
 - [x] 5.4 Audit all GitHub workflows that can publish catalog or package artifacts, document that only `refresh-catalog.yml` regenerates catalog data, and verify release publication consumes validated committed artifacts rather than independently refreshing them
 - [x] 5.5 Fix the supported-models discovery regression for nested model headings and list-item metadata, preserve the older layout, and test identity, section, and notice boundaries
 - [x] 5.6 Reject empty cloud discovery, unassigned or overwritten documented identities, and per-cloud non-retired inventory drops greater than 25% before replacing published artifacts, with deterministic regression tests
-- [ ] 5.7 Refresh and verify published artifacts include Gemini 4 Argon, run the full release checks, and publish the patch release through the existing release command and workflows
+- [x] 5.7 Refresh and verify published artifacts include Gemini 4 Argon, run the full release checks, and publish the patch release through the existing release command and workflows
 - [x] 5.8 Make search ranking assertions use a fixed controlled catalog instead of assuming the latest model in the scheduled dataset; remove the test-local ranking formula and retain published-data cross-language ordering checks
 
 ## 6. Integration and Migration Readiness
@@ -64,6 +64,6 @@
 
 ## Workflow follow-up
 
-- Publish compatible `dbx-model-catalog` Node and Python releases after this change is accepted.
+- Published compatible Node and Python packages through v0.3.3 on December 8, 2026. Catalog refresh run `48193446135` published 105 models, including Gemini 4 Argon on AWS, Azure, and GCP. Release run `48194648043` published npm, all three PyPI distributions, and four GitHub release assets. Downloaded npm and Python artifacts resolved Argon from the live published catalog; the sync wheel also parsed its heading/list layout. The complete release checks passed (160 Bun tests and 80 Python tests, with ten pre-existing skips).
 - Create and implement a companion OpenSpec change in `dbx-tools` that replaces its duplicated endpoint discovery, normalization, capability enrichment, and caching implementation with this package, then removes the superseded code.
 - Review the completed implementation, then archive this OpenSpec change after acceptance.
