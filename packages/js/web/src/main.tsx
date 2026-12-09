@@ -10,6 +10,16 @@ import {
   InputGroupAddon,
   InputGroupInput,
   Label,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from "@databricks/appkit-ui/react";
 import { BrandLogo, BrandProvider } from "@dbx-tools/ui/branding/react";
 import { JsonBlock } from "@dbx-tools/ui/react";
@@ -73,11 +83,13 @@ import {
 } from "@dbx-tools/dbx-model-catalog/browser";
 import {
   evaluationVariantLabels,
+  evaluationVariantContext,
   reasoningBudgetLabel,
   reasoningControlLabels,
   type EvaluationVariant,
 } from "./evaluation.js";
 import { columnLabel, defaultColumnVisibility } from "./columns.js";
+import { downloadExplorerCatalog } from "./transport.js";
 import {
   decodeCatalogViewState,
   encodeCatalogViewState,
@@ -296,7 +308,7 @@ function formatDate(value: string | null | undefined) {
   const date = new Date(`${value}T00:00:00Z`);
   return Number.isNaN(date.valueOf())
     ? value
-    : new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
+    : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(date);
 }
 
 function formatDateTime(value: string) {
@@ -416,7 +428,7 @@ function SourceLinks({ sources }: { sources: SourceLink[] }) {
   if (sources.length < 2) return null;
   return (
     <span className="source-links" role="group" aria-label="Sources">
-      {sources.map((source, index) => (
+      {sources.slice(1).map((source, index) => (
         <a
           className="source-link"
           href={source.url}
@@ -426,7 +438,7 @@ function SourceLinks({ sources }: { sources: SourceLink[] }) {
           title={`Open ${source.label}`}
           aria-label={`Open ${source.label}`}
         >
-          <sup>{index + 1}</sup>
+          <sup>{index + 2}</sup>
         </a>
       ))}
     </span>
@@ -434,15 +446,18 @@ function SourceLinks({ sources }: { sources: SourceLink[] }) {
 }
 
 function SourcedText({ children, sources }: { children: ReactNode; sources: SourceLink[] }) {
-  if (sources.length === 1) {
+  if (sources.length) {
     const [source] = sources;
     return (
-      <a className="sourced-text" href={source.url} target="_blank" rel="noreferrer" title={`Open ${source.label}`}>
-        {children}
-      </a>
+      <>
+        <a className="sourced-text" href={source.url} target="_blank" rel="noreferrer" title={`Open ${source.label}`}>
+          {children}
+        </a>
+        <SourceLinks sources={sources} />
+      </>
     );
   }
-  return <>{children}<SourceLinks sources={sources} /></>;
+  return <>{children}</>;
 }
 
 function TableSourceLink({ children, sources }: { children: ReactNode; sources: SourceLink[] }) {
@@ -458,6 +473,70 @@ function TableSourceLink({ children, sources }: { children: ReactNode; sources: 
 function EvaluationVariantSummary({ variant }: { variant: EvaluationVariant | null | undefined }) {
   const labels = evaluationVariantLabels(variant);
   return labels.length ? <span className="metric-variant">{labels.join(" · ")}</span> : null;
+}
+
+function EvaluationDetails({ model }: { model: CatalogModel }) {
+  const rankings = [...model.rankings].sort((left, right) => left.rank - right.rank);
+  const benchmarks = [...model.benchmarks].sort((left, right) => left.rank - right.rank);
+  const rankingContext = evaluationVariantContext(rankings);
+  const benchmarkContext = evaluationVariantContext(benchmarks);
+
+  if (!rankings.length && !benchmarks.length) {
+    return <p className="detail-empty">No rankings or benchmarks published for this model.</p>;
+  }
+
+  return <div className="evaluation-sections">
+    {rankings.length ? <section aria-label="Rankings">
+      <div className="evaluation-heading">
+        <h3>Rankings <span className="detail-count">{rankings.length}</span></h3>
+        {rankingContext.sharedLabel ? <p>Evaluation variant: {rankingContext.sharedLabel}</p> : null}
+      </div>
+      <Table className="evaluation-table" aria-label="Model rankings">
+        <TableHeader><TableRow>
+          <TableHead scope="col" className="evaluation-rank">Rank</TableHead>
+          <TableHead scope="col">Leaderboard</TableHead>
+          {rankingContext.showColumn ? <TableHead scope="col">Variant</TableHead> : null}
+          <TableHead scope="col" className="evaluation-date">Published</TableHead>
+        </TableRow></TableHeader>
+        <TableBody>{rankings.map((ranking, index) => (
+          <TableRow key={`${ranking.domain}-${ranking.category}-${index}`}>
+            <TableCell className="evaluation-rank"><strong>#{ranking.rank}</strong></TableCell>
+            <TableCell>
+              <SourcedText sources={ranking.sources}>
+                {titleCase(ranking.domain)}
+                {ranking.category.toLocaleLowerCase() === "overall" ? null : <> · {titleCase(ranking.category)}</>}
+              </SourcedText>
+              <span className="evaluation-date-mobile">{formatDate(ranking.published_at)}</span>
+            </TableCell>
+            {rankingContext.showColumn ? <TableCell className="evaluation-reasoning">{evaluationVariantLabels(ranking.variant).join(" · ") || "Not reported"}</TableCell> : null}
+            <TableCell className="evaluation-date">{formatDate(ranking.published_at)}</TableCell>
+          </TableRow>
+        ))}</TableBody>
+      </Table>
+    </section> : null}
+    {benchmarks.length ? <section aria-label="Benchmarks">
+      <div className="evaluation-heading">
+        <h3>Benchmarks <span className="detail-count">{benchmarks.length}</span></h3>
+        {benchmarkContext.sharedLabel ? <p>Evaluation variant: {benchmarkContext.sharedLabel}</p> : null}
+      </div>
+      <Table className="evaluation-table" aria-label="Model benchmarks">
+        <TableHeader><TableRow>
+          <TableHead scope="col" className="evaluation-rank">Rank</TableHead>
+          <TableHead scope="col">Benchmark</TableHead>
+          <TableHead scope="col" className="evaluation-score">Score</TableHead>
+          {benchmarkContext.showColumn ? <TableHead scope="col">Variant</TableHead> : null}
+        </TableRow></TableHeader>
+        <TableBody>{benchmarks.map((benchmark, index) => (
+          <TableRow key={`${benchmark.name}-${index}`}>
+            <TableCell className="evaluation-rank"><strong>#{benchmark.rank}</strong></TableCell>
+            <TableCell><SourcedText sources={benchmark.sources}>{benchmark.name}</SourcedText></TableCell>
+            <TableCell className="evaluation-score">{benchmark.score}</TableCell>
+            {benchmarkContext.showColumn ? <TableCell className="evaluation-reasoning">{evaluationVariantLabels(benchmark.variant).join(" · ") || "Not reported"}</TableCell> : null}
+          </TableRow>
+        ))}</TableBody>
+      </Table>
+    </section> : null}
+  </div>;
 }
 
 function DetailSection({
@@ -523,6 +602,7 @@ function PriceDetails({ model }: { model: CatalogModel }) {
     return (
       <div className="price-group" key={unit}>
         <p className="price-unit">{titleCase(unit)}</p>
+        <p className="price-scroll-hint">Scroll table for rates →</p>
         <div className="price-table-scroll" role="region" tabIndex={0} aria-label={`${titleCase(unit)} pricing table`}>
           <table className="price-table">
             <thead>
@@ -633,7 +713,7 @@ function ModelDescription({
   }, [description]);
 
   return (
-    <DialogDescription className="model-description">
+    <div className="model-description">
       <span ref={textRef} className={`model-description-text${expanded ? "" : " model-description-clamped"}`}>
         {description}
       </span>
@@ -647,7 +727,7 @@ function ModelDescription({
           {expanded ? "Show less" : "Read more"}
         </button>
       ) : null}
-    </DialogDescription>
+    </div>
   );
 }
 
@@ -659,13 +739,11 @@ function ModelDetails({
   onViewChange,
 }: {
   model: CatalogRow;
-  view: "details" | "json";
+  view: CatalogViewState["modelView"];
   descriptionExpanded: boolean;
   onDescriptionExpandedChange: (expanded: boolean) => void;
-  onViewChange: (view: "details" | "json") => void;
+  onViewChange: (view: CatalogViewState["modelView"]) => void;
 }) {
-  const rankings = [...model.rankings].sort((left, right) => left.rank - right.rank);
-  const benchmarks = [...model.benchmarks].sort((left, right) => left.rank - right.rank);
   const capabilities = activeCapabilities(model);
   const hasReasoning = model.capabilities.reasoning?.supported === true;
   const hasAvailability = Object.keys(model.availability).length > 0;
@@ -679,6 +757,21 @@ function ModelDetails({
     const { id, searchRank: _searchRank, ...record } = model;
     return JSON.stringify({ id, ...record }, null, 2);
   }, [model]);
+  const facts = ([
+    ["status", "Status", <StatusMark status={model.status} />],
+    ["type", "Type", <TypeMark type={model.type} />],
+    ["publisher", "Publisher", <PublisherMark publisher={model.publisher} />],
+    ["family", "Family", model.family ?? "—"],
+    ["license", "License", model.license ?? "—"],
+    ["open_weights", "Open weights", model.open_weights == null ? "—" : model.open_weights ? "Yes" : "No"],
+    ["limits", "Context", model.limits?.context ? `${formatNumber(model.limits.context)} tokens` : "—"],
+    ["limits", "Input limit", model.limits?.input ? `${formatNumber(model.limits.input)} tokens` : "—"],
+    ["limits", "Output limit", model.limits?.output ? `${formatNumber(model.limits.output)} tokens` : "—"],
+    ["release_date", "Released", formatDate(model.release_date)],
+    ["last_updated", "Updated", formatDate(model.last_updated)],
+    ["knowledge_cutoff", "Knowledge cutoff", formatDate(model.knowledge_cutoff)],
+  ] satisfies Array<[keyof CatalogModel, string, ReactNode]>)
+    .filter(([, , value]) => value !== "—");
   const jsonView = view === "json";
   const ViewIcon = jsonView ? Table2 : Braces;
   const viewLabel = jsonView ? "Show model details" : "Show raw JSON";
@@ -691,100 +784,82 @@ function ModelDetails({
         aria-label={viewLabel}
         aria-pressed={jsonView}
         title={viewLabel}
-        onClick={() => onViewChange(view === "details" ? "json" : "details")}
+        onClick={() => onViewChange(jsonView ? "details" : "json")}
       >
         <ViewIcon aria-hidden="true" />
       </Button>
       <DialogHeader>
-        <p className="model-id">{model.id}</p>
         <DialogTitle><SourcedText sources={fieldSources(model, "name")}>{model.name}</SourcedText></DialogTitle>
-        {jsonView ? <DialogDescription className="visually-hidden">{model.description || "No description is available."}</DialogDescription> : null}
+        <p className="model-id">{model.id}</p>
+        <DialogDescription className="visually-hidden">Model specifications, evaluations, and pricing.</DialogDescription>
       </DialogHeader>
       {jsonView ? (
         <div className="model-dialog-body model-dialog-json" role="region" tabIndex={0} aria-label={`${model.name} raw JSON`}>
           <JsonBlock className="model-json" json={rawJson} />
         </div>
-      ) : <div className="model-dialog-body">
-        <ModelDescription
-          description={model.description || "No description is available."}
-          expanded={descriptionExpanded}
-          onExpandedChange={onDescriptionExpandedChange}
-        />
-        <dl className="detail-grid">
-          {([
-            ["status", "Status", <StatusMark status={model.status} />],
-            ["type", "Type", <TypeMark type={model.type} />],
-            ["publisher", "Publisher", <PublisherMark publisher={model.publisher} />],
-            ["family", "Family", model.family ?? "—"],
-            ["license", "License", model.license ?? "—"],
-            ["open_weights", "Open weights", model.open_weights == null ? "—" : model.open_weights ? "Yes" : "No"],
-            ["limits", "Context", model.limits?.context ? `${formatNumber(model.limits.context)} tokens` : "—"],
-            ["limits", "Input limit", model.limits?.input ? `${formatNumber(model.limits.input)} tokens` : "—"],
-            ["limits", "Output limit", model.limits?.output ? `${formatNumber(model.limits.output)} tokens` : "—"],
-            ["release_date", "Released", formatDate(model.release_date)],
-            ["last_updated", "Updated", formatDate(model.last_updated)],
-            ["knowledge_cutoff", "Knowledge cutoff", formatDate(model.knowledge_cutoff)],
-          ] satisfies Array<[keyof CatalogModel, string, ReactNode]>).map(([field, label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd className="detail-source-row">
-                <SourcedText sources={value === "—" ? [] : fieldSources(model, field)}>{value}</SourcedText>
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <div className="detail-columns">
-          {model.aliases.length ? <DetailSection title="Aliases" sources={fieldSources(model, "aliases")} wide><Chips values={model.aliases} limit={12} /></DetailSection> : null}
-          {capabilities.length ? <DetailSection title="Capabilities" sources={fieldSources(model, "capabilities")} wide><Chips values={capabilities} kind="capability" limit={8} /></DetailSection> : null}
-          {(hasReasoning || hasAvailability) ? <DetailPair>
-            {hasReasoning ? <DetailSection title="Reasoning controls" sources={fieldSources(model, "capabilities")}><ReasoningDetails model={model} /></DetailSection> : null}
-            {hasAvailability ? <DetailSection title="Cloud availability" sources={fieldSources(model, "availability")}><AvailabilityDetails model={model} /></DetailSection> : null}
-          </DetailPair> : null}
-          {(model.modalities.input.length || model.modalities.output.length) ? <DetailPair>
-            {model.modalities.input.length ? <DetailSection title="Input modalities" sources={fieldSources(model, "modalities")}><Chips values={model.modalities.input} kind="modality" /></DetailSection> : null}
-            {model.modalities.output.length ? <DetailSection title="Output modalities" sources={fieldSources(model, "modalities")}><Chips values={model.modalities.output} kind="modality" /></DetailSection> : null}
-          </DetailPair> : null}
-          {(model.tasks.length || model.use_cases.length) ? <DetailPair>
-            {model.tasks.length ? <DetailSection title="Tasks" sources={fieldSources(model, "tasks")}><Chips values={model.tasks} humanize limit={8} /></DetailSection> : null}
-            {model.use_cases.length ? <DetailSection title="Use cases" sources={fieldSources(model, "use_cases")}><Chips values={model.use_cases} humanize limit={8} /></DetailSection> : null}
-          </DetailPair> : null}
-          {(rankings.length || benchmarks.length) ? <DetailPair>
-            {rankings.length ? <DetailSection title="Rankings">
-              <ul className="metric-list">{rankings.map(ranking => (
-                <li key={`${ranking.domain}-${ranking.category}-${ranking.rank}`}>
-                  <strong>#{ranking.rank}</strong>{" "}
-                  <TableSourceLink sources={ranking.sources}>{titleCase(ranking.domain)}</TableSourceLink>
-                  {ranking.category.toLocaleLowerCase() === "overall" ? null : <> · {titleCase(ranking.category)}</>}
-                  <EvaluationVariantSummary variant={ranking.variant} />
-                </li>
-              ))}</ul>
-            </DetailSection> : null}
-            {benchmarks.length ? <DetailSection title="Benchmarks">
-              <ul className="metric-list">{benchmarks.map(benchmark => (
-                <li key={`${benchmark.name}-${benchmark.rank}`}>
-                  <strong>#{benchmark.rank}</strong> <TableSourceLink sources={benchmark.sources}>{benchmark.name}</TableSourceLink> · {benchmark.score}
-                  <EvaluationVariantSummary variant={benchmark.variant} />
-                </li>
-              ))}</ul>
-            </DetailSection> : null}
-          </DetailPair> : null}
-          {hasPrice ? <DetailSection title="Average price" sources={fieldSources(model, "average_price")} wide><PriceDetails model={model} /></DetailSection> : null}
-          {hasRetirement ? <DetailSection title="Retirement" sources={fieldSources(model, "retirement")} wide>
-            {model.retirement ? <ul className="metric-list">
-              {model.retirement.schedules.map(schedule => <li key={schedule.offering}><strong>{schedule.offering}</strong> · {schedule.dates.map(formatDate).join(", ")}</li>)}
-              {(model.retirement.replacement || model.retirement.replacement_name) && <li><strong>Replacement</strong> · {model.retirement.replacement ?? model.retirement.replacement_name}</li>}
-            </ul> : null}
-          </DetailSection> : null}
+      ) : <Tabs className="model-detail-tabs" value={view} onValueChange={next => {
+        const tab = next === "evaluations" || next === "pricing" ? next : "details";
+        onViewChange(tab);
+      }}>
+        <TabsList className="model-detail-tab-list" aria-label="Model information">
+          <TabsTrigger value="details">Overview</TabsTrigger>
+          <TabsTrigger value="evaluations">Evaluations</TabsTrigger>
+          <TabsTrigger value="pricing">Pricing</TabsTrigger>
+        </TabsList>
+        <TabsContent value="details" className="model-dialog-body">
+          <ModelDescription
+            description={model.description || "No description is available."}
+            expanded={descriptionExpanded}
+            onExpandedChange={onDescriptionExpandedChange}
+          />
           {model.notices.length ? <DetailSection title="Notices" wide>
             <ul className="metric-list">{model.notices.map((notice, index) => (
               <li key={`${notice.kind}-${index}`}>
-                <span className="metric-heading"><strong>{notice.title ?? titleCase(notice.kind)}</strong></span>
+                <span className="metric-heading"><SourcedText sources={notice.sources}><strong>{notice.title ?? titleCase(notice.kind)}</strong></SourcedText></span>
                 <span className="metric-detail">{notice.text}</span>
               </li>
             ))}</ul>
           </DetailSection> : null}
-        </div>
-      </div>}
+          <dl className="detail-grid">
+            {facts.map(([field, label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd className="detail-source-row">
+                  <SourcedText sources={value === "—" ? [] : fieldSources(model, field)}>{value}</SourcedText>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className="detail-columns">
+            {capabilities.length ? <DetailSection title="Capabilities" sources={fieldSources(model, "capabilities")} wide><Chips values={capabilities} kind="capability" limit={8} /></DetailSection> : null}
+            {(hasReasoning || hasAvailability) ? <DetailPair>
+              {hasReasoning ? <DetailSection title="Reasoning controls" sources={fieldSources(model, "capabilities")}><ReasoningDetails model={model} /></DetailSection> : null}
+              {hasAvailability ? <DetailSection title="Cloud availability" sources={fieldSources(model, "availability")}><AvailabilityDetails model={model} /></DetailSection> : null}
+            </DetailPair> : null}
+            {(model.modalities.input.length || model.modalities.output.length) ? <DetailPair>
+              {model.modalities.input.length ? <DetailSection title="Input modalities" sources={fieldSources(model, "modalities")}><Chips values={model.modalities.input} kind="modality" /></DetailSection> : null}
+              {model.modalities.output.length ? <DetailSection title="Output modalities" sources={fieldSources(model, "modalities")}><Chips values={model.modalities.output} kind="modality" /></DetailSection> : null}
+            </DetailPair> : null}
+            {(model.tasks.length || model.use_cases.length) ? <DetailPair>
+              {model.tasks.length ? <DetailSection title="Tasks" sources={fieldSources(model, "tasks")}><Chips values={model.tasks} humanize limit={8} /></DetailSection> : null}
+              {model.use_cases.length ? <DetailSection title="Use cases" sources={fieldSources(model, "use_cases")}><Chips values={model.use_cases} humanize limit={8} /></DetailSection> : null}
+            </DetailPair> : null}
+            {model.aliases.length ? <DetailSection title="Aliases" sources={fieldSources(model, "aliases")} wide><Chips values={model.aliases} limit={model.aliases.length} /></DetailSection> : null}
+            {hasRetirement ? <DetailSection title="Retirement" sources={fieldSources(model, "retirement")} wide>
+              {model.retirement ? <ul className="metric-list">
+                {model.retirement.schedules.map(schedule => <li key={schedule.offering}><strong>{schedule.offering}</strong> · {schedule.dates.map(formatDate).join(", ")}</li>)}
+                {(model.retirement.replacement || model.retirement.replacement_name) && <li><strong>Replacement</strong> · {model.retirement.replacement ?? model.retirement.replacement_name}</li>}
+              </ul> : null}
+            </DetailSection> : null}
+          </div>
+        </TabsContent>
+        <TabsContent value="evaluations" className="model-dialog-body">
+          <EvaluationDetails model={model} />
+        </TabsContent>
+        <TabsContent value="pricing" className="model-dialog-body">
+          {hasPrice ? <DetailSection title="Average price" sources={fieldSources(model, "average_price")} wide><PriceDetails model={model} /></DetailSection> : <p className="detail-empty">No normalized price published for this model.</p>}
+        </TabsContent>
+      </Tabs>}
     </>
   );
 }
@@ -893,7 +968,10 @@ function App() {
     const staticCatalog = __DBX_MODEL_CATALOG_WEB_SOURCE__ === "github"
       || window.location.hostname.endsWith(".github.io");
     // Static hosting reads the published files; the local explorer pulls them from the Python server.
-    createModelCatalogClient(staticCatalog ? undefined : catalogWebSocketUrl(), { fetch: noCacheFetch })
+    createModelCatalogClient(staticCatalog ? undefined : catalogWebSocketUrl(), {
+      fetch: noCacheFetch,
+      webSocketTransport: downloadExplorerCatalog,
+    })
       .then(async client => {
         if (!active) return client.close();
         catalogClient.current = client;

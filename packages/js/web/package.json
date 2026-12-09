@@ -8,6 +8,7 @@
     "typecheck": "bun run tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@chanx-js/client": "catalog:",
     "@dbx-tools/dbx-model-catalog": "workspace:*",
     "@metapages/hash-query": "catalog:",
     "pynect": "catalog:",

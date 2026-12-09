@@ -14,7 +14,7 @@ const columnFilterSchema = z.object({
   value: z.unknown(),
 });
 const decodedViewSchema = z.looseObject({});
-const modelViewSchema = z.enum(["details", "json"]);
+const modelViewSchema = z.enum(["details", "evaluations", "pricing", "json"]);
 
 export interface CatalogViewState {
   readonly version: 1;
@@ -22,7 +22,7 @@ export interface CatalogViewState {
   readonly sorting: SortingState;
   readonly columnFilters: ColumnFiltersState;
   readonly model?: string;
-  readonly modelView: "details" | "json";
+  readonly modelView: z.infer<typeof modelViewSchema>;
   readonly descriptionExpanded: boolean;
 }
 
@@ -154,7 +154,7 @@ export function encodeCatalogViewState(
       .map(({ id, desc }) => `${id}.${desc ? "desc" : "asc"}`)
       .join(",")),
     model: state.model ? encodeURIComponent(state.model) : undefined,
-    mode: state.modelView === "json" ? state.modelView : undefined,
+    mode: state.modelView === "details" ? undefined : state.modelView,
     description: state.descriptionExpanded ? "expanded" : undefined,
   };
 
