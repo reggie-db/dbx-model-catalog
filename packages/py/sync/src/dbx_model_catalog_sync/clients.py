@@ -286,6 +286,8 @@ class DatabricksSyncClient(SyncClient[DatabricksCatalogData]):
         for cloud, url in DATABRICKS_CLOUD_PROVIDER_DOCS_URLS.items():
             html = self.fetcher(url, {"accept": "text/html"}).decode()
             page = parse_databricks_supported_models_page(html, url)
+            if not page.models:
+                raise ValueError(f"No supported models discovered in {url}")
             providers[cloud] = DatabricksCloudProviderData(
                 cloudProvider=cloud,
                 supportedModels=page,
@@ -338,38 +340,51 @@ def parse_databricks_supported_models_page(html: str, source_url: str) -> Databr
     description = soup.select_one('meta[name="description"]')
     modified = soup.select_one('meta[property="article:modified_time"]')
     models: list[DatabricksSupportedModel] = []
+    documented_identities: set[str] = set()
     introduction: list[str] = []
-    current: Tag | None = None
-    for element in soup.find_all(["h2", "p", "div"]):
-        if element.name == "h2":
-            current = element
+    current: DatabricksSupportedModel | None = None
+    content = soup.find("article") or soup.find("main") or soup
+    headings = ("h2", "h3")
+    for element in content.find_all([*headings, "p", "li", "div"]):
+        if any(_notice_kind(parent) for parent in element.find_parents("div")):
+            continue
+        if element.name in headings:
             if (element.get("id") or "") == "additional-resources":
-                current = None
-            elif current:
-                models.append(DatabricksSupportedModel(sectionId=element.get("id") or _slug(_text(element)), name=_text(element)))
+                break
+            current = DatabricksSupportedModel(
+                sectionId=element.get("id") or _slug(_text(element)),
+                name=_text(element),
+            )
+            models.append(current)
             continue
         if element.name == "div" and _notice_kind(element):
-            if models:
+            if current is not None:
                 notice = _parse_notice(element, page_url)
                 if notice:
-                    models[-1].notices.append(DatabricksNotice.model_validate(notice))
+                    current.notices.append(DatabricksNotice.model_validate(notice))
             continue
         if element.name == "div":
             continue
-        if element.find_parent("p") is not None:
+        # A list item can wrap paragraphs or another list. Process those leaves
+        # instead, so one metadata declaration is not read twice or concatenated.
+        if element.name == "li" and element.find(["p", "li"]) is not None:
             continue
-        if any(_notice_kind(parent) for parent in element.find_parents("div")):
+        if element.find_parent("p") is not None:
             continue
         text = _text(element)
         if not text:
             continue
-        if not models or current is None:
+        key, separator, value = text.partition(":")
+        normalized = key.casefold()
+        if separator and (
+            "model service name" in normalized or "endpoint name" in normalized
+        ):
+            documented_identities.add(value.strip())
+        if current is None:
             introduction.append(text)
             continue
-        model = models[-1]
-        key, separator, value = text.partition(":")
+        model = current
         if separator:
-            normalized = key.casefold()
             if "model service name" in normalized:
                 model.service_name = value.strip()
             elif "endpoint name" in normalized:
@@ -390,6 +405,18 @@ def parse_databricks_supported_models_page(html: str, source_url: str) -> Databr
         model.context_window = extract_databricks_context_window(model.description)
         model.limit_delegations = delegations
     models = [model for model in models if model.endpoint_name or model.service_name]
+    parsed_identities = {
+        identity
+        for model in models
+        for identity in (model.endpoint_name, model.service_name)
+        if identity
+    }
+    missing = documented_identities - parsed_identities
+    if missing:
+        raise ValueError(
+            f"Supported-model identities were not parsed from {source_url}: "
+            + ", ".join(sorted(missing))
+        )
     return DatabricksSupportedModelsPage(
         metadata={
             "sourceUrl": page_url,

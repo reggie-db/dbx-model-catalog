@@ -621,6 +621,14 @@ requests. The workflow has no Databricks host, profile, or token and doesn't
 call the Serving Endpoints API. If a required source fails, the run stops before
 it commits anything.
 
+Model discovery accepts both the older `h2`/paragraph layout and the current
+`h3`/list-item layout of the supported-models pages. It rejects empty cloud
+inventories and metadata whose endpoint or service identity was overwritten or
+left unassigned. Before replacing existing artifacts, publication also rejects
+a drop of more than 25% in non-retired models for any cloud. Inspect source and
+parser changes before accepting a bulk removal; generate into a separate output
+directory to review intentional removals without replacing the published files.
+
 Run the same publication locally:
 
 ```bash

@@ -45,6 +45,21 @@ The catalog refresh SHALL fail before publication when a required source cannot 
 - **THEN** the refresh exits unsuccessfully
 - **AND** no catalog commit is created from incomplete or stale normalized data
 
+#### Scenario: Supported-models documentation uses nested headings and lists
+- **WHEN** a public supported-models page uses model headings at level two or three and endpoint metadata in paragraphs or list items
+- **THEN** discovery preserves each model's identity, inputs, description, and notices without merging adjacent model sections
+- **AND** introduction, navigation, and additional-resource examples do not become model records
+
+#### Scenario: Model identity metadata is lost
+- **WHEN** a cloud page produces no supported models or an explicit endpoint or service declaration is overwritten or left unassigned
+- **THEN** the refresh fails before writing catalog artifacts
+
+#### Scenario: Discovery count drops substantially
+- **WHEN** a generated catalog has more than 25% fewer non-retired models for any cloud than the catalog in the output directory
+- **THEN** publication fails with the cloud and previous and current counts
+- **AND** the existing artifacts remain unchanged
+- **AND** first publication to an empty output directory requires no previous baseline
+
 ### Requirement: Changed catalog artifacts are published
 The scheduled refresh SHALL commit and push all generated catalog aliases and schema-versioned artifacts when normalized source data changes.
 
