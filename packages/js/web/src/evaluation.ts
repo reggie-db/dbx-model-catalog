@@ -43,3 +43,14 @@ export function evaluationVariantLabels(variant: EvaluationVariant | null | unde
 
   return labels;
 }
+
+/** Share a reasoning label only when every result reports the same configuration. */
+export function evaluationVariantContext(
+  results: ReadonlyArray<Pick<CatalogModel["rankings"][number] | CatalogModel["benchmarks"][number], "variant">>,
+) {
+  const labels = [...new Set(results.map(result => evaluationVariantLabels(result.variant).join(" · ")))];
+  return {
+    sharedLabel: labels.length === 1 && labels[0] ? labels[0] : undefined,
+    showColumn: labels.length > 1 && labels.some(Boolean),
+  };
+}

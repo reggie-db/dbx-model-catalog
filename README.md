@@ -559,8 +559,11 @@ locally, so `modelServingClient` enrichment works the same way. Set
 catalog.
 
 In the explorer, the URL hash encodes search, filters, sorting, and the open
-model, so a copied URL restores the view. Column visibility, order, and widths
-are saved in local browser storage.
+model and detail tab, so a copied URL restores the view. Model details separate
+the overview, evaluations, and pricing. Evaluation tables show publication dates
+and report a shared reasoning variant once, retaining row-level variants when
+they differ. The JSON action shows the complete record. Column visibility,
+order, and widths are saved in local browser storage.
 
 ### Static explorer container
 

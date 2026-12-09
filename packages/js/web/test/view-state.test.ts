@@ -58,6 +58,15 @@ describe("catalog view hash state", () => {
     expect("columnVisibility" in state).toBe(false);
   });
 
+  test("deep links to overview, evaluations, pricing, and raw JSON", () => {
+    for (const mode of ["details", "evaluations", "pricing", "json"] as const) {
+      const state = decodeCatalogViewState({ model: "example-model", mode });
+      expect(state.modelView).toBe(mode);
+      expect(decodeCatalogViewState(encodeCatalogViewState(state)).modelView).toBe(mode);
+      expect(encodeCatalogViewState(state).mode).toBe(mode === "details" ? undefined : mode);
+    }
+  });
+
   test("migrates legacy base64 view links to readable hash params", () => {
     const state = decodeCatalogViewState({
       view: blobToBase64String({
