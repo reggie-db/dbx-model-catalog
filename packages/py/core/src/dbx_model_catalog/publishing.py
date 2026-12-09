@@ -13,9 +13,8 @@ from .database import write_catalog_database
 from .models import ModelCatalog
 from .search import build_catalog_search_index
 
-CATALOG_JSON_NAME = "catalog.json"
 CATALOG_ARTIFACT_NAMES = (
-    CATALOG_JSON_NAME,
+    "catalog.json",
     "search-index.json",
     "catalog.sqlite",
 )
@@ -70,7 +69,7 @@ def write_catalog_artifacts(
     directory = Path(output_directory)
     directory.mkdir(parents=True, exist_ok=True)
     payload = dump_published_json(catalog)
-    json_path = directory / CATALOG_JSON_NAME
+    json_path = directory / "catalog.json"
     json_path.write_bytes(payload + b"\n")
     search_index = build_catalog_search_index(catalog)
     (directory / "search-index.json").write_bytes(
@@ -101,7 +100,7 @@ def _write_catalog_version_index(
         schema_version = _schema_version_from_directory(version_directory)
         if schema_version is None:
             continue
-        catalog_path = version_directory / CATALOG_JSON_NAME
+        catalog_path = version_directory / "catalog.json"
         if not catalog_path.is_file():
             continue
         payload = json.loads(catalog_path.read_text())
@@ -151,7 +150,6 @@ def _json_datetime(value: datetime) -> str:
 
 __all__ = [
     "CATALOG_ARTIFACT_NAMES",
-    "CATALOG_JSON_NAME",
     "CATALOG_VERSION_DIRECTORY",
     "CATALOG_VERSION_INDEX",
     "catalog_schema_directory",

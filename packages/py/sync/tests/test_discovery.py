@@ -7,12 +7,14 @@ from pathlib import Path
 import pytest
 
 from dbx_model_catalog.models import MODEL_CATALOG_SCHEMA_VERSION, ModelCatalog
-from dbx_model_catalog.publishing import CATALOG_ARTIFACT_NAMES, CATALOG_JSON_NAME
+from dbx_model_catalog.publishing import CATALOG_ARTIFACT_NAMES
 from dbx_model_catalog_sync.clients import (
     DatabricksSyncClient,
     parse_databricks_supported_models_page,
 )
 from dbx_model_catalog_sync import publishing
+
+CATALOG_JSON_NAME = CATALOG_ARTIFACT_NAMES[0]
 
 
 def test_supported_models_current_and_legacy_layouts() -> None:

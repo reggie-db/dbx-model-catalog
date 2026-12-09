@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from dbx_model_catalog.models import ModelCatalog
-from dbx_model_catalog.publishing import CATALOG_JSON_NAME, write_catalog_artifacts
+from dbx_model_catalog.publishing import CATALOG_ARTIFACT_NAMES, write_catalog_artifacts
 
 from .catalog import CatalogSync
 
@@ -14,7 +14,7 @@ def publish_catalog(
     refresh: bool = False,
 ) -> Path:
     catalog = CatalogSync().sync(refresh=refresh)
-    previous_path = Path(output_directory) / CATALOG_JSON_NAME
+    previous_path = Path(output_directory) / CATALOG_ARTIFACT_NAMES[0]
     if previous_path.is_file():
         previous = ModelCatalog.model_validate_json(previous_path.read_bytes())
         _validate_discovery_counts(catalog, previous)

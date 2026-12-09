@@ -46,6 +46,7 @@
 - [x] 5.5 Fix the supported-models discovery regression for nested model headings and list-item metadata, preserve the older layout, and test identity, section, and notice boundaries
 - [x] 5.6 Reject empty cloud discovery, unassigned or overwritten documented identities, and per-cloud non-retired inventory drops greater than 25% before replacing published artifacts, with deterministic regression tests
 - [ ] 5.7 Refresh and verify published artifacts include Gemini 4 Argon, run the full release checks, and publish the patch release through the existing release command and workflows
+- [x] 5.8 Make search ranking assertions use a fixed controlled catalog instead of assuming the latest model in the scheduled dataset; remove the test-local ranking formula and retain published-data cross-language ordering checks
 
 ## 6. Integration and Migration Readiness
 

@@ -55,7 +55,8 @@ describe('createModelCatalogClient source dispatch (Node)', () => {
     await using client = await createModelCatalogClient();
     const models = await client.list({ query: 'gpt', limit: 2 });
     expect(client.source).toEqual({ kind: 'file', location: catalogPath });
-    expect(models[0]?.id).toBe('databricks-gpt-6-1-sol');
+    expect(models).toHaveLength(2);
+    expect((await client.get('databricks-gpt-6-1-sol'))?.name).toBe(catalog.models['databricks-gpt-6-1-sol'].name);
     expect(models.every(model => `${model.id} ${model.name}`.toLowerCase().includes('gpt'))).toBe(true);
     expect((await client.searchIndex()).documents.length).toBeGreaterThan(0);
   });
@@ -123,7 +124,7 @@ describe('createModelCatalogClient source dispatch (browser)', () => {
 
   test('an in-memory catalog with its search index needs no request', async () => {
     await using client = await createBrowserModelCatalogClient(catalog, { searchIndex });
-    expect((await client.list({ query: 'gpt', limit: 1 }))[0]?.id).toBe('databricks-gpt-6-1-sol');
+    expect((await client.get('databricks-gpt-6-1-sol'))?.name).toBe(catalog.models['databricks-gpt-6-1-sol'].name);
   });
 
   test('a WebSocket source requires and lazily invokes an explicit browser transport', async () => {

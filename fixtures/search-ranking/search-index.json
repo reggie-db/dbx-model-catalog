@@ -1,0 +1,286 @@
+{
+  "schema_version": 1,
+  "catalog_schema_version": 16,
+  "updated_at": "2026-12-08T12:00:00Z",
+  "weights": {
+    "relevance": 0.7,
+    "leaderboard": 0.04,
+    "benchmark": 0.08,
+    "version": 0.08,
+    "freshness": 0.07,
+    "lifecycle": 0.03
+  },
+  "documents": [
+    {
+      "id": "databricks-gpt-6-1-sol",
+      "exact_identities": [
+        "databricks gpt 6 1 sol",
+        "openai gpt 6 1 sol",
+        "system ai gpt 6 1 sol"
+      ],
+      "identities": [
+        "databricks gpt 6 1 sol",
+        "openai gpt 6 1 sol",
+        "system ai gpt 6 1 sol",
+        "openai",
+        "gpt sol"
+      ],
+      "keywords": "databricks gpt 6 1 sol openai gpt 6 1 sol system ai gpt 6 1 sol openai gpt sol chat active reasoning tool use agentic workflows search document analysis image understanding text image application pdf overall",
+      "description": "openai gpt 6 1 sol",
+      "tokens": [
+        "1",
+        "6",
+        "active",
+        "agentic",
+        "ai",
+        "analysis",
+        "application",
+        "chat",
+        "databricks",
+        "document",
+        "gpt",
+        "image",
+        "openai",
+        "overall",
+        "pdf",
+        "reasoning",
+        "search",
+        "sol",
+        "system",
+        "text",
+        "tool",
+        "understanding",
+        "use",
+        "workflows"
+      ],
+      "family": "gpt-sol",
+      "version": [
+        6,
+        1
+      ],
+      "quality_score": 60.742,
+      "scores": {
+        "leaderboard": 79.124,
+        "benchmark": 50.0,
+        "version": 25.0,
+        "freshness": 86.538,
+        "lifecycle": 100.0
+      }
+    },
+    {
+      "id": "system.ai.gpt-6-2-sol",
+      "exact_identities": [
+        "system ai gpt 6 2 sol",
+        "openai gpt 6 2 sol"
+      ],
+      "identities": [
+        "system ai gpt 6 2 sol",
+        "openai gpt 6 2 sol",
+        "openai",
+        "gpt sol"
+      ],
+      "keywords": "system ai gpt 6 2 sol openai gpt 6 2 sol openai gpt sol chat active reasoning tool use agentic workflows search document analysis image understanding text image application pdf overall",
+      "description": "openai gpt 6 2 sol",
+      "tokens": [
+        "2",
+        "6",
+        "active",
+        "agentic",
+        "ai",
+        "analysis",
+        "application",
+        "chat",
+        "document",
+        "gpt",
+        "image",
+        "openai",
+        "overall",
+        "pdf",
+        "reasoning",
+        "search",
+        "sol",
+        "system",
+        "text",
+        "tool",
+        "understanding",
+        "use",
+        "workflows"
+      ],
+      "family": "gpt-sol",
+      "version": [
+        6,
+        2
+      ],
+      "quality_score": 80.317,
+      "scores": {
+        "leaderboard": 52.381,
+        "benchmark": 50.0,
+        "version": 100.0,
+        "freshness": 100.0,
+        "lifecycle": 100.0
+      }
+    },
+    {
+      "id": "system.ai.gpt-6-2-astra",
+      "exact_identities": [
+        "system ai gpt 6 2 astra",
+        "openai gpt 6 2 astra"
+      ],
+      "identities": [
+        "system ai gpt 6 2 astra",
+        "openai gpt 6 2 astra",
+        "openai",
+        "gpt astra"
+      ],
+      "keywords": "system ai gpt 6 2 astra openai gpt 6 2 astra openai gpt astra chat active reasoning tool use agentic workflows search document analysis image understanding text image application pdf overall",
+      "description": "openai gpt 6 2 astra",
+      "tokens": [
+        "2",
+        "6",
+        "active",
+        "agentic",
+        "ai",
+        "analysis",
+        "application",
+        "astra",
+        "chat",
+        "document",
+        "gpt",
+        "image",
+        "openai",
+        "overall",
+        "pdf",
+        "reasoning",
+        "search",
+        "system",
+        "text",
+        "tool",
+        "understanding",
+        "use",
+        "workflows"
+      ],
+      "family": "gpt-astra",
+      "version": [
+        6,
+        2
+      ],
+      "quality_score": 83.883,
+      "scores": {
+        "leaderboard": 79.124,
+        "benchmark": 50.0,
+        "version": 100.0,
+        "freshness": 100.0,
+        "lifecycle": 100.0
+      }
+    },
+    {
+      "id": "databricks-claude-sonnet-5-5",
+      "exact_identities": [
+        "databricks claude sonnet 5 5",
+        "anthropic claude sonnet 5 5",
+        "system ai claude sonnet 5 5"
+      ],
+      "identities": [
+        "databricks claude sonnet 5 5",
+        "anthropic claude sonnet 5 5",
+        "system ai claude sonnet 5 5",
+        "anthropic",
+        "claude sonnet"
+      ],
+      "keywords": "databricks claude sonnet 5 5 anthropic claude sonnet 5 5 system ai claude sonnet 5 5 anthropic claude sonnet chat active reasoning tool use agentic workflows text overall",
+      "description": "anthropic claude sonnet 5 5",
+      "tokens": [
+        "5",
+        "active",
+        "agentic",
+        "ai",
+        "anthropic",
+        "chat",
+        "claude",
+        "databricks",
+        "overall",
+        "reasoning",
+        "sonnet",
+        "system",
+        "text",
+        "tool",
+        "use",
+        "workflows"
+      ],
+      "family": "claude-sonnet",
+      "version": [
+        5,
+        5
+      ],
+      "quality_score": 80.678,
+      "scores": {
+        "leaderboard": 79.124,
+        "benchmark": 50.0,
+        "version": 100.0,
+        "freshness": 86.264,
+        "lifecycle": 100.0
+      }
+    },
+    {
+      "id": "databricks-claude-sonnet-4-6",
+      "exact_identities": [
+        "databricks claude sonnet 4 6",
+        "anthropic claude sonnet 4 6",
+        "system ai claude sonnet 4 6"
+      ],
+      "identities": [
+        "databricks claude sonnet 4 6",
+        "anthropic claude sonnet 4 6",
+        "system ai claude sonnet 4 6",
+        "anthropic",
+        "claude sonnet"
+      ],
+      "keywords": "databricks claude sonnet 4 6 anthropic claude sonnet 4 6 system ai claude sonnet 4 6 anthropic claude sonnet chat active reasoning tool use agentic workflows document analysis image understanding coding data analysis mathematics instruction following language understanding text image application pdf overall",
+      "description": "anthropic claude sonnet 4 6",
+      "tokens": [
+        "4",
+        "6",
+        "active",
+        "agentic",
+        "ai",
+        "analysis",
+        "anthropic",
+        "application",
+        "chat",
+        "claude",
+        "coding",
+        "data",
+        "databricks",
+        "document",
+        "following",
+        "image",
+        "instruction",
+        "language",
+        "mathematics",
+        "overall",
+        "pdf",
+        "reasoning",
+        "sonnet",
+        "system",
+        "text",
+        "tool",
+        "understanding",
+        "use",
+        "workflows"
+      ],
+      "family": "claude-sonnet",
+      "version": [
+        4,
+        6
+      ],
+      "quality_score": 46.383,
+      "scores": {
+        "leaderboard": 79.124,
+        "benchmark": 50.0,
+        "version": 25.0,
+        "freshness": 25.0,
+        "lifecycle": 100.0
+      }
+    }
+  ]
+}

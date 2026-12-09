@@ -1,0 +1,358 @@
+{
+  "schema_version": 16,
+  "updated_at": "2026-12-08T12:00:00Z",
+  "models": {
+    "databricks-gpt-6-1-sol": {
+      "name": "OpenAI GPT-6.1 Sol",
+      "description": "OpenAI GPT-6.1 Sol",
+      "aliases": [
+        "system.ai.gpt-6-1-sol",
+        "openai/gpt-6.1-sol"
+      ],
+      "type": "chat",
+      "family": "gpt-sol",
+      "publisher": "OpenAI",
+      "status": "active",
+      "release_date": "2026-09-29",
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "application/pdf"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "capabilities": {
+        "responses": false,
+        "apply_patch": false,
+        "web_search": false
+      },
+      "tasks": [],
+      "use_cases": [
+        "chat",
+        "reasoning",
+        "tool use",
+        "agentic workflows",
+        "search",
+        "document analysis",
+        "image understanding"
+      ],
+      "availability": {},
+      "price": {},
+      "average_price": {},
+      "sources": {},
+      "notices": [],
+      "rankings": [
+        {
+          "domain": "text",
+          "category": "overall",
+          "rank": 5,
+          "published_at": "2026-12-01",
+          "variant": {
+            "reasoning_effort": "max"
+          },
+          "sources": [
+            {
+              "label": "LM Arena",
+              "url": "https://arena.ai/leaderboard"
+            },
+            {
+              "label": "LM Arena dataset",
+              "url": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/blob/main/search_style_control/latest-00000-of-00001.parquet?sql_row=1"
+            }
+          ],
+          "metric": "rating",
+          "rating": 1248.881808775761,
+          "lower": 1241.3632481690197,
+          "upper": 1256.4003693825025,
+          "variance": 14.715439169286372,
+          "votes": 50000
+        }
+      ],
+      "benchmarks": []
+    },
+    "system.ai.gpt-6-2-sol": {
+      "name": "OpenAI GPT-6.2 Sol",
+      "description": "OpenAI GPT-6.2 Sol",
+      "aliases": [
+        "openai/gpt-6.2-sol"
+      ],
+      "type": "chat",
+      "family": "gpt-sol",
+      "publisher": "OpenAI",
+      "status": "active",
+      "release_date": "2026-11-17",
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "application/pdf"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "capabilities": {
+        "responses": false,
+        "apply_patch": false,
+        "web_search": false
+      },
+      "tasks": [],
+      "use_cases": [
+        "chat",
+        "reasoning",
+        "tool use",
+        "agentic workflows",
+        "search",
+        "document analysis",
+        "image understanding"
+      ],
+      "availability": {},
+      "price": {},
+      "average_price": {},
+      "sources": {},
+      "notices": [],
+      "rankings": [
+        {
+          "domain": "text",
+          "category": "overall",
+          "rank": 1,
+          "published_at": "2025-01-01",
+          "variant": {
+            "reasoning_effort": "max"
+          },
+          "sources": [
+            {
+              "label": "LM Arena",
+              "url": "https://arena.ai/leaderboard"
+            },
+            {
+              "label": "LM Arena dataset",
+              "url": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/blob/main/search_style_control/latest-00000-of-00001.parquet?sql_row=1"
+            }
+          ],
+          "metric": "rating",
+          "rating": 1248.881808775761,
+          "lower": 1241.3632481690197,
+          "upper": 1256.4003693825025,
+          "variance": 14.715439169286372,
+          "votes": 10
+        }
+      ],
+      "benchmarks": []
+    },
+    "system.ai.gpt-6-2-astra": {
+      "name": "OpenAI GPT-6.2 Astra",
+      "description": "OpenAI GPT-6.2 Astra",
+      "aliases": [
+        "openai/gpt-6.2-astra"
+      ],
+      "type": "chat",
+      "family": "gpt-astra",
+      "publisher": "OpenAI",
+      "status": "active",
+      "release_date": "2026-11-17",
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "application/pdf"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "capabilities": {
+        "responses": false,
+        "apply_patch": false,
+        "web_search": false
+      },
+      "tasks": [],
+      "use_cases": [
+        "chat",
+        "reasoning",
+        "tool use",
+        "agentic workflows",
+        "search",
+        "document analysis",
+        "image understanding"
+      ],
+      "availability": {},
+      "price": {},
+      "average_price": {},
+      "sources": {},
+      "notices": [],
+      "rankings": [
+        {
+          "domain": "text",
+          "category": "overall",
+          "rank": 5,
+          "published_at": "2026-12-01",
+          "variant": {
+            "reasoning_effort": "max"
+          },
+          "sources": [
+            {
+              "label": "LM Arena",
+              "url": "https://arena.ai/leaderboard"
+            },
+            {
+              "label": "LM Arena dataset",
+              "url": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/blob/main/search_style_control/latest-00000-of-00001.parquet?sql_row=1"
+            }
+          ],
+          "metric": "rating",
+          "rating": 1248.881808775761,
+          "lower": 1241.3632481690197,
+          "upper": 1256.4003693825025,
+          "variance": 14.715439169286372,
+          "votes": 50000
+        }
+      ],
+      "benchmarks": []
+    },
+    "databricks-claude-sonnet-5-5": {
+      "name": "Anthropic Claude Sonnet 5.5",
+      "description": "Anthropic Claude Sonnet 5.5",
+      "aliases": [
+        "system.ai.claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "type": "chat",
+      "family": "claude-sonnet",
+      "publisher": "Anthropic",
+      "status": "active",
+      "release_date": "2026-09-28",
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "capabilities": {
+        "responses": false,
+        "apply_patch": false,
+        "web_search": false
+      },
+      "tasks": [],
+      "use_cases": [
+        "chat",
+        "reasoning",
+        "tool use",
+        "agentic workflows"
+      ],
+      "availability": {},
+      "price": {},
+      "average_price": {},
+      "sources": {},
+      "notices": [],
+      "rankings": [
+        {
+          "domain": "text",
+          "category": "overall",
+          "rank": 5,
+          "published_at": "2026-12-01",
+          "variant": {
+            "reasoning_effort": "max"
+          },
+          "sources": [
+            {
+              "label": "LM Arena",
+              "url": "https://arena.ai/leaderboard"
+            },
+            {
+              "label": "LM Arena dataset",
+              "url": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/blob/main/search_style_control/latest-00000-of-00001.parquet?sql_row=1"
+            }
+          ],
+          "metric": "rating",
+          "rating": 1248.881808775761,
+          "lower": 1241.3632481690197,
+          "upper": 1256.4003693825025,
+          "variance": 14.715439169286372,
+          "votes": 50000
+        }
+      ],
+      "benchmarks": []
+    },
+    "databricks-claude-sonnet-4-6": {
+      "name": "Anthropic Claude Sonnet 4.6",
+      "description": "Anthropic Claude Sonnet 4.6",
+      "aliases": [
+        "system.ai.claude-sonnet-4-6",
+        "anthropic/claude-sonnet-4-6"
+      ],
+      "type": "chat",
+      "family": "claude-sonnet",
+      "publisher": "Anthropic",
+      "status": "active",
+      "release_date": "2026-02-17",
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "application/pdf"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "capabilities": {
+        "responses": false,
+        "apply_patch": false,
+        "web_search": false
+      },
+      "tasks": [],
+      "use_cases": [
+        "chat",
+        "reasoning",
+        "tool use",
+        "agentic workflows",
+        "document analysis",
+        "image understanding",
+        "coding",
+        "data analysis",
+        "mathematics",
+        "instruction following",
+        "language understanding"
+      ],
+      "availability": {},
+      "price": {},
+      "average_price": {},
+      "sources": {},
+      "notices": [],
+      "rankings": [
+        {
+          "domain": "text",
+          "category": "overall",
+          "rank": 5,
+          "published_at": "2026-12-01",
+          "variant": {
+            "reasoning_effort": "max"
+          },
+          "sources": [
+            {
+              "label": "LM Arena",
+              "url": "https://arena.ai/leaderboard"
+            },
+            {
+              "label": "LM Arena dataset",
+              "url": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/blob/main/search_style_control/latest-00000-of-00001.parquet?sql_row=1"
+            }
+          ],
+          "metric": "rating",
+          "rating": 1248.881808775761,
+          "lower": 1241.3632481690197,
+          "upper": 1256.4003693825025,
+          "variance": 14.715439169286372,
+          "votes": 50000
+        }
+      ],
+      "benchmarks": []
+    }
+  }
+}
