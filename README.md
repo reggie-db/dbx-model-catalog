@@ -569,13 +569,18 @@ order, and widths are saved in local browser storage.
 
 The container image serves only the compiled explorer from an unprivileged Bun
 static server, with `/healthz` for health checks. It contains no catalog
-artifacts. The workflow also publishes immutable `sha-<commit>` tags. Build and
-run the image locally:
+artifacts. The workflow also publishes immutable `sha-<commit>` tags and smoke
+tests the published image on Linux. Build and run the image on Linux amd64:
 
 ```bash
 bun run container:build
 bun run container:run
 ```
+
+`container:run` and `container:smoke` fail immediately on macOS, before building,
+pulling, or starting a container. The amd64 Bun runtime crashes under Mac
+emulation. Use `bun run serve` for local development on macOS; run container
+checks on a native Linux amd64 host.
 
 `DBX_MODEL_CATALOG_HEAD_HTML` injects trusted head markup, such as an analytics
 script, without rebuilding the image. It accepts a raw head fragment, a script

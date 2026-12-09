@@ -140,3 +140,8 @@ jobs:
           CONTAINER_EXPECTED_REVISION: ${{ github.sha }}
           CONTAINER_IMAGE: ${{ env.IMAGE_NAME }}:sha-${{ github.sha }}
         run: bun run container:verify
+      - name: Smoke test published image on Linux
+        env:
+          CONTAINER_IMAGE: ${{ env.IMAGE_NAME }}:sha-${{ github.sha }}
+          CONTAINER_SKIP_BUILD: "true"
+        run: bun run container:smoke
