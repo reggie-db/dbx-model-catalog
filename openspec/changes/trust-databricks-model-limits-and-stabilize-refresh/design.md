@@ -16,6 +16,10 @@ level-three/list layouts, reject lost identity declarations and empty cloud
 inventories, and compare non-retired cloud counts against existing output before
 writing. A drop greater than 25% requires source/parser review. No workspace
 connection, new dependency, or public catalog schema change is needed.
+Ranking contract tests use a fixed catalog under `fixtures/search-ranking`;
+published-data parity tests still exercise the refreshed inventory. This keeps
+newly discovered models from invalidating test assumptions about the latest
+version without changing production search policy.
 
 **Goals:**
 - Keep GitHub publication a complete, credential-free public baseline.
