@@ -43,6 +43,9 @@
 - [x] 5.2 Pass `${{ github.token }}` to the catalog sync step in `.github/workflows/refresh-catalog.yml` and verify the workflow preserves `contents: write` publication permissions
 - [x] 5.3 Add a workflow regression check proving public catalog generation succeeds with no Databricks profile, host, token, or workspace client and does not call Serving Endpoints
 - [x] 5.4 Audit all GitHub workflows that can publish catalog or package artifacts, document that only `refresh-catalog.yml` regenerates catalog data, and verify release publication consumes validated committed artifacts rather than independently refreshing them
+- [x] 5.5 Fix the supported-models discovery regression for nested model headings and list-item metadata, preserve the older layout, and test identity, section, and notice boundaries
+- [x] 5.6 Reject empty cloud discovery, unassigned or overwritten documented identities, and per-cloud non-retired inventory drops greater than 25% before replacing published artifacts, with deterministic regression tests
+- [ ] 5.7 Refresh and verify published artifacts include Gemini 4 Argon, run the full release checks, and publish the patch release through the existing release command and workflows
 
 ## 6. Integration and Migration Readiness
 

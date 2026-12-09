@@ -10,6 +10,13 @@ The December 2, 2026 scheduled refresh committed successfully. The November 22 a
 
 ## Goals / Non-Goals
 
+The December 8, 2026 discovery regression is a follow-up to refresh reliability:
+the supported-models parser must accept both level-two/paragraph and
+level-three/list layouts, reject lost identity declarations and empty cloud
+inventories, and compare non-retired cloud counts against existing output before
+writing. A drop greater than 25% requires source/parser review. No workspace
+connection, new dependency, or public catalog schema change is needed.
+
 **Goals:**
 - Keep GitHub publication a complete, credential-free public baseline.
 - Make live workspace enrichment optional and owned by the Node and Python catalog clients.
