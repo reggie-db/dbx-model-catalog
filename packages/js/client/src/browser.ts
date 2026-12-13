@@ -80,7 +80,10 @@ export type {
   WorkspaceRefresh,
   WorkspaceRefreshStatus,
 } from "./_generated/schemas.js";
-export type { CatalogIdentityMatch } from "./catalog-index.js";
+export type {
+  CatalogIdentityMatch,
+  EnrichedLiveModel,
+} from "./catalog-index.js";
 export type { ModelIdentity, ModelIdentityKind } from "./identity.js";
 export type { CatalogSearchMatch } from "./search.js";
 export type { CachedWorkspaceOverlay, WorkspaceCacheOptions } from "./workspace-overlay.js";
@@ -91,6 +94,13 @@ export type {
   ModelServingConnectionGenerator,
 } from "./workspace-connection.js";
 export { EFFECTIVE_CATALOG_CONTRACT_VERSION } from "./effective.js";
+export {
+  CatalogIdentityIndex,
+  ModelCatalogIndex,
+  catalogRecords,
+  createModelCatalogIndex,
+  enrichLiveModels,
+} from "./catalog-index.js";
 export {
   PUBLISHED_CATALOG_DATABASE_URL,
   PUBLISHED_CATALOG_INDEX_URL,
