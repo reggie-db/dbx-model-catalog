@@ -334,13 +334,28 @@ generated against:
 
 ```ts
 import {
-  PUBLISHED_CATALOG_INDEX_URL,
+  PUBLISHED_CATALOG_SEARCH_INDEX_URL,
   PUBLISHED_CATALOG_URL,
+  createModelCatalogIndex,
+  type CatalogSearchIndexPayload,
+  type ModelCatalog,
 } from "@dbx-tools/dbx-model-catalog/browser";
 
-const catalog = await fetch(PUBLISHED_CATALOG_URL).then(response => response.json());
-const registry = await fetch(PUBLISHED_CATALOG_INDEX_URL).then(response => response.json());
+const catalog = await fetch(PUBLISHED_CATALOG_URL)
+  .then(response => response.json()) as ModelCatalog;
+const searchIndex = await fetch(PUBLISHED_CATALOG_SEARCH_INDEX_URL)
+  .then(response => response.json()) as CatalogSearchIndexPayload;
+const index = createModelCatalogIndex(catalog, searchIndex);
+
+const exact = index.resolve("databricks-meta-llama-3-3-70b-instruct");
+const fuzzy = index.search("llama 3.3 70b", 1)[0];
 ```
+
+`createModelCatalogIndex` and the other catalog-index exports are pure helpers.
+They do not parse or validate the downloaded payloads. Use the exported parsers
+when the caller needs runtime validation; use the pure index when the payload
+already comes from a trusted catalog source and the embedding runtime cannot
+share the package's Zod instance.
 
 The current URL is
 <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/catalog.json>.
@@ -348,6 +363,7 @@ Its `updated_at` field records the latest source-fetch timestamp represented by
 the catalog. The npm package does not embed a catalog snapshot.
 
 Each entry point exports only the client, its option and result types, the
-catalog and effective-catalog types and schemas, the connection forms, and the
-cache options. Endpoint normalization, overlay construction, and index building
-are internal; `test/package-surface.test.ts` lists the exported names.
+catalog and effective-catalog types and schemas, the pure catalog index, the
+connection forms, and the cache options. Endpoint normalization and overlay
+construction remain internal; `test/package-surface.test.ts` lists the exported
+names.

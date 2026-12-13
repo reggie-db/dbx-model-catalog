@@ -140,6 +140,7 @@ export type {
   CatalogSearchQualityScores,
   EffectiveEndpoint,
   EffectiveModelCatalog,
+  EnrichedLiveModel,
   FieldOrigin,
   IdentityCandidate,
   Latency,
@@ -174,6 +175,8 @@ export type {
   WorkspaceRefreshStatus,
 } from "./browser.js";
 export {
+  CatalogIdentityIndex,
+  ModelCatalogIndex,
   CatalogAveragePriceSchema,
   CatalogCapabilitiesSchema,
   CatalogLatencySchema,
@@ -197,6 +200,9 @@ export {
   PUBLISHED_CATALOG_SEARCH_INDEX_URL,
   PUBLISHED_CATALOG_URL,
   WorkspaceRefreshSchema,
+  catalogRecords,
+  createModelCatalogIndex,
+  enrichLiveModels,
   parseCatalogModelRecord,
   parseCatalogSearchIndex,
   parseEffectiveModelCatalog,
