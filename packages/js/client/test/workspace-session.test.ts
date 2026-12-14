@@ -185,6 +185,24 @@ describe("refresh schedule", () => {
     expect(await catalog.isAccessible("databricks-gpt-6-3")).toBe(false);
   });
 
+  test("a network drop that fails both the principal and the listing still serves stale", async () => {
+    const time = clock();
+    const { catalog, state } = await client({ now: time.now });
+    expect((await catalog.workspaceStatus()).status).toBe("current");
+    state.fail = true;
+    state.me = false;
+    time.advance(6 * MINUTE);
+    const stale = await catalog.refreshWorkspace();
+    expect(stale.status).toBe("stale");
+    expect(stale.error).toContain("503");
+    expect(await catalog.isAccessible("databricks-gpt-6-3")).toBe(true);
+    state.fail = false;
+    state.me = true;
+    time.advance(6 * MINUTE);
+    expect((await catalog.refreshWorkspace()).status).toBe("current");
+    expect(await catalog.isAccessible("databricks-gpt-6-3")).toBe(true);
+  });
+
   test("eviction drops the overlay so the next read lists endpoints again", async () => {
     const { catalog, state } = await client();
     await catalog.list();
