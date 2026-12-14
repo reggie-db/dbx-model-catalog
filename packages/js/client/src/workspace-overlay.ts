@@ -131,12 +131,19 @@ export class WorkspaceOverlaySession {
     }
     const scoped = snapshot;
     const workspace = scoped.workspace && formatWorkspaceIdentity(scoped.workspace);
-    const principal = await Promise.resolve().then(() => scoped.principal()).catch(() => undefined);
-    const key = await workspaceCacheKey({
-      workspace: scoped.workspace,
-      contractVersion: EFFECTIVE_CATALOG_CONTRACT_VERSION,
-      principal,
-    });
+    const lookup = await Promise.resolve()
+      .then(() => scoped.principal())
+      .then(principal => ({ principal, failed: false }), () => ({ principal: undefined, failed: true }));
+    // A failed principal lookup (for example a network drop that also fails the listing) keeps the
+    // previous key for the same workspace, so the stale entry stays available instead of the
+    // overlay switching to an empty session-scoped key.
+    const key = lookup.failed && this.key && workspace === this.workspace
+      ? this.key
+      : await workspaceCacheKey({
+        workspace: scoped.workspace,
+        contractVersion: EFFECTIVE_CATALOG_CONTRACT_VERSION,
+        principal: lookup.principal,
+      });
     if (workspace !== this.workspace || key.id !== this.key?.id) this.entry = undefined;
     this.workspace = workspace;
     this.key = key;
