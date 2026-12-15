@@ -3348,6 +3348,12 @@
             "title": "Policy Version",
             "type": "integer"
           },
+          "price_aggregation": {
+            "const": "arithmetic_mean",
+            "default": "arithmetic_mean",
+            "title": "Price Aggregation",
+            "type": "string"
+          },
           "reference_input_tokens": {
             "const": 3000,
             "default": 3000,
@@ -4091,23 +4097,6 @@
             "title": "Tier",
             "type": "string"
           },
-          "cloud": {
-            "anyOf": [
-              {
-                "enum": [
-                  "aws",
-                  "azure",
-                  "gcp"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Cloud"
-          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -4162,23 +4151,6 @@
           "dataset": {
             "title": "Dataset",
             "type": "string"
-          },
-          "cloud": {
-            "anyOf": [
-              {
-                "enum": [
-                  "aws",
-                  "azure",
-                  "gcp"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Cloud"
           },
           "published_at": {
             "anyOf": [

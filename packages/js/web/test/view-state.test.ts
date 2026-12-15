@@ -59,12 +59,26 @@ describe("catalog view hash state", () => {
   });
 
   test("deep links to overview, evaluations, pricing, and raw JSON", () => {
-    for (const mode of ["details", "evaluations", "pricing", "json"] as const) {
+    for (const mode of ["details", "tiers", "evaluations", "pricing", "json"] as const) {
       const state = decodeCatalogViewState({ model: "example-model", mode });
       expect(state.modelView).toBe(mode);
       expect(decodeCatalogViewState(encodeCatalogViewState(state)).modelView).toBe(mode);
       expect(encodeCatalogViewState(state).mode).toBe(mode === "details" ? undefined : mode);
     }
+  });
+
+  test("shares tier and cloud filters with membership evidence open", () => {
+    const state = decodeCatalogViewState({
+      "filter.tiers": encodeURIComponent(JSON.stringify(["frontier", "value"])),
+      "filter.clouds": encodeURIComponent(JSON.stringify(["azure"])),
+      model: "system.ai.gpt-6-2-sol",
+      mode: "tiers",
+    });
+    expect(state.columnFilters).toEqual([
+      { id: "tiers", value: ["frontier", "value"] },
+      { id: "clouds", value: ["azure"] },
+    ]);
+    expect(decodeCatalogViewState(encodeCatalogViewState(state))).toEqual(state);
   });
 
   test("migrates legacy base64 view links to readable hash params", () => {

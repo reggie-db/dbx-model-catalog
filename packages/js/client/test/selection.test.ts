@@ -24,6 +24,7 @@ function tierCatalog(): ModelCatalog {
   catalog.models = Object.fromEntries([first, retired, second].map(id => [id, catalog.models[id]!]));
   catalog.selection = {
     policy_version: 1,
+    price_aggregation: "arithmetic_mean",
     reference_input_tokens: 3000,
     reference_output_tokens: 1000,
     maximum_speed_age_days: 90,
@@ -33,11 +34,11 @@ function tierCatalog(): ModelCatalog {
   };
   catalog.models[first]!.tiers = [
     { tier: "frontier", reason: "score cutoff", evidence: [] },
-    { tier: "value", cloud: "aws", reason: "Pareto frontier", evidence: [], reference_cost_usd: 0.016 },
+    { tier: "value", reason: "Pareto frontier", evidence: [], reference_cost_usd: 0.016 },
   ];
   catalog.models[second]!.tiers = [
     { tier: "frontier", reason: "score cutoff", evidence: [] },
-    { tier: "budget", cloud: "azure", reason: "cloud cutoff", evidence: [], reference_cost_usd: 0.003 },
+    { tier: "budget", reason: "average cutoff", evidence: [], reference_cost_usd: 0.003 },
   ];
   catalog.models[first]!.availability = {
     aws: { status: "active", serving_modes: ["pay_per_token"] },
@@ -51,12 +52,12 @@ function tierCatalog(): ModelCatalog {
   return catalog;
 }
 
-test("tier filters overlap and combine cloud availability with membership cloud", () => {
+test("global tier filters overlap and cloud filters only constrain availability", () => {
   const index = createModelCatalogIndex(tierCatalog(), searchIndex);
   expect(index.list({ tier: ["frontier"], limit: null }).map(model => model.id).sort())
     .toEqual([first, second].sort());
   expect(index.list({ tier: ["frontier", "value"], cloud: "aws" }).map(model => model.id)).toEqual([first]);
-  expect(index.list({ tier: ["value"], cloud: "azure" })).toEqual([]);
+  expect(index.list({ tier: ["value"], cloud: "azure" }).map(model => model.id)).toEqual([first]);
   expect(index.list({ tier: ["budget"], cloud: "azure" })).toEqual([]);
   expect(index.list({ tier: ["frontier"], cloud: "azure" }).map(model => model.id)).toEqual([first]);
 });

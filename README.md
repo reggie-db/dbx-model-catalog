@@ -680,13 +680,14 @@ bun run dbx-model-catalog selection --tier value --cloud aws --url packages/js/w
 
 `selection()` defaults to all active candidates without the list API's 50-model
 limit. Multiple tiers require every tier. A cloud filter requires active
-availability and price memberships calculated for that cloud. Connected
+availability; tier memberships are global across cloud providers. Connected
 workspace clients annotate accessibility and matched public identities through
 the existing overlay.
 
 The feed publishes rules, comparison cohorts, thresholds, source status, and
 model evidence. Frontier uses the highest intelligence quartile among active,
-documented Databricks chat models. Budget uses the cheapest quartile per cloud.
+documented Databricks chat models. Budget uses the cheapest quartile of average
+reference costs.
 Value requires at least median intelligence, at most median cost, and no peer
 with equal-or-higher intelligence and equal-or-lower cost with a strict
 improvement on one dimension. Quartiles use inclusive linear interpolation;
@@ -695,7 +696,9 @@ threshold sample counts.
 
 Reference cost uses 3,000 uncached input tokens and 1,000 output tokens with a
 complete pair of standard Databricks USD token rates, using short-context rates
-when applicable. It excludes partial, priority-only, and hourly pricing. Original
+when applicable. It excludes partial, priority-only, and hourly pricing.
+Each model uses the arithmetic mean of complete reference costs across its active,
+documented clouds. Missing or incomplete prices do not count as zero. Original
 cloud rates and source links remain in the feed. OpenRouter prices never replace
 Databricks prices. Only eligible Databricks models influence thresholds.
 

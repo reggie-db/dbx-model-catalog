@@ -53,7 +53,7 @@ jobs:
 
             while IFS= read -r changed_file; do
               case "$changed_file" in
-                packages/js/web/catalog/* | packages/js/web/catalog.json | packages/js/web/catalog.sqlite | packages/js/web/search-index.json)
+                packages/js/web/catalog/* | packages/js/web/catalog.json | packages/js/web/catalog.sqlite | packages/js/web/search-index.json | packages/js/web/selection.json)
                   continue
                   ;;
                 .dockerignore | .github/workflows/check.yml | Dockerfile | docker/* | package.json | tsconfig.json | packages/js/client/* | packages/js/static-server/* | packages/js/web/* | scripts/container-*)

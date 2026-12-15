@@ -801,7 +801,6 @@ class ModelEvidence(BaseModel):
 class TierMembership(BaseModel):
     model_config = ConfigDict(extra='forbid')
     tier: TierId
-    cloud: Literal['aws', 'azure', 'gcp'] | None = None
     reason: str
     evidence: list[str]
     reference_cost_usd: float | None = Field(default=None, ge=0)
@@ -818,7 +817,6 @@ class TierThreshold(BaseModel):
     model_config = ConfigDict(extra='forbid')
     tier: TierId
     dataset: str
-    cloud: Literal['aws', 'azure', 'gcp'] | None = None
     published_at: date | None = None
     sample_count: int = Field(ge=1)
     cohort: list[str] = Field(default_factory=list)
@@ -841,6 +839,7 @@ class EvidenceSourceStatus(BaseModel):
 class SelectionMetadata(BaseModel):
     model_config = ConfigDict(extra='forbid')
     policy_version: Literal[1] = 1
+    price_aggregation: Literal['arithmetic_mean'] = 'arithmetic_mean'
     reference_input_tokens: Literal[3000] = 3000
     reference_output_tokens: Literal[1000] = 1000
     maximum_speed_age_days: Literal[90] = 90

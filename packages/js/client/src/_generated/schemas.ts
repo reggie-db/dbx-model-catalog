@@ -487,6 +487,7 @@ export interface SelectionFeed {
 
 export interface SelectionMetadata {
   policy_version: 1;
+  price_aggregation: "arithmetic_mean";
   reference_input_tokens: 3000;
   reference_output_tokens: 1000;
   maximum_speed_age_days: 90;
@@ -608,7 +609,6 @@ export interface TierDefinition {
 
 export interface TierMembership {
   tier: "frontier" | "value" | "budget" | "fast" | "coding" | "agentic-coding" | "document-analysis" | "data-analysis" | "reasoning";
-  cloud?: "aws" | "azure" | "gcp" | null;
   reason: string;
   evidence: Array<string>;
   reference_cost_usd?: number | null;
@@ -617,7 +617,6 @@ export interface TierMembership {
 export interface TierThreshold {
   tier: "frontier" | "value" | "budget" | "fast" | "coding" | "agentic-coding" | "document-analysis" | "data-analysis" | "reasoning";
   dataset: string;
-  cloud?: "aws" | "azure" | "gcp" | null;
   published_at?: string | null;
   sample_count: number;
   cohort?: Array<string>;

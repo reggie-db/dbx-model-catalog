@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime
-from statistics import quantiles
+from statistics import mean, quantiles
 from urllib.parse import urlsplit
 
 from dbx_model_catalog.models import (
@@ -14,8 +14,8 @@ from dbx_model_catalog.models import (
 
 TIER_RULES = {
     "frontier": "Top quartile of Artificial Analysis intelligence scores among eligible Databricks models.",
-    "value": "At least median intelligence and at most median reference cost, with no dominating intelligence/cost peer in the same cloud.",
-    "budget": "Lowest quartile of complete standard Databricks token costs in the same cloud.",
+    "value": "At least median intelligence and at most median reference cost, with no dominating intelligence/cost peer. Reference cost is the arithmetic mean across active clouds with complete standard Databricks token prices.",
+    "budget": "Lowest quartile of average standard Databricks reference costs across eligible models. Each model uses the arithmetic mean across active clouds with complete token prices.",
     "fast": "Fastest quartile of comparable exact-model latency measurements collected within 90 days.",
     "coding": "Top quartile within a coding evaluation among eligible Databricks models.",
     "agentic-coding": "Top quartile within an agentic coding evaluation among eligible Databricks models.",
@@ -94,50 +94,50 @@ def classify_tiers(catalog: ModelCatalog, metadata: SelectionMetadata) -> None:
             if qualifies:
                 _join(eligible[key], tier, evidence, f"{dataset} {name} {'rank' if ranks else 'score'} {value:g} meets the Databricks cohort cutoff {cutoff:g}.")
 
-    for cloud in ("aws", "azure", "gcp"):
-        costs = {key: cost for key, model in eligible.items()
-                 if (cost := _reference_cost(model, cloud, metadata)) is not None}
-        if not costs:
+    costs = {}
+    for key, model in eligible.items():
+        cloud_costs = {cloud: cost for cloud in model.availability
+                       if (cost := _reference_cost(model, cloud, metadata)) is not None}
+        if not cloud_costs:
             continue
+        costs[key] = mean(cloud_costs.values())
+        model.evidence.append(_price_evidence(key, model, cloud_costs, catalog.updated_at, metadata))
+
+    if costs:
         budget = _quartile(list(costs.values()), 1)
         metadata.thresholds.append(TierThreshold(
-            tier="budget", dataset="databricks-standard-price", cloud=cloud,
+            tier="budget", dataset="databricks-standard-price",
             sample_count=len(costs), cohort=sorted(costs), values={"maximum_reference_cost_usd": budget},
         ))
         for key, cost in costs.items():
-            price_evidence = _price_evidence(key, eligible[key], cloud, cost, catalog.updated_at, metadata)
-            eligible[key].evidence.append(price_evidence)
             if cost <= budget:
                 eligible[key].tiers.append(TierMembership(
-                    tier="budget", cloud=cloud, reference_cost_usd=cost, evidence=[price_evidence.id],
-                    reason=f"Standard {cloud} reference request costs ${cost:g}, within the least expensive quartile (${budget:g}).",
+                    tier="budget", reference_cost_usd=cost, evidence=[f"databricks-price:{key}:average"],
+                    reason=f"Average standard reference request costs ${cost:g}, within the least expensive quartile (${budget:g}).",
                 ))
-        scored = {key: evidence for key, evidence in intelligence.items()
-                  if _available(eligible[key], cloud)}
-        if not scored:
-            continue
-        quality = _quartile([e.score for e in scored.values()], 2)
-        median_cost = _quartile(list(costs.values()), 2)
-        metadata.thresholds.append(TierThreshold(
-            tier="value", dataset="artificial-analysis/intelligence_index+databricks-standard-price",
-            cloud=cloud, sample_count=len(scored), cohort=sorted(scored),
-            comparison_cohorts={"intelligence": sorted(scored), "reference_cost": sorted(costs)},
-            values={"minimum_intelligence": quality, "maximum_reference_cost_usd": median_cost},
-        ))
-        for key, evidence in scored.items():
-            if key not in costs or evidence.score < quality or costs[key] > median_cost:
-                continue
-            dominated = any(
-                other != key and other in costs
-                and peer.score >= evidence.score and costs[other] <= costs[key]
-                and (peer.score > evidence.score or costs[other] < costs[key])
-                for other, peer in scored.items()
-            )
-            if not dominated:
-                eligible[key].tiers.append(TierMembership(
-                    tier="value", cloud=cloud, reference_cost_usd=costs[key], evidence=[evidence.id, f"databricks-price:{key}:{cloud}"],
-                    reason=f"Intelligence {evidence.score:g} and ${costs[key]:g} reference cost meet the {cloud} medians and have no dominating peer.",
-                ))
+        if intelligence:
+            quality = _quartile([e.score for e in intelligence.values()], 2)
+            median_cost = _quartile(list(costs.values()), 2)
+            metadata.thresholds.append(TierThreshold(
+                tier="value", dataset="artificial-analysis/intelligence_index+databricks-standard-price",
+                sample_count=len(intelligence), cohort=sorted(intelligence),
+                comparison_cohorts={"intelligence": sorted(intelligence), "reference_cost": sorted(costs)},
+                values={"minimum_intelligence": quality, "maximum_reference_cost_usd": median_cost},
+            ))
+            for key, evidence in intelligence.items():
+                if key not in costs or evidence.score < quality or costs[key] > median_cost:
+                    continue
+                dominated = any(
+                    other != key and other in costs
+                    and peer.score >= evidence.score and costs[other] <= costs[key]
+                    and (peer.score > evidence.score or costs[other] < costs[key])
+                    for other, peer in intelligence.items()
+                )
+                if not dominated:
+                    eligible[key].tiers.append(TierMembership(
+                        tier="value", reference_cost_usd=costs[key], evidence=[evidence.id, f"databricks-price:{key}:average"],
+                        reason=f"Intelligence {evidence.score:g} and ${costs[key]:g} average reference cost meet the medians and have no dominating peer.",
+                    ))
     catalog.selection = metadata
 
 
@@ -217,12 +217,18 @@ def _available(model: CatalogModel, cloud: str) -> bool:
     return bool(availability and availability.status == "active" and (availability.service_name or availability.endpoint_name))
 
 
-def _price_evidence(key: str, model: CatalogModel, cloud: str, cost: float, fetched: datetime, policy: SelectionMetadata) -> ModelEvidence:
+def _price_evidence(key: str, model: CatalogModel, cloud_costs: dict[str, float], fetched: datetime, policy: SelectionMetadata) -> ModelEvidence:
     return ModelEvidence(
-        id=f"databricks-price:{key}:{cloud}", source="Databricks", dataset="databricks-standard-price",
-        name=cloud, source_model=key, score=cost, direction="lower", unit="USD/reference-request",
+        id=f"databricks-price:{key}:average", source="Databricks", dataset="databricks-standard-price",
+        name="average_reference_cost", source_model=key, score=mean(cloud_costs.values()), direction="lower", unit="USD/reference-request",
         fetched_at=fetched, sources=model.sources.get("price", []),
-        metadata={"input_tokens": policy.reference_input_tokens, "output_tokens": policy.reference_output_tokens, "cloud": cloud, "cached_input": False},
+        metadata={
+            "input_tokens": policy.reference_input_tokens, "output_tokens": policy.reference_output_tokens,
+            "aggregation": policy.price_aggregation, "cached_input": False,
+            "priced_cloud_count": len(cloud_costs),
+            "available_cloud_count": sum(_available(model, cloud) for cloud in model.availability),
+            **{f"{cloud}_reference_cost_usd": cost for cloud, cost in cloud_costs.items()},
+        },
     )
 
 
@@ -240,7 +246,7 @@ def _quartile(values: list[float], number: int) -> float:
 
 def _join(model: CatalogModel, tier: str, evidence: ModelEvidence, reason: str) -> None:
     # Multiple sources independently support one membership. Retain every supporting reference.
-    existing = next((item for item in model.tiers if item.tier == tier and item.cloud is None), None)
+    existing = next((item for item in model.tiers if item.tier == tier), None)
     if existing:
         existing.evidence.append(evidence.id)
         existing.reason += f" {reason}"

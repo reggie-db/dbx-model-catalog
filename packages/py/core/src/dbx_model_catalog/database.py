@@ -129,12 +129,11 @@ def _create_schema(connection: sqlite3.Connection) -> None:
         CREATE TABLE tiers (
             model_id TEXT NOT NULL REFERENCES models(id) ON DELETE CASCADE,
             tier TEXT NOT NULL,
-            cloud TEXT NOT NULL,
             payload_json TEXT NOT NULL,
-            PRIMARY KEY (model_id, tier, cloud)
+            PRIMARY KEY (model_id, tier)
         ) WITHOUT ROWID;
 
-        CREATE INDEX tiers_lookup ON tiers(tier, cloud);
+        CREATE INDEX tiers_lookup ON tiers(tier);
 
         CREATE TABLE search_documents (
             model_id TEXT PRIMARY KEY REFERENCES models(id) ON DELETE CASCADE,
@@ -255,8 +254,8 @@ def _populate_database(
             ) for evidence in model.evidence or []],
         )
         connection.executemany(
-            "INSERT INTO tiers VALUES (?, ?, ?, ?)",
-            [(model_id, tier.tier, tier.cloud or "", _json(tier)) for tier in model.tiers or []],
+            "INSERT INTO tiers VALUES (?, ?, ?)",
+            [(model_id, tier.tier, _json(tier)) for tier in model.tiers or []],
         )
         connection.executemany(
             """
