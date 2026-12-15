@@ -18,6 +18,7 @@ models then appear in the same `get`, `search`, and `list` calls.
 
 The project is maintained in
 [`reggie-db/dbx-model-catalog`](https://github.com/reggie-db/dbx-model-catalog).
+Browse the [catalog explorer](https://model-catalog.docs.dbx.tools/).
 
 ## Why Databricks is the source of truth
 
