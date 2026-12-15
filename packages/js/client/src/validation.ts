@@ -53,10 +53,10 @@ export const CatalogSearchIndexSchema = z.fromJSONSchema(
   CATALOG_SEARCH_INDEX_JSON_SCHEMA as unknown as JsonSchemaInput,
 ) as z.ZodType<CatalogSearchIndexPayload>;
 
-/** Task objectives with per-group descriptions from the Python-owned contract. */
+/** Task objectives with per-group descriptions and use cases from the Python-owned contract. */
 export const ModelGroupSchema = modelCatalogDefinitionSchema<ModelGroup>("ModelGroup");
 
-/** A group's purpose, reproducible rule, and fallback when evidence is unavailable. */
+/** A group's purpose, task patterns, reproducible rule, and missing-evidence fallback. */
 export const ModelGroupDefinitionSchema = modelCatalogDefinitionSchema<TierDefinition>("TierDefinition");
 
 /** Membership reason and supporting evidence; inspect measured, stale, or fallback basis. */

@@ -78,6 +78,40 @@ def test_model_group_schema_contains_task_guidance_and_only_four_objectives():
     for group in ModelGroup:
         assert adapter.validate_python(group.value) is group
         assert schema['x-enumDescriptions'][group.value] in schema['description']
+    catalog = ModelCatalog.model_validate_json((ROOT / 'catalog.json').read_bytes())
+    for definition in catalog.selection.definitions:
+        assert len(definition.use_cases) == 3
+        assert all(use_case in schema['description'] for use_case in definition.use_cases)
     for invalid in ['max', 'value', 'budget', 'coding', 'agentic-coding', 'document-analysis', 'economy-azure']:
         with pytest.raises(ValidationError):
             adapter.validate_python(invalid)
+
+
+def test_group_use_cases_validate_and_default_independently_for_older_definitions():
+    from dbx_model_catalog import TierDefinition
+    from pydantic import ValidationError
+    import pytest
+
+    definition = {
+        'id': 'advanced', 'description': 'Investigate and verify work.',
+        'kind': 'objective', 'rule': 'Measured capability.',
+    }
+    first = TierDefinition.model_validate(definition)
+    second = TierDefinition.model_validate(definition)
+    assert first.use_cases == second.use_cases == []
+    first.use_cases.append('Inspect backlog completion evidence')
+    assert second.use_cases == []
+    assert TierDefinition.model_validate({**definition, 'use_cases': first.use_cases}) == first
+    for invalid in [[''], [' \t\n'], [42], 'Coding', None]:
+        with pytest.raises(ValidationError):
+            TierDefinition.model_validate({**definition, 'use_cases': invalid})
+
+
+def test_new_and_older_catalog_lanes_preserve_group_guidance():
+    current = ModelCatalog.model_validate_json((ROOT / 'catalog.json').read_bytes())
+    older = ModelCatalog.model_validate_json((ROOT / 'catalog/v18/catalog.json').read_bytes())
+    assert all(not definition.use_cases for definition in older.selection.definitions)
+    client = ModelCatalogClient(current)
+    scoped = client.selection({'id': [next(iter(current.models))]})
+    assert scoped.selection.definitions == current.selection.definitions
+    assert all(definition.use_cases for definition in scoped.selection.definitions)

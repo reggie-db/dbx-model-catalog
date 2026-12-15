@@ -77,10 +77,29 @@ test("described model group schemas compose into LLM tool arguments", () => {
   for (const definition of catalog.selection!.definitions!) {
     expect(description).toContain(definition.description);
     expect(ModelGroupDefinitionSchema.parse(definition)).toEqual(definition);
+    expect(definition.use_cases).toHaveLength(3);
+    for (const useCase of definition.use_cases ?? []) expect(description).toContain(useCase);
   }
   expect(description).toContain("Reasoning effort is a separate");
   for (const group of ["frontier", "advanced", "fast", "economy"]) expect(request.safeParse({ group }).success).toBe(true);
   for (const group of ["max", "value", "coding", "budget", "fast-azure"]) expect(request.safeParse({ group }).success).toBe(false);
   const member = Object.values(catalog.models).flatMap(model => model.tiers ?? [])[0]!;
   expect(ModelGroupMembershipSchema.parse(member)).toEqual(member);
+});
+
+test("group use cases reject invalid task patterns and default independently for older definitions", () => {
+  const definition = {
+    id: "advanced", description: "Investigate and verify work.",
+    kind: "objective", rule: "Measured capability.",
+  };
+  const first = ModelGroupDefinitionSchema.parse(definition);
+  const second = ModelGroupDefinitionSchema.parse(definition);
+  expect(first.use_cases).toEqual([]);
+  expect(second.use_cases).toEqual([]);
+  first.use_cases!.push("Inspect backlog completion evidence");
+  expect(second.use_cases).toEqual([]);
+  expect(ModelGroupDefinitionSchema.parse({ ...definition, use_cases: first.use_cases })).toEqual(first);
+  for (const invalid of [[""], [" \t\n"], [42], "Coding", null]) {
+    expect(ModelGroupDefinitionSchema.safeParse({ ...definition, use_cases: invalid }).success).toBe(false);
+  }
 });

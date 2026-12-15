@@ -322,6 +322,27 @@ test("workload evidence stays available without adding workload groups", () => {
   expect(all.selection?.thresholds?.some(threshold => threshold.dataset.startsWith("livebench/"))).toBe(false);
 });
 
+test("Node and browser clients retain published and scoped group use cases", async () => {
+  const catalog = parseModelCatalog(await Bun.file(new URL("../../web/catalog.json", import.meta.url)).json());
+  const publishedIndex = parseCatalogSearchIndex(await Bun.file(new URL("../../web/search-index.json", import.meta.url)).json());
+  const expected = structuredClone(catalog.selection!.definitions);
+  for (const createClient of [createNodeClient, createBrowserClient]) {
+    await using client = await createClient(catalog, { searchIndex: publishedIndex });
+    expect((await client.selection()).selection?.definitions).toEqual(expected);
+    const scoped = await client.selection({ id: [first] });
+    expect(scoped.selection?.definitions).toEqual(expected);
+    scoped.selection!.definitions![0]!.use_cases!.push("Caller mutation");
+    expect((await client.selection({ id: [first] })).selection?.definitions).toEqual(expected);
+    expect(catalog.selection!.definitions).toEqual(expected);
+  }
+});
+
+test("older v18 catalogs default group use cases", async () => {
+  const older = parseModelCatalog(await Bun.file(new URL("../../web/catalog/v18/catalog.json", import.meta.url)).json());
+  expect(older.selection?.definitions).toHaveLength(4);
+  expect(older.selection?.definitions?.every(definition => definition.use_cases?.length === 0)).toBe(true);
+});
+
 test("CLI selection outputs filtered JSON", async () => {
   const directory = await mkdtemp(join(tmpdir(), "dbx-catalog-selection-"));
   try {

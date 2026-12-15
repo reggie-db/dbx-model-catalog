@@ -1,4 +1,4 @@
-export const PUBLISHED_CATALOG_SCHEMA_VERSION = 18 as const;
+export const PUBLISHED_CATALOG_SCHEMA_VERSION = 19 as const;
 export const PUBLISHED_CATALOG_ROOT_URL = "https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web";
 export const PUBLISHED_CATALOG_INDEX_URL = `${PUBLISHED_CATALOG_ROOT_URL}/catalog/index.json`;
 export const PUBLISHED_CATALOG_SCHEMA_URL = `${PUBLISHED_CATALOG_ROOT_URL}/catalog/v${PUBLISHED_CATALOG_SCHEMA_VERSION}`;

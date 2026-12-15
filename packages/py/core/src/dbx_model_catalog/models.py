@@ -9,8 +9,8 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, confloat, conint, constr, create_model
 
 
-MODEL_CATALOG_SCHEMA_VERSION = 18
-ModelCatalogSchemaVersion = Literal[16, 18]
+MODEL_CATALOG_SCHEMA_VERSION = 19
+ModelCatalogSchemaVersion = Literal[16, 18, 19]
 
 
 class Type(StrEnum):
@@ -790,7 +790,10 @@ class ModelGroup(StrEnum):
         schema['description'] = (
             'Choose a model group by task objective. Groups overlap and are recomputed from available Databricks models. '
             'Reasoning effort is a separate supported model setting. '
-            + ' '.join(f"{item['id']}: {item['description']}" for item in definitions)
+            + ' '.join(
+                f"{item['id']}: {item['description']} Use cases: {'; '.join(item['use_cases'])}."
+                for item in definitions
+            )
         )
         schema['x-enumDescriptions'] = {item['id']: item['description'] for item in definitions}
         return schema
@@ -838,11 +841,19 @@ class TierMembership(BaseModel):
 
 
 class TierDefinition(BaseModel):
-    """Model group purpose, computation rule and missing-evidence fallback."""
+    """Model group purpose, task patterns, computation rule and missing-evidence fallback."""
 
     model_config = ConfigDict(extra='forbid')
     id: TierId
     description: str = Field(description='Task-oriented guidance for choosing this model group; reasoning effort remains separate.')
+    use_cases: list[constr(min_length=1, pattern=r'\S')] = Field(
+        default=[],
+        description=(
+            'Representative task patterns describing scope, ambiguity and verification needs, '
+            'rather than broad domain labels. Guidance is non-exhaustive and does not change '
+            'measured membership or establish model capability. Empty when absent in older feeds.'
+        ),
+    )
     kind: Literal['objective', 'workload']
     rule: str
     fallback_rule: str | None = None
