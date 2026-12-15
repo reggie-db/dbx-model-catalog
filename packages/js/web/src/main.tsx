@@ -91,6 +91,7 @@ import {
   type EvaluationVariant,
 } from "./evaluation.js";
 import { columnLabel, defaultColumnVisibility } from "./columns.js";
+import { availabilitySummary } from "./availability.js";
 import { tierChipLabels, tierLabel } from "./tiers.js";
 import { downloadExplorerCatalog } from "./transport.js";
 import {
@@ -612,21 +613,25 @@ function DetailPair({ children }: { children: ReactNode }) {
 }
 
 function AvailabilityDetails({ model }: { model: CatalogModel }) {
-  const entries = Object.entries(model.availability);
-  if (!entries.length) return <p className="muted">No availability published.</p>;
-  return <ul className="metric-list">{entries.map(([cloud, availability]) => (
-    <li key={cloud}>
+  const summary = availabilitySummary(model.availability);
+  if (!summary.cloudCount) return <p className="muted">No availability published.</p>;
+  const scope = (clouds: string[]) => clouds.length < summary.cloudCount
+    ? <span className="availability-scope">{clouds.map(cloud => cloudMeta[cloud as Cloud].label).join(", ")}: </span>
+    : null;
+  return <div className="availability-details">
+    <ul className="metric-list availability-deployments">{summary.deployments.map(deployment => <li key={deployment.clouds.join("-")}>
       <span className="availability-heading">
-        <CloudMark cloud={cloud as Cloud} />
-        <StatusMark status={availability.status} />
-        {availability.serving_modes.length ? <span className="availability-modes">{availability.serving_modes.map(humanizeEnum).join(", ")}</span> : null}
+        <span className="availability-clouds">{deployment.clouds.map(cloud => <CloudMark key={cloud} cloud={cloud as Cloud} />)}</span>
+        <StatusMark status={deployment.status} />
+        {deployment.serving_modes.length ? <span className="availability-modes">{deployment.serving_modes.map(humanizeEnum).join(", ")}</span> : null}
       </span>
-      {availability.details ? <span className="metric-detail">{availability.details}</span> : null}
-      {availability.service_name ? <span className="metric-detail">Service: <code>{availability.service_name}</code></span> : null}
-      {availability.endpoint_name ? <span className="metric-detail">Endpoint: <code>{availability.endpoint_name}</code></span> : null}
-      {availability.requirements?.map(requirement => <span className="metric-detail" key={requirement}>{requirement}</span>)}
-    </li>
-  ))}</ul>;
+    </li>)}</ul>
+    {summary.services.length || summary.endpoints.length ? <dl className="availability-identities">
+      {summary.services.map(group => <div key={`service-${group.text}`}><dt>Service</dt><dd>{scope(group.clouds)}<code>{group.text}</code></dd></div>)}
+      {summary.endpoints.map(group => <div key={`endpoint-${group.text}`}><dt>Endpoint</dt><dd>{scope(group.clouds)}<code>{group.text}</code></dd></div>)}
+    </dl> : null}
+    {summary.notes.length ? <ul className="metric-list availability-notes">{summary.notes.map(group => <li key={group.text}>{scope(group.clouds)}{group.text}</li>)}</ul> : null}
+  </div>;
 }
 
 function PriceDetails({ model }: { model: CatalogModel }) {
@@ -893,10 +898,10 @@ function ModelDetails({
           </dl>
           <div className="detail-columns">
             {capabilities.length ? <DetailSection title="Capabilities" sources={fieldSources(model, "capabilities")} wide><Chips values={capabilities} kind="capability" limit={8} /></DetailSection> : null}
-            {(hasReasoning || hasAvailability) ? <DetailPair>
+            {hasReasoning ? <DetailPair>
               {hasReasoning ? <DetailSection title="Reasoning controls" sources={fieldSources(model, "capabilities")}><ReasoningDetails model={model} /></DetailSection> : null}
-              {hasAvailability ? <DetailSection title="Cloud availability" sources={fieldSources(model, "availability")}><AvailabilityDetails model={model} /></DetailSection> : null}
             </DetailPair> : null}
+            {hasAvailability ? <DetailSection title="Cloud availability" sources={fieldSources(model, "availability")} wide><AvailabilityDetails model={model} /></DetailSection> : null}
             {(model.modalities.input.length || model.modalities.output.length) ? <DetailPair>
               {model.modalities.input.length ? <DetailSection title="Input modalities" sources={fieldSources(model, "modalities")}><Chips values={model.modalities.input} kind="modality" /></DetailSection> : null}
               {model.modalities.output.length ? <DetailSection title="Output modalities" sources={fieldSources(model, "modalities")}><Chips values={model.modalities.output} kind="modality" /></DetailSection> : null}
