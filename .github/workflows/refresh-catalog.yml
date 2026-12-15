@@ -40,6 +40,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: bun run sync --refresh --output-directory packages/js/web
       - name: Validate catalog database
         run: |
@@ -50,6 +51,13 @@ jobs:
 
           root = Path("packages/js/web")
           catalog = json.loads((root / "catalog.json").read_text())
+          from dbx_model_catalog.models import ModelCatalog
+          from dbx_model_catalog.publishing import dump_published_json
+          from dbx_model_catalog.selection import build_selection_feed
+          selection = json.loads((root / "selection.json").read_text())
+          expected = json.loads(dump_published_json(build_selection_feed(ModelCatalog.model_validate(catalog))))
+          if selection != expected:
+              raise SystemExit("Selection feed does not match catalog.json")
           schema_root = root / "catalog" / f"v{catalog['schema_version']}"
           index = json.loads((root / "catalog" / "index.json").read_text())
           if index["latest_schema_version"] != catalog["schema_version"]:
@@ -58,6 +66,8 @@ jobs:
               raise SystemExit("Catalog version index timestamp does not match catalog.json")
           if json.loads((schema_root / "catalog.json").read_text()) != catalog:
               raise SystemExit("Versioned catalog does not match catalog.json")
+          if json.loads((schema_root / "selection.json").read_text()) != selection:
+              raise SystemExit("Versioned selection does not match selection.json")
           for path in (root / "catalog.sqlite", schema_root / "catalog.sqlite"):
               with sqlite3.connect(path) as database:
                   result = database.execute("PRAGMA integrity_check").fetchone()
@@ -66,13 +76,13 @@ jobs:
           PY
       - name: Commit catalog updates
         run: |
-          if git diff --quiet -- packages/js/web/catalog.json packages/js/web/search-index.json packages/js/web/catalog.sqlite packages/js/web/catalog; then
+          if git diff --quiet -- packages/js/web/catalog.json packages/js/web/selection.json packages/js/web/search-index.json packages/js/web/catalog.sqlite packages/js/web/catalog; then
             echo "Catalog is unchanged."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add packages/js/web/catalog.json packages/js/web/search-index.json packages/js/web/catalog.sqlite packages/js/web/catalog
+          git add packages/js/web/catalog.json packages/js/web/selection.json packages/js/web/search-index.json packages/js/web/catalog.sqlite packages/js/web/catalog
           git commit -m "Refresh published model catalog"
           git pull --rebase
           git push

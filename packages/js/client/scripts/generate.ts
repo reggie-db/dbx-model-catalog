@@ -9,6 +9,17 @@ const catalogPath = fileURLToPath(
 process.env.DBX_MODEL_CATALOG_PATH ??= catalogPath;
 const { generateProject } = await import('pynect');
 const result = await generateProject({ root: serverRoot });
+const catalogSchema = Bun.spawnSync([
+  'uv', 'run', '--project', serverRoot, 'python', '-c',
+  'import json; from dbx_model_catalog.models import ModelCatalog; print(json.dumps(ModelCatalog.model_json_schema(), indent=2))',
+]);
+if (catalogSchema.exitCode !== 0) {
+  throw new Error(`Catalog schema generation failed: ${catalogSchema.stderr.toString()}`);
+}
+await Bun.write(
+  new URL('../../../py/core/src/dbx_model_catalog/schema/model-catalog.schema.json', import.meta.url),
+  catalogSchema.stdout,
+);
 const asyncApiPath = new URL('../src/_generated/asyncapi.json', import.meta.url);
 const asyncApi = (await Bun.file(asyncApiPath).json()) as {
   components?: { schemas?: Record<string, unknown> };
@@ -16,6 +27,7 @@ const asyncApi = (await Bun.file(asyncApiPath).json()) as {
 const schemas = asyncApi.components?.schemas;
 if (
   !schemas?.ModelCatalog ||
+  !schemas.SelectionFeed ||
   !schemas.CatalogSearchIndexPayload ||
   !schemas.EffectiveModelCatalog ||
   !schemas.ServingEndpointsResponse
@@ -46,6 +58,7 @@ await Bun.write(
   new URL('../src/_generated/json-schema.ts', import.meta.url),
   '// Generated from the Python-owned AsyncAPI contract. Do not edit.\n' +
     `export const MODEL_CATALOG_JSON_SCHEMA = ${JSON.stringify(schemaDocument('ModelCatalog'))} as const;\n` +
+    `export const SELECTION_FEED_JSON_SCHEMA = ${JSON.stringify(schemaDocument('SelectionFeed'))} as const;\n` +
     `export const CATALOG_SEARCH_INDEX_JSON_SCHEMA = ${JSON.stringify(schemaDocument('CatalogSearchIndexPayload'))} as const;\n` +
     `export const EFFECTIVE_MODEL_CATALOG_JSON_SCHEMA = ${JSON.stringify(schemaDocument('EffectiveModelCatalog'))} as const;\n` +
     `export const SERVING_ENDPOINTS_RESPONSE_JSON_SCHEMA = ${JSON.stringify(schemaDocument('ServingEndpointsResponse'))} as const;\n`,
@@ -78,7 +91,8 @@ await Bun.write(
     'export const PUBLISHED_CATALOG_SCHEMA_URL = `${PUBLISHED_CATALOG_ROOT_URL}/catalog/v${PUBLISHED_CATALOG_SCHEMA_VERSION}`;\n' +
     'export const PUBLISHED_CATALOG_URL = `${PUBLISHED_CATALOG_SCHEMA_URL}/catalog.json`;\n' +
     'export const PUBLISHED_CATALOG_SEARCH_INDEX_URL = `${PUBLISHED_CATALOG_SCHEMA_URL}/search-index.json`;\n' +
-    'export const PUBLISHED_CATALOG_DATABASE_URL = `${PUBLISHED_CATALOG_SCHEMA_URL}/catalog.sqlite`;\n',
+    'export const PUBLISHED_CATALOG_DATABASE_URL = `${PUBLISHED_CATALOG_SCHEMA_URL}/catalog.sqlite`;\n' +
+    'export const PUBLISHED_CATALOG_SELECTION_URL = `${PUBLISHED_CATALOG_SCHEMA_URL}/selection.json`;\n',
 );
 
 process.stdout.write(`Generated ${result.channels} channel(s) in ${result.outDir}\n`);

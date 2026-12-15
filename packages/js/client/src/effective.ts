@@ -83,7 +83,7 @@ export function buildEffectiveCatalog(
   for (const name of [...endpointModels.keys()].sort(compareCodePoints)) models[name] ??= endpointModels.get(name)!;
   return {
     contract_version: EFFECTIVE_CATALOG_CONTRACT_VERSION,
-    catalog: { schema_version: publicCatalog.schema_version, updated_at: publicCatalog.updated_at, models },
+    catalog: { ...publicCatalog, models },
     workspace: refreshState(workspace),
     endpoints: overlays,
   };

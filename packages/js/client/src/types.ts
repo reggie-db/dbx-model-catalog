@@ -4,10 +4,15 @@ import type {
   CatalogSearchIndexPayload,
   EffectiveModelCatalog,
   ModelCatalog,
+  SelectionFeed,
+  TierMembership,
   WorkspaceRefresh,
 } from "./_generated/schemas.js";
 import type { CatalogIdentityMatch } from "./catalog-index.js";
 import type { CatalogSearchMatch } from "./search.js";
+
+/** Published overlapping model tier identifier. */
+export type TierId = TierMembership["tier"];
 
 /** Where a client's public catalog came from. */
 export type ModelCatalogSourceKind = "published" | "url" | "websocket" | "file" | "memory";
@@ -21,7 +26,7 @@ export interface ModelCatalogSource {
 /**
  * Catalog client over the effective catalog: the public records plus, when a workspace connection
  * is configured, the caller's accessible Serving Endpoints. `catalog`, `searchIndex`, `list`, `get`,
- * `resolve`, `search`, and `stream` all read the effective records. Without a workspace connection
+ * `resolve`, `search`, `selection`, and `stream` all read the effective records. Without a workspace connection
  * the status is `disabled` and no workspace request is ever made.
  */
 export interface ModelCatalogClient extends AsyncDisposable {
@@ -30,6 +35,8 @@ export interface ModelCatalogClient extends AsyncDisposable {
   catalog(): Promise<ModelCatalog>;
   searchIndex(): Promise<CatalogSearchIndexPayload>;
   list(filters?: CatalogFilters): Promise<CatalogModelRecord[]>;
+  /** Active candidates and tier evidence; defaults to all matching records without a limit. */
+  selection(filters?: CatalogFilters): Promise<SelectionFeed>;
   get(identity: string): Promise<CatalogModelRecord | undefined>;
   resolve(identity: string): Promise<CatalogIdentityMatch | undefined>;
   search(query: string, limit?: number | null): Promise<CatalogSearchMatch[]>;

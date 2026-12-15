@@ -1,0 +1,167 @@
+import assert from "node:assert/strict";
+import { describe, it } from "bun:test";
+import { duet } from "pyduet";
+import {
+  type CatalogFilters,
+  type ModelCatalog,
+  type SelectionFeed,
+  createModelCatalogClient,
+  parseCatalogSearchIndex,
+  parseModelCatalog,
+} from "../../js/client/src/browser.js";
+import { createMemoryWorkspaceCacheStore } from "../../js/client/src/workspace-cache.js";
+import { fixture, plain, pythonContract, pythonRuntime, sameAcrossLanguages } from "./support.js";
+
+const first = "databricks-gpt-6-1-sol";
+const second = "databricks-claude-sonnet-4-5";
+const retired = "databricks-gpt-5-2";
+const workspaceAlias = "team-sol";
+const privateEndpoint = "team-private-model";
+const identities = [first, "system.ai.gpt-6-1-sol", "openai/gpt-6.1-sol", workspaceAlias, privateEndpoint];
+
+const catalog = fixture("public-catalog.json") as ModelCatalog;
+catalog.schema_version = 17;
+catalog.models = Object.fromEntries([first, second, retired].map(id => [id, catalog.models[id]!]));
+catalog.selection = {
+  policy_version: 1,
+  reference_input_tokens: 3000,
+  reference_output_tokens: 1000,
+  maximum_speed_age_days: 90,
+  definitions: [
+    { id: "frontier", kind: "objective", rule: "At least the eligible intelligence upper quartile." },
+    { id: "value", kind: "objective", rule: "Cloud-specific median bounds and Pareto frontier." },
+  ],
+  thresholds: [
+    { tier: "frontier", dataset: "artificial-analysis.intelligence", sample_count: 2, cohort: [first, second], values: { cutoff: 55 } },
+    { tier: "value", cloud: "aws", dataset: "intelligence-cost", sample_count: 2, cohort: [first, second], values: { median_cost_usd: 0.02 } },
+  ],
+  sources: [{ source: "openrouter-benchmarks", status: "disabled", url: "https://openrouter.ai/api/v1/benchmarks", detail: "No API key supplied." }],
+};
+catalog.models[first]!.evidence = [{
+  id: "intelligence-sol", source: "openrouter", dataset: "artificial-analysis.intelligence",
+  name: "Artificial Analysis Intelligence Index", source_model: "openai/gpt-6.1-sol", score: 55,
+  direction: "higher", fetched_at: catalog.updated_at, usable: true,
+  published_at: "2026-10-01",
+  sources: [{ label: "Artificial Analysis via OpenRouter", url: "https://openrouter.ai/openai/gpt-6.1-sol" }],
+}];
+catalog.models[first]!.tiers = [
+  { tier: "frontier", reason: "55 >= cutoff 55", evidence: ["intelligence-sol"] },
+  { tier: "value", cloud: "aws", reason: "Median bounds and nondominated", evidence: ["intelligence-sol"], reference_cost_usd: 0.016 },
+];
+catalog.models[first]!.availability = {
+  aws: { status: "active", serving_modes: ["pay_per_token"], service_name: "system.ai.gpt-6-1-sol", requirements: ["Unity Gateway enabled"] },
+  azure: { status: "active", serving_modes: ["pay_per_token"], endpoint_name: first },
+};
+catalog.models[second]!.tiers = [
+  { tier: "frontier", reason: "55 >= cutoff 55", evidence: [] },
+  { tier: "budget", cloud: "azure", reason: "At the Azure cost cutoff", evidence: [], reference_cost_usd: 0.004 },
+];
+catalog.models[second]!.availability = {
+  aws: { status: "active", serving_modes: ["pay_per_token"] },
+  azure: { status: "retired", serving_modes: [] },
+};
+catalog.models[retired]!.status = "retired";
+catalog.models[retired]!.tiers = [];
+
+const searchIndex = parseCatalogSearchIndex({
+  ...fixture("public-search-index.json"), catalog_schema_version: catalog.schema_version,
+});
+
+const filters = [
+  {},
+  { status: ["retired"] },
+  { tier: ["frontier"] },
+  { tier: ["frontier", "value"], cloud: "aws", limit: null },
+  { tier: ["value"], cloud: "azure" },
+  { tier: ["frontier"], cloud: "azure" },
+  { tier: ["budget"], cloud: "azure" },
+  { tier: ["frontier"], limit: 1 },
+] satisfies CatalogFilters[];
+
+const listing = {
+  endpoints: [
+    {
+      name: workspaceAlias, task: "llm/v1/chat", endpoint_type: "FOUNDATION_MODEL_API",
+      config: { served_entities: [{ entity_name: "system.ai.gpt-6-1-sol", foundation_model: { name: "system.ai.gpt-6-1-sol" } }] },
+    },
+    { name: privateEndpoint, task: "llm/v1/chat", description: "Private workspace model" },
+  ],
+};
+
+const selectionContract = {
+  async snapshot(
+    publicCatalog: unknown,
+    publicIndex: unknown,
+    cases: CatalogFilters[],
+    rawListing: unknown,
+    workspaceEnabled: boolean,
+  ) {
+    const fetcher = Object.assign(async (input: Parameters<typeof fetch>[0]) => {
+      if (new URL(String(input)).pathname.endsWith("/Me")) return Response.json({ id: "42" });
+      return Response.json(rawListing);
+    }, { preconnect: fetch.preconnect }) as typeof fetch;
+    await using client = await createModelCatalogClient(parseModelCatalog(publicCatalog), {
+      searchIndex: parseCatalogSearchIndex(publicIndex),
+      ...(workspaceEnabled ? {
+        modelServingClient: { host: "adb-123.4.azuredatabricks.net", headers: { Authorization: "Bearer example-token" } },
+        workspaceCache: { store: createMemoryWorkspaceCacheStore() },
+        fetch: fetcher,
+      } : {}),
+    });
+    const feeds: SelectionFeed[] = [];
+    const lists: string[][] = [];
+    for (const filter of cases) {
+      feeds.push(await client.selection(filter));
+      lists.push((await client.list(filter)).map(record => record.id));
+    }
+    const resolved: Record<string, string | null> = {};
+    for (const identity of identities) resolved[identity] = (await client.resolve(identity))?.record.id ?? null;
+    return { feeds, lists, resolved, workspace: (await client.workspaceStatus()).status };
+  },
+};
+
+duet(
+  "selectionContract",
+  { javascript: selectionContract, python: pythonContract("selection_contract.py"), runtime: pythonRuntime },
+  (implementation, language) => {
+    describe(`selection feed (${language})`, () => {
+      it("preserves tiers, cloud prices, evidence, and lifecycle filters", async () => {
+        const result = await implementation.snapshot(catalog, searchIndex, filters, null, false);
+        sameAcrossLanguages(language, "selection public", plain(result));
+        const [active, historical, frontier, value, wrongValueCloud, azureFrontier, retiredCloud] = result.feeds;
+        assert.deepEqual(Object.keys(active!.models).sort(), [first, second].sort());
+        assert.deepEqual(Object.keys(historical!.models), [retired]);
+        assert.deepEqual(Object.keys(frontier!.models).sort(), [first, second].sort());
+        assert.deepEqual(Object.keys(value!.models), [first]);
+        assert.deepEqual(Object.keys(wrongValueCloud!.models), []);
+        assert.deepEqual(Object.keys(azureFrontier!.models), [first]);
+        assert.deepEqual(Object.keys(retiredCloud!.models), []);
+        assert.deepEqual(plain(active!.selection), plain(catalog.selection));
+        assert.deepEqual(plain(active!.models[first]!.price), plain(catalog.models[first]!.price));
+        assert.deepEqual(plain(active!.models[first]!.evidence), plain(catalog.models[first]!.evidence));
+        assert.equal(active!.models[first]!.accessible ?? null, null);
+        assert.equal(result.resolved["system.ai.gpt-6-1-sol"], first);
+        assert.equal(result.resolved["openai/gpt-6.1-sol"], first);
+        assert.equal(result.workspace, "disabled");
+      });
+
+      it("retains public policy and marks workspace aliases and private endpoints", async () => {
+        const result = await implementation.snapshot(catalog, searchIndex, filters, listing, true);
+        sameAcrossLanguages(language, "selection workspace", plain(result));
+        const [active, , frontier, value] = result.feeds;
+        assert.deepEqual(plain(active!.selection), plain(catalog.selection));
+        assert.equal(active!.models[workspaceAlias]!.accessible, true);
+        assert.equal(active!.models[workspaceAlias]!.public_id, first);
+        assert.equal(active!.models[first]!.accessible, false);
+        assert.equal(active!.models[privateEndpoint]!.accessible, true);
+        assert.equal(active!.models[privateEndpoint]!.public_id ?? null, null);
+        assert.deepEqual(active!.models[privateEndpoint]!.tiers ?? [], []);
+        assert.deepEqual(Object.keys(frontier!.models).sort(), [first, second, workspaceAlias].sort());
+        assert.deepEqual(Object.keys(value!.models).sort(), [first, workspaceAlias].sort());
+        assert.equal(result.resolved[workspaceAlias], workspaceAlias);
+        assert.equal(result.resolved[privateEndpoint], privateEndpoint);
+        assert.equal(result.workspace, "current");
+      });
+    });
+  },
+);

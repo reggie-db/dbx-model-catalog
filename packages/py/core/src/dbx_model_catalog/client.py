@@ -22,7 +22,8 @@ from .effective import (
 )
 from .filters import CatalogFilters
 from .identity import CatalogIdentityIndex, CatalogIdentityMatch
-from .models import MODEL_CATALOG_SCHEMA_VERSION, CatalogModelRecord, ModelCatalog
+from .models import MODEL_CATALOG_SCHEMA_VERSION, CatalogModelRecord, ModelCatalog, SelectionFeed
+from .selection import build_selection_feed
 from .query import CatalogQuery, CatalogQueryOptions, query_catalog_records
 from .search import (
     CatalogSearchIndex,
@@ -357,6 +358,14 @@ class ModelCatalogClient:
         )
         view = self._current()
         records = query_catalog_records(list(view.records), expression)
+        records = [record for record in records if (
+            (parsed.cloud is None or (
+                parsed.cloud in record.availability and record.availability[parsed.cloud].status == "active"
+            )) and all(any(
+                item.tier == tier and (parsed.cloud is None or item.cloud is None or item.cloud == parsed.cloud)
+                for item in record.tiers or []
+            ) for tier in parsed.tier)
+        )]
         if parsed.query:
             return [
                 result.record
@@ -375,6 +384,21 @@ class ModelCatalogClient:
     ) -> Iterator[CatalogModelRecord]:
         """Iterate the records :meth:`list` returns."""
         yield from self.list(filters)
+
+    def selection(self, filters: CatalogFilters | Mapping[str, object] | None = None) -> SelectionFeed:
+        """Active selection candidates with public tier evidence and optional workspace access."""
+        supplied = (
+            filters.model_dump(by_alias=True, exclude_unset=True)
+            if isinstance(filters, CatalogFilters) else dict(filters or {})
+        )
+        parsed = CatalogFilters.model_validate({"status": ["active"], "limit": None, **supplied})
+        records = self.list(parsed)
+        effective = self._current().effective
+        access = None if effective.workspace.status == "disabled" else {
+            name: endpoint.match.id if endpoint.match else None
+            for name, endpoint in effective.endpoints.items()
+        }
+        return build_selection_feed(effective.catalog, records, accessible=access)
 
     def search(
         self,

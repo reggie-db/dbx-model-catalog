@@ -4,11 +4,11 @@ from datetime import date
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, confloat, conint, constr
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, confloat, conint, constr, create_model
 
 
-MODEL_CATALOG_SCHEMA_VERSION = 16
-ModelCatalogSchemaVersion = Literal[MODEL_CATALOG_SCHEMA_VERSION]
+MODEL_CATALOG_SCHEMA_VERSION = 17
+ModelCatalogSchemaVersion = Literal[16, 17]
 
 
 class Type(StrEnum):
@@ -389,6 +389,9 @@ class Availability(BaseModel):
     """
     Additional Databricks availability details.
     """
+    service_name: str | None = None
+    endpoint_name: str | None = None
+    requirements: list[str] | None = None
 
 
 class Unit(StrEnum):
@@ -556,6 +559,7 @@ class Rankings(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
+    source_model: str | None = None
     domain: str
     """
     Leaderboard domain or configuration.
@@ -644,6 +648,7 @@ class Rankings1(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
+    source_model: str | None = None
     domain: str
     """
     Leaderboard domain or configuration.
@@ -732,6 +737,7 @@ class Benchmark(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
+    source_model: str | None = None
     name: str
     """
     Benchmark category or task-suite name.
@@ -760,6 +766,87 @@ class Benchmark(BaseModel):
     """
     Openable benchmark sources for this result.
     """
+
+
+TierId = Literal[
+    'frontier', 'value', 'budget', 'fast', 'coding', 'agentic-coding',
+    'document-analysis', 'data-analysis', 'reasoning',
+]
+
+
+class ModelEvidence(BaseModel):
+    """Source-qualified observation, including unusable evidence and its reason."""
+
+    model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
+    id: str
+    source: str
+    dataset: str
+    name: str
+    source_model: str
+    score: float | None = None
+    rank: int | None = Field(default=None, gt=0)
+    unit: str | None = None
+    direction: Literal['higher', 'lower'] = 'higher'
+    variant: Variant | None = None
+    published_at: date | None = None
+    fetched_at: AwareDatetime
+    period_start: date | None = None
+    period_end: date | None = None
+    sources: list[SourceLink]
+    usable: bool = True
+    issue: str | None = None
+    metadata: dict[str, str | int | float | bool | None] | None = None
+
+
+class TierMembership(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    tier: TierId
+    cloud: Literal['aws', 'azure', 'gcp'] | None = None
+    reason: str
+    evidence: list[str]
+    reference_cost_usd: float | None = Field(default=None, ge=0)
+
+
+class TierDefinition(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    id: TierId
+    kind: Literal['objective', 'workload']
+    rule: str
+
+
+class TierThreshold(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    tier: TierId
+    dataset: str
+    cloud: Literal['aws', 'azure', 'gcp'] | None = None
+    published_at: date | None = None
+    sample_count: int = Field(ge=1)
+    cohort: list[str] = Field(default_factory=list)
+    comparison_cohorts: dict[str, list[str]] | None = None
+    values: dict[str, float]
+
+
+class EvidenceSourceStatus(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    source: str
+    status: Literal['current', 'disabled', 'unavailable']
+    url: str
+    fetched_at: AwareDatetime | None = None
+    detail: str | None = None
+    citation: str | None = None
+    license: str | None = None
+    metadata: dict[str, object] | None = None
+
+
+class SelectionMetadata(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    policy_version: Literal[1] = 1
+    reference_input_tokens: Literal[3000] = 3000
+    reference_output_tokens: Literal[1000] = 1000
+    maximum_speed_age_days: Literal[90] = 90
+    definitions: list[TierDefinition] = Field(default_factory=list)
+    thresholds: list[TierThreshold] = Field(default_factory=list)
+    sources: list[EvidenceSourceStatus] = Field(default_factory=list)
 
 
 class CatalogModel(BaseModel):
@@ -878,6 +965,8 @@ class CatalogModel(BaseModel):
     """
     Task-suite benchmark results matched to the model.
     """
+    evidence: list[ModelEvidence] | None = None
+    tiers: list[TierMembership] | None = None
 
 
 class ModelCatalog(BaseModel):
@@ -900,10 +989,35 @@ class ModelCatalog(BaseModel):
     """
     Models keyed by Databricks serving endpoint or model service identifier.
     """
+    selection: SelectionMetadata | None = None
 
 
 class CatalogModelRecord(CatalogModel):
     id: Annotated[str, Field(min_length=1)]
+
+
+# Derive the compact wire projection from the owning model fields.
+SELECTION_MODEL_FIELDS = (
+    'name', 'description', 'aliases', 'type', 'family', 'publisher', 'status',
+    'release_date', 'last_updated', 'tasks', 'use_cases', 'modalities',
+    'capabilities', 'limits', 'availability', 'price', 'sources', 'evidence', 'tiers',
+)
+SelectionModel = create_model(
+    'SelectionModel',
+    __config__=ConfigDict(extra='forbid'),
+    **{name: (CatalogModel.model_fields[name].annotation, CatalogModel.model_fields[name])
+       for name in SELECTION_MODEL_FIELDS},
+    public_id=(str | None, None),
+    accessible=(bool | None, None),
+)
+
+
+class SelectionFeed(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    schema_version: ModelCatalogSchemaVersion
+    updated_at: AwareDatetime
+    selection: SelectionMetadata | None = None
+    models: dict[str, SelectionModel]
 
 
 __all__ = [

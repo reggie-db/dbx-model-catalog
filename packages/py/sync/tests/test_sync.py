@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
 from diskcache import Cache
+from dbx_model_catalog_sync.openrouter import OpenRouterData
 
 from dbx_model_catalog_sync import (
     CatalogSync,
@@ -566,6 +567,7 @@ def test_builds_catalog_from_python_sources() -> None:
         lm_arena=StaticClient(sources.lm_arena.data),  # type: ignore[arg-type]
         live_bench=StaticClient(sources.live_bench.data),  # type: ignore[arg-type]
         databricks=StaticClient(sources.databricks.data),  # type: ignore[arg-type]
+        openrouter=StaticClient(OpenRouterData()),  # type: ignore[arg-type]
     )
     raw = serialize_sources(sync.sync_sources())
 
@@ -577,12 +579,13 @@ def test_builds_catalog_from_python_sources() -> None:
         "lmArena",
         "liveBench",
         "databricks",
+        "openrouter",
     }
     assert raw["modelsDev"]["fetchedAt"]
     assert model.aliases == ["openai/gpt-test", "gpt-test"]
     assert model.family == "gpt"
     assert model.publisher == "OpenAI"
-    assert model.status == "beta"
+    assert model.status == "active"
     assert model.modalities.input == ["text", "application/pdf"]
     assert model.capabilities.reasoning is not None
     assert model.capabilities.reasoning.model_dump(mode="json", exclude_none=True) == {
@@ -593,11 +596,12 @@ def test_builds_catalog_from_python_sources() -> None:
     }
     assert model.limits.context == 200000
     assert set(model.availability) == {"aws", "azure", "gcp"}
-    assert {value.status for value in model.availability.values()} == {"beta"}
+    assert {value.status for value in model.availability.values()} == {"active"}
     assert model.price["aws"]["DBU"].rates == {"input": 2.0, "output": 6.0}
     assert model.price["azure"]["USD"].rates == {"input": 0.16, "output": 0.48}
     assert model.average_price["USD"].rates == {"input": 0.16, "output": 0.48}
     assert model.rankings[0].model_dump(mode="json", exclude_none=True) == {
+        "source_model": "GPT Test (High)",
         "domain": "agent",
         "category": "overall",
         "rank": 2,
@@ -621,6 +625,7 @@ def test_builds_catalog_from_python_sources() -> None:
         "sessions": 40,
     }
     assert model.benchmarks[0].model_dump(mode="json", exclude_none=True) == {
+        "source_model": "gpt-test-high-effort",
         "name": "Coding",
         "rank": 2,
         "score": 85.0,
@@ -640,8 +645,8 @@ def test_builds_catalog_from_python_sources() -> None:
     assert "use_cases" not in model.sources
     assert "rankings" not in model.sources
     assert "benchmarks" not in model.sources
-    assert "price" not in model.sources
-    assert "average_price" not in model.sources
+    assert [source.url for source in model.sources["price"]] == ["https://example.com/pricing"]
+    assert model.sources["average_price"] == model.sources["price"]
     assert model.use_cases == [
         "chat",
         "reasoning",
@@ -686,6 +691,7 @@ def test_catalog_sync_caches_normalized_catalog_and_refreshes(tmp_path) -> None:
         lm_arena=lm_arena,  # type: ignore[arg-type]
         live_bench=live_bench,  # type: ignore[arg-type]
         databricks=databricks,  # type: ignore[arg-type]
+        openrouter=StaticClient(OpenRouterData()),  # type: ignore[arg-type]
         options=SyncClientOptions(
             cache_directory=tmp_path, cache_name="catalog", cache_ttl=60
         ),

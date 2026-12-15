@@ -47,7 +47,7 @@ if (!result.success) {
 await mkdir(output, { recursive: true });
 await Promise.all(
   [
-    ...[".nojekyll", "catalog.json", "catalog.sqlite", "favicon.svg", "search-index.json"].map(
+    ...[".nojekyll", "catalog.json", "catalog.sqlite", "favicon.svg", "search-index.json", "selection.json"].map(
       file => copyFile(resolve(root, file), resolve(output, file)),
     ),
     cp(resolve(root, "catalog"), resolve(output, "catalog"), { recursive: true }),

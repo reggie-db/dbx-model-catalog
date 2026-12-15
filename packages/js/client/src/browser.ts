@@ -44,7 +44,7 @@ export type {
   BrowserWebSocketCatalogPayload,
   BrowserWebSocketCatalogTransport,
 } from "./sources.js";
-export type { ModelCatalogClient, ModelCatalogSource, ModelCatalogSourceKind } from "./types.js";
+export type { ModelCatalogClient, ModelCatalogSource, ModelCatalogSourceKind, TierId } from "./types.js";
 export type {
   Availability,
   AveragePrice,
@@ -58,6 +58,7 @@ export type {
   CatalogSearchQualityScores,
   EffectiveEndpoint,
   EffectiveModelCatalog,
+  EvidenceSourceStatus,
   FieldOrigin,
   IdentityCandidate,
   Latency,
@@ -65,15 +66,22 @@ export type {
   MatchedPublicIdentity,
   Modalities,
   ModelCatalog,
+  ModelEvidence,
   Notice,
   Price,
   Rankings,
   RateLimits,
   Reasoning,
   Retirement,
+  SelectionFeed,
+  SelectionMetadata,
+  SelectionModel,
   SourceLink,
   Status,
   Type,
+  TierDefinition,
+  TierMembership,
+  TierThreshold,
   WorkspaceEndpointCapabilities,
   WorkspaceEndpointSource,
   WorkspaceModelProfile,
@@ -94,6 +102,7 @@ export type {
   ModelServingConnectionGenerator,
 } from "./workspace-connection.js";
 export { EFFECTIVE_CATALOG_CONTRACT_VERSION } from "./effective.js";
+export { buildSelectionFeed } from "./selection.js";
 export {
   CatalogIdentityIndex,
   ModelCatalogIndex,
@@ -108,6 +117,7 @@ export {
   PUBLISHED_CATALOG_SCHEMA_URL,
   PUBLISHED_CATALOG_SCHEMA_VERSION,
   PUBLISHED_CATALOG_SEARCH_INDEX_URL,
+  PUBLISHED_CATALOG_SELECTION_URL,
   PUBLISHED_CATALOG_URL,
 } from "./_generated/published.js";
 export {
@@ -125,9 +135,11 @@ export {
   CatalogStatusSchema,
   EffectiveModelCatalogSchema,
   ModelCatalogSchema,
+  SelectionFeedSchema,
   WorkspaceRefreshSchema,
   parseCatalogModelRecord,
   parseCatalogSearchIndex,
   parseEffectiveModelCatalog,
   parseModelCatalog,
+  parseSelectionFeed,
 } from "./validation.js";

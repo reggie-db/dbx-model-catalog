@@ -13,6 +13,7 @@ from dbx_model_catalog import (
     CatalogSearchIndexPayload,
     EffectiveModelCatalog,
     ModelCatalog,
+    SelectionFeed,
     WorkspaceRefresh,
     WorkspaceRefreshStatus,
     create_model_catalog_client,
@@ -46,6 +47,16 @@ class GetSearchIndexRequest(BaseMessage):
 class GetSearchIndexResponse(BaseMessage):
     action: Literal["search_index"] = "search_index"
     payload: CatalogSearchIndexPayload
+
+
+class GetSelectionRequest(BaseMessage):
+    action: Literal["get_selection"] = "get_selection"
+    payload: CatalogFilters
+
+
+class GetSelectionResponse(BaseMessage):
+    action: Literal["selection"] = "selection"
+    payload: SelectionFeed
 
 
 class ListModelsRequest(BaseMessage):
@@ -84,6 +95,10 @@ catalog = create_model_catalog_client()
 
 @channel(name="models", description="Read and filter the model catalog")
 class ModelsConsumer(AsyncJsonWebsocketConsumer):
+    @ws_handler
+    async def get_selection(self, message: GetSelectionRequest) -> GetSelectionResponse:
+        return GetSelectionResponse(payload=catalog.selection(message.payload))
+
     @ws_handler
     async def get_catalog(self, _message: GetCatalogRequest) -> GetCatalogResponse:
         return GetCatalogResponse(payload=catalog.catalog())

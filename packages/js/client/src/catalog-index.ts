@@ -3,10 +3,12 @@ import type {
   CatalogModelRecord,
   CatalogSearchIndexPayload,
   ModelCatalog,
+  SelectionFeed,
 } from "./_generated/schemas.js";
 import { modelIdentities, normalizeModelIdentity, type ModelIdentity } from "./identity.js";
 import { filterCatalogRecords } from "./filter.js";
 import { searchCatalogMatches, type CatalogSearchMatch } from "./search.js";
+import { buildSelectionFeed } from "./selection.js";
 
 export interface CatalogIdentityMatch {
   readonly identity: ModelIdentity;
@@ -89,6 +91,18 @@ export class ModelCatalogIndex {
 
   list(filters: CatalogFilters = {}): CatalogModelRecord[] {
     return filterCatalogRecords(this.records, this.searchIndex, filters);
+  }
+
+  /** Active selection candidates, without a default result limit. */
+  selection(
+    filters: CatalogFilters = {},
+    accessible?: ReadonlyMap<string, string | null>,
+  ): SelectionFeed {
+    return buildSelectionFeed(
+      this.catalog,
+      this.list({ status: ["active"], limit: null, ...filters }),
+      accessible,
+    );
   }
 
   search(query: string, limit: number | null = 50): CatalogSearchMatch[] {
