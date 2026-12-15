@@ -9,6 +9,8 @@ import { modelIdentities, normalizeModelIdentity, type ModelIdentity } from "./i
 import { filterCatalogRecords } from "./filter.js";
 import { searchCatalogMatches, type CatalogSearchMatch } from "./search.js";
 import { buildSelectionFeed } from "./selection.js";
+import { classifyTiers } from "./tiers.js";
+import { SelectionMetadataSchema } from "./validation.js";
 
 export interface CatalogIdentityMatch {
   readonly identity: ModelIdentity;
@@ -97,12 +99,56 @@ export class ModelCatalogIndex {
   selection(
     filters: CatalogFilters = {},
     accessible?: ReadonlyMap<string, string | null>,
+    evaluatedAt?: string,
+    publicCatalog: ModelCatalog = this.catalog,
   ): SelectionFeed {
-    return buildSelectionFeed(
-      this.catalog,
-      this.list({ status: ["active"], limit: null, ...filters }),
-      accessible,
+    const limit = filters.limit ?? null;
+    if (limit !== null && (!Number.isSafeInteger(limit) || limit < 0 || limit > 1_000)) {
+      throw new RangeError("limit must be an integer between 0 and 1000, or null");
+    }
+    // Public identities remain usable when the workspace route has a custom name.
+    const identities = accessible && filters.id?.length ? this.records.map(record => {
+      const publicId = accessible.get(record.id);
+      const published = publicId ? publicCatalog.models[publicId] : undefined;
+      return published ? { ...record, aliases: [...record.aliases, publicId!, ...published.aliases] } : record;
+    }) : this.records;
+    let records = filterCatalogRecords(identities, this.searchIndex, {
+      status: ["active"], ...filters, tier: [], limit: null,
+    }).map(record => this.get(record.id)!);
+    const restricted = accessible !== undefined || Boolean(
+      filters.id?.length || filters.family?.length || filters.publisher?.length
+      || filters.type?.length || filters.task?.length || filters.capability?.length
+      || filters.cloud || filters.query?.trim(),
     );
+    let catalog = this.catalog;
+    if (restricted) {
+      if (accessible !== undefined) records = records.filter(record => accessible.has(record.id));
+      const canonical = new Map<string, string>();
+      const models: ModelCatalog["models"] = {};
+      for (const record of records) {
+        const id = accessible?.get(record.id) ?? record.id;
+        canonical.set(record.id, id);
+        if (!models[id]) {
+          const known = accessible === undefined || accessible.get(record.id) != null;
+          const model = structuredClone(known ? publicCatalog.models[id] ?? record : record);
+          if (!known) Object.assign(model, { availability: {}, price: {}, evidence: [], tiers: [] });
+          models[id] = model;
+        }
+      }
+      const metadata = structuredClone(this.catalog.selection ?? SelectionMetadataSchema.parse({}));
+      metadata.scope = "available";
+      metadata.evaluated_at = evaluatedAt ?? this.catalog.updated_at;
+      catalog = { ...this.catalog, models };
+      classifyTiers(catalog, metadata);
+      records = records.map(record => {
+        const classified = models[canonical.get(record.id)!]!;
+        return { ...record, tiers: classified.tiers ?? [], evidence: classified.evidence ?? [] };
+      });
+    }
+    records = records.filter(record => (filters.tier ?? []).every(tier =>
+      record.tiers?.some(membership => membership.tier === tier),
+    ));
+    return buildSelectionFeed(catalog, limit === null ? records : records.slice(0, limit), accessible);
   }
 
   search(query: string, limit: number | null = 50): CatalogSearchMatch[] {

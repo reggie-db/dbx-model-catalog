@@ -133,6 +133,14 @@ async function readVersions(files: readonly string[]): Promise<Map<string, strin
 }
 
 async function updateVersions(files: readonly string[], version: string): Promise<void> {
+  const pythonNames = new Set<string>();
+  for (const filename of files.filter(file => file.endsWith("pyproject.toml"))) {
+    const source = await readFile(path.join(ROOT, filename), "utf8");
+    const bounds = projectSectionBounds(source, filename);
+    const name = /^name\s*=\s*"([^"]+)"\s*$/mu.exec(source.slice(bounds.start, bounds.end))?.[1];
+    if (!name) throw new Error(`${filename} does not declare project.name.`);
+    pythonNames.add(name);
+  }
   for (const filename of files) {
     const absolutePath = path.join(ROOT, filename);
     const source = await readFile(absolutePath, "utf8");
@@ -145,7 +153,13 @@ async function updateVersions(files: readonly string[], version: string): Promis
 
     const bounds = projectSectionBounds(source, filename);
     const section = source.slice(bounds.start, bounds.end);
-    const updated = section.replace(/^version\s*=\s*"[^"]+"\s*$/mu, `version = "${version}"`);
+    const versioned = section.replace(/^version\s*=\s*"[^"]+"\s*$/mu, `version = "${version}"`);
+    const updated = versioned.replace(/(^dependencies\s*=\s*\[)([\s\S]*?)(^\])/gmu,
+      (_match, opening: string, dependencies: string, closing: string) => opening
+        + dependencies.replace(/"([^"\n]+)"/gu, (quoted, requirement: string) => {
+          const name = /^([a-zA-Z0-9_.-]+)(?:[<>=!~].*)?$/u.exec(requirement)?.[1];
+          return name && pythonNames.has(name) ? `"${name}==${version}"` : quoted;
+        }) + closing);
     if (updated === section) throw new Error(`${filename} does not declare project.version.`);
     await writeFile(absolutePath, `${source.slice(0, bounds.start)}${updated}${source.slice(bounds.end)}`, "utf8");
   }

@@ -689,6 +689,20 @@
             "title": "Publisher",
             "type": "array"
           },
+          "id": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Id",
+            "type": "array"
+          },
+          "family": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Family",
+            "type": "array"
+          },
           "task": {
             "items": {
               "type": "string"
@@ -714,18 +728,7 @@
           },
           "tier": {
             "items": {
-              "enum": [
-                "frontier",
-                "value",
-                "budget",
-                "fast",
-                "coding",
-                "agentic-coding",
-                "document-analysis",
-                "data-analysis",
-                "reasoning"
-              ],
-              "type": "string"
+              "$ref": "#/components/schemas/ModelGroup"
             },
             "title": "Tier",
             "type": "array"
@@ -1060,6 +1063,7 @@
               }
             ],
             "default": null,
+            "description": "Overlapping model groups: Frontier, Advanced, Fast and Economy. Memberships include reasons and measured, stale or fallback evidence.",
             "title": "Tiers"
           }
         },
@@ -1378,6 +1382,7 @@
               }
             ],
             "default": null,
+            "description": "Overlapping model groups: Frontier, Advanced, Fast and Economy. Memberships include reasons and measured, stale or fallback evidence.",
             "title": "Tiers"
           },
           "id": {
@@ -2441,7 +2446,7 @@
           "schema_version": {
             "enum": [
               16,
-              17
+              18
             ],
             "title": "Schema Version",
             "type": "integer"
@@ -2673,6 +2678,23 @@
         ],
         "title": "ModelEvidence",
         "type": "object"
+      },
+      "ModelGroup": {
+        "description": "Choose a model group by task objective. Groups overlap and are recomputed from available Databricks models. Reasoning effort is a separate supported model setting. frontier: Highest capability for difficult architecture, diagnosis and critical review. Prioritize quality over speed and cost. This group does not prescribe a reasoning effort. advanced: Strong general capability for substantial everyday work, including implementation, analysis and documents. fast: Quick responses for focused questions, lookups, explanations and small changes. Inspect evidence freshness when latency matters. economy: Low cost for routine, bounded work such as extraction, formatting and short summaries.",
+        "enum": [
+          "frontier",
+          "advanced",
+          "fast",
+          "economy"
+        ],
+        "title": "ModelGroup",
+        "type": "string",
+        "x-enumDescriptions": {
+          "advanced": "Strong general capability for substantial everyday work, including implementation, analysis and documents.",
+          "economy": "Low cost for routine, bounded work such as extraction, formatting and short summaries.",
+          "fast": "Quick responses for focused questions, lookups, explanations and small changes. Inspect evidence freshness when latency matters.",
+          "frontier": "Highest capability for difficult architecture, diagnosis and critical review. Prioritize quality over speed and cost. This group does not prescribe a reasoning effort."
+        }
       },
       "Notice": {
         "additionalProperties": false,
@@ -3302,7 +3324,7 @@
           "schema_version": {
             "enum": [
               16,
-              17
+              18
             ],
             "title": "Schema Version",
             "type": "integer"
@@ -3343,8 +3365,8 @@
         "additionalProperties": false,
         "properties": {
           "policy_version": {
-            "const": 1,
-            "default": 1,
+            "const": 2,
+            "default": 2,
             "title": "Policy Version",
             "type": "integer"
           },
@@ -3353,6 +3375,12 @@
             "default": "arithmetic_mean",
             "title": "Price Aggregation",
             "type": "string"
+          },
+          "cost_comparison_relative_tolerance": {
+            "const": 1e-12,
+            "default": 1e-12,
+            "title": "Cost Comparison Relative Tolerance",
+            "type": "number"
           },
           "reference_input_tokens": {
             "const": 3000,
@@ -3392,6 +3420,50 @@
             },
             "title": "Sources",
             "type": "array"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "enum": [
+                  "global",
+                  "available"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Scope"
+          },
+          "candidate_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Candidate Ids"
+          },
+          "evaluated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Evaluated At"
           }
         },
         "title": "SelectionMetadata",
@@ -3580,6 +3652,7 @@
               }
             ],
             "default": null,
+            "description": "Overlapping model groups: Frontier, Advanced, Fast and Economy. Memberships include reasons and measured, stale or fallback evidence.",
             "title": "Tiers"
           },
           "public_id": {
@@ -4042,20 +4115,14 @@
       },
       "TierDefinition": {
         "additionalProperties": false,
+        "description": "Model group purpose, computation rule and missing-evidence fallback.",
         "properties": {
           "id": {
-            "enum": [
-              "frontier",
-              "value",
-              "budget",
-              "fast",
-              "coding",
-              "agentic-coding",
-              "document-analysis",
-              "data-analysis",
-              "reasoning"
-            ],
-            "title": "Id",
+            "$ref": "#/components/schemas/ModelGroup"
+          },
+          "description": {
+            "description": "Task-oriented guidance for choosing this model group; reasoning effort remains separate.",
+            "title": "Description",
             "type": "string"
           },
           "kind": {
@@ -4069,10 +4136,23 @@
           "rule": {
             "title": "Rule",
             "type": "string"
+          },
+          "fallback_rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fallback Rule"
           }
         },
         "required": [
           "id",
+          "description",
           "kind",
           "rule"
         ],
@@ -4081,21 +4161,10 @@
       },
       "TierMembership": {
         "additionalProperties": false,
+        "description": "Model group membership with a reproducible reason and supporting evidence.",
         "properties": {
           "tier": {
-            "enum": [
-              "frontier",
-              "value",
-              "budget",
-              "fast",
-              "coding",
-              "agentic-coding",
-              "document-analysis",
-              "data-analysis",
-              "reasoning"
-            ],
-            "title": "Tier",
-            "type": "string"
+            "$ref": "#/components/schemas/ModelGroup"
           },
           "reason": {
             "title": "Reason",
@@ -4107,6 +4176,24 @@
             },
             "title": "Evidence",
             "type": "array"
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "measured",
+                  "stale",
+                  "fallback"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Evidence basis; omitted by older feeds means measured.",
+            "title": "Basis"
           },
           "reference_cost_usd": {
             "anyOf": [
@@ -4134,19 +4221,7 @@
         "additionalProperties": false,
         "properties": {
           "tier": {
-            "enum": [
-              "frontier",
-              "value",
-              "budget",
-              "fast",
-              "coding",
-              "agentic-coding",
-              "document-analysis",
-              "data-analysis",
-              "reasoning"
-            ],
-            "title": "Tier",
-            "type": "string"
+            "$ref": "#/components/schemas/ModelGroup"
           },
           "dataset": {
             "title": "Dataset",

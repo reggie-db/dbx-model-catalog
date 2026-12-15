@@ -77,6 +77,14 @@ await Bun.write(
 const catalog = (await Bun.file(catalogPath).json()) as {
   schema_version?: unknown;
 };
+const selectionRules = await Bun.file(
+  new URL('../../../py/core/src/dbx_model_catalog/schema/selection-rules.json', import.meta.url),
+).json();
+await Bun.write(
+  new URL('../src/_generated/selection-rules.ts', import.meta.url),
+  '// Generated from the Python-owned selection rules. Do not edit.\n' +
+    `export const SELECTION_RULES = ${JSON.stringify(selectionRules, null, 2)} as const;\n`,
+);
 if (!Number.isInteger(catalog.schema_version) || Number(catalog.schema_version) < 1) {
   throw new Error(`Invalid catalog schema_version: ${catalog.schema_version}`);
 }

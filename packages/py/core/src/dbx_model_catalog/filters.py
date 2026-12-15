@@ -35,6 +35,8 @@ class CatalogFilters(BaseModel):
     status: list[Status] = Field(default_factory=list)
     model_type: list[Type] = Field(default_factory=list, alias="type")
     publisher: list[str] = Field(default_factory=list)
+    id: list[str] = Field(default_factory=list)
+    family: list[str] = Field(default_factory=list)
     task: list[str] = Field(default_factory=list)
     capability: list[CapabilityName] = Field(default_factory=list)
     tier: list[TierId] = Field(default_factory=list)

@@ -81,9 +81,11 @@ export function createCatalogClient(
     async selection(filters: CatalogFilters = {}): Promise<SelectionFeed> {
       const { effective, index } = await current();
       const accessible = effective.workspace.status === "disabled" ? undefined : new Map(
-        Object.entries(effective.endpoints).map(([id, endpoint]) => [id, endpoint.match?.id ?? null]),
+        Object.entries(effective.endpoints)
+          .filter(([, endpoint]) => endpoint.state !== "NOT_READY")
+          .map(([id, endpoint]) => [id, endpoint.match?.id ?? null]),
       );
-      return index.selection(filters, accessible);
+      return index.selection(filters, accessible, effective.workspace.refreshed_at ?? effective.catalog.updated_at, catalog);
     },
 
     async get(identity: string): Promise<CatalogModelRecord | undefined> {

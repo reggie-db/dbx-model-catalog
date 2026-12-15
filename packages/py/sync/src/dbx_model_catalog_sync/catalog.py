@@ -18,7 +18,7 @@ from dbx_model_catalog.models import (
 )
 from dbx_model_catalog.identity import normalize_model_identity
 from .openrouter import OpenRouterData, OpenRouterSyncClient, enrich_openrouter
-from .tiers import add_existing_evidence, classify_tiers
+from dbx_model_catalog.tiers import add_existing_evidence, classify_tiers
 from .clients import (
     DATABRICKS_RATE_LIMITS_URL,
     DATABRICKS_RESPONSES_URL,
@@ -242,14 +242,23 @@ def build_model_catalog(sources: CatalogSyncSources) -> ModelCatalog:
     lm_arena_results = _lm_arena_results(sources.lm_arena.data)
     live_bench_results = _live_bench_results(sources.live_bench.data)
     models: dict[str, dict[str, Any]] = {}
+    # Resolve documented endpoint aliases before processing clouds, so a cloud
+    # with endpoint-only documentation joins the same service regardless of order.
+    services_by_endpoint: dict[str, set[str]] = {}
+    for provider in sources.databricks.data.cloud_providers.values():
+        for documented in provider.supported_models.models:
+            if documented.endpoint_name and documented.service_name:
+                services_by_endpoint.setdefault(documented.endpoint_name, set()).add(documented.service_name)
     for cloud, provider in sources.databricks.data.cloud_providers.items():
         page_url = provider.supported_models.metadata.source_url
         for documented in provider.supported_models.models:
-            model_id = documented.endpoint_name or documented.service_name or documented.section_id
+            services = services_by_endpoint.get(documented.endpoint_name or "", set())
+            service_id = next(iter(services)) if len(services) == 1 else None
+            model_id = documented.service_name or service_id or documented.endpoint_name or documented.section_id
             documentation_url = _url_with_fragment(page_url, documented.section_id)
             if model_id in models:
                 _add_availability(
-                    models[model_id], cloud, documented, documentation_url
+                    models[model_id], model_id, cloud, documented, documentation_url
                 )
                 continue
             match = _best_models_dev_match(documented, models_dev)
@@ -262,7 +271,7 @@ def build_model_catalog(sources: CatalogSyncSources) -> ModelCatalog:
                 documentation_url,
                 sources.databricks.data,
             )
-            _add_availability(model, cloud, documented, documentation_url)
+            _add_availability(model, model_id, cloud, documented, documentation_url)
             models[model_id] = model
     _add_pricing(models, sources.databricks.data.pricing)
     _add_retired_models(models, sources.databricks.data.retired_models)
@@ -635,7 +644,7 @@ def _catalog_model(
     public_data: DatabricksCatalogData,
 ) -> dict[str, Any]:
     provider, source = match if match else (None, None)
-    aliases = [value for value in (documented.service_name, source.canonical_model_id if source else None, source.id if source else None) if value and value != model_id]
+    aliases = [value for value in (documented.endpoint_name, documented.service_name, source.canonical_model_id if source else None, source.id if source else None) if value and value != model_id]
     model_type = _model_type(documented, source)
     status = "deprecated" if documented.deprecated else _status(documented.status)
     modalities = {
@@ -698,7 +707,7 @@ def _catalog_model(
         field_sources,
         ("aliases",),
         [
-            documentation_source if documented.service_name else None,
+            documentation_source if documented.endpoint_name or documented.service_name else None,
             models_dev_source
             if source
             and any(
@@ -1433,10 +1442,17 @@ def _model_family(documented: DatabricksSupportedModel) -> str | None:
 
 def _add_availability(
     model: dict[str, Any],
+    model_id: str,
     cloud: str,
     documented: DatabricksSupportedModel,
     documentation_url: str,
 ) -> None:
+    for identity in (documented.endpoint_name, documented.service_name):
+        if identity and identity != model_id and identity not in model["aliases"]:
+            model["aliases"].append(identity)
+            _add_field_sources(model["sources"], ("aliases",), [
+                _source_link("Databricks documentation", documentation_url)
+            ])
     status = _status(documented.status) if documented.status else model["status"]
     modes = ["pay_per_token"]
     for sentence in re.split(r"(?<=[.!?])\s+", documented.description):
