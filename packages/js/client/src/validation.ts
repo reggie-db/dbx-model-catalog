@@ -20,6 +20,7 @@ import type {
   RateLimits,
   SelectionFeed,
   SelectionModel,
+  SelectionMetadata,
   ServingEndpoint,
   ServingEndpointsResponse,
   Status,
@@ -56,6 +57,7 @@ export const SelectionFeedSchema = z.fromJSONSchema(
 
 /** Runtime schema for the catalog-owned selection projection. */
 export const SelectionModelSchema = modelCatalogDefinitionSchema<SelectionModel>("SelectionModel");
+export const SelectionMetadataSchema = modelCatalogDefinitionSchema<SelectionMetadata>("SelectionMetadata");
 
 /** Runtime schema for one catalog model without its map key. */
 export const CatalogModelSchema = modelCatalogDefinitionSchema<CatalogModel>("CatalogModel");

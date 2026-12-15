@@ -381,7 +381,15 @@ await using client = await createModelCatalogClient();
 const feed = await client.selection({ tier: ["value"], cloud: "aws" })
 ```
 
-`list()` accepts the same `tier` and `cloud` filters. Multiple tiers require
-every tier; cloud filters require active availability and use that cloud's
-price memberships. Workspace connections annotate endpoint accessibility.
+`selection()` recomputes every tier after live access and candidate restrictions
+(`id`, `family`, `publisher`, capability, or cloud). `tier` and `limit` filter the
+result afterward. Duplicate routes count one underlying model. Empty workspace
+discovery never falls back to public candidates. Unknown custom routes remain
+unscored; endpoints marked `NOT_READY` are excluded. Runtime policy metadata
+records the cohort, thresholds, and inventory timestamp. Prices use cross-cloud
+arithmetic averages.
+
+`list()` accepts the same filters and retains effective catalog memberships.
+Multiple tiers require every tier. Unrestricted public `selection()` preserves
+the published feed.
 See the [tier rules and source documentation](../../../README.md#model-tiers-and-selection).

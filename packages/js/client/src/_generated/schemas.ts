@@ -60,6 +60,8 @@ export interface CatalogFilters {
   status?: Array<Status>;
   type?: Array<Type>;
   publisher?: Array<string>;
+  id?: Array<string>;
+  family?: Array<string>;
   task?: Array<string>;
   capability?: Array<"apply-patch" | "attachments" | "reasoning" | "responses" | "structured-output" | "tools" | "web-search">;
   tier?: Array<"frontier" | "value" | "budget" | "fast" | "coding" | "agentic-coding" | "document-analysis" | "data-analysis" | "reasoning">;
@@ -488,12 +490,16 @@ export interface SelectionFeed {
 export interface SelectionMetadata {
   policy_version: 1;
   price_aggregation: "arithmetic_mean";
+  cost_comparison_relative_tolerance: 1e-12;
   reference_input_tokens: 3000;
   reference_output_tokens: 1000;
   maximum_speed_age_days: 90;
   definitions?: Array<TierDefinition>;
   thresholds?: Array<TierThreshold>;
   sources?: Array<EvidenceSourceStatus>;
+  scope?: "global" | "available" | null;
+  candidate_ids?: Array<string> | null;
+  evaluated_at?: string | null;
 }
 
 export interface SelectionModel {
@@ -605,12 +611,15 @@ export interface TierDefinition {
   id: "frontier" | "value" | "budget" | "fast" | "coding" | "agentic-coding" | "document-analysis" | "data-analysis" | "reasoning";
   kind: "objective" | "workload";
   rule: string;
+  fallback_rule?: string | null;
 }
 
 export interface TierMembership {
   tier: "frontier" | "value" | "budget" | "fast" | "coding" | "agentic-coding" | "document-analysis" | "data-analysis" | "reasoning";
   reason: string;
   evidence: Array<string>;
+  /** Evidence basis; omitted by older feeds means measured. */
+  basis?: "measured" | "stale" | "fallback" | null;
   reference_cost_usd?: number | null;
 }
 

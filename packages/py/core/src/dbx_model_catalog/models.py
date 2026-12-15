@@ -803,6 +803,9 @@ class TierMembership(BaseModel):
     tier: TierId
     reason: str
     evidence: list[str]
+    basis: Literal['measured', 'stale', 'fallback'] | None = Field(
+        default=None, description='Evidence basis; omitted by older feeds means measured.',
+    )
     reference_cost_usd: float | None = Field(default=None, ge=0)
 
 
@@ -811,6 +814,7 @@ class TierDefinition(BaseModel):
     id: TierId
     kind: Literal['objective', 'workload']
     rule: str
+    fallback_rule: str | None = None
 
 
 class TierThreshold(BaseModel):
@@ -840,12 +844,16 @@ class SelectionMetadata(BaseModel):
     model_config = ConfigDict(extra='forbid')
     policy_version: Literal[1] = 1
     price_aggregation: Literal['arithmetic_mean'] = 'arithmetic_mean'
+    cost_comparison_relative_tolerance: Literal[1e-12] = 1e-12
     reference_input_tokens: Literal[3000] = 3000
     reference_output_tokens: Literal[1000] = 1000
     maximum_speed_age_days: Literal[90] = 90
     definitions: list[TierDefinition] = Field(default_factory=list)
     thresholds: list[TierThreshold] = Field(default_factory=list)
     sources: list[EvidenceSourceStatus] = Field(default_factory=list)
+    scope: Literal['global', 'available'] | None = None
+    candidate_ids: list[str] | None = None
+    evaluated_at: AwareDatetime | None = None
 
 
 class CatalogModel(BaseModel):

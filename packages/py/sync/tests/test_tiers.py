@@ -11,7 +11,7 @@ from dbx_model_catalog.models import (
     ModelEvidence,
     SelectionMetadata,
 )
-from dbx_model_catalog_sync.tiers import (
+from dbx_model_catalog.tiers import (
     _reference_cost,
     add_existing_evidence,
     classify_tiers,
@@ -180,8 +180,10 @@ def test_incomplete_or_incomparable_prices_are_not_ranked(rates, unit) -> None:
     assert _reference_cost(item, "aws", SelectionMetadata()) is None
     value = catalog({"partial": item})
     classify_tiers(value, SelectionMetadata())
-    assert not memberships(value, "budget")
-    assert not memberships(value, "value")
+    membership = next(t for t in item.tiers if t.tier == 'budget')
+    assert membership.basis == 'fallback' and membership.reference_cost_usd is None
+    assert not any(t.tier == 'budget' for t in value.selection.thresholds)
+    assert next(t for t in item.tiers if t.tier == 'value').basis == 'fallback'
 
 
 def test_reference_request_uses_uncached_applicable_context_rates() -> None:
@@ -202,8 +204,9 @@ def test_missing_price_does_not_create_a_free_budget_membership() -> None:
     value = catalog({"no-price": item})
     classify_tiers(value, SelectionMetadata())
     assert memberships(value, "frontier") == {"no-price"}
-    assert not memberships(value, "budget")
-    assert not memberships(value, "value")
+    membership = next(t for t in item.tiers if t.tier == 'budget')
+    assert membership.basis == 'fallback' and membership.reference_cost_usd is None
+    assert next(t for t in item.tiers if t.tier == 'value').basis == 'fallback'
 
 
 def test_incomplete_cloud_price_is_not_averaged_as_zero() -> None:
@@ -269,7 +272,7 @@ def test_workload_results_remain_source_specific_and_reject_pre_release_scores()
     assert memberships(value, "coding") == {"a"}
     assert models["a"].evidence[0].variant.reasoning_effort == "high"
     assert not models["pre-release"].evidence[0].usable
-    assert not memberships(value, "reasoning")
+    assert all(t.basis == 'fallback' for m in models.values() for t in m.tiers if t.tier == 'reasoning')
 
 
 def test_existing_rankings_and_benchmarks_preserve_evaluated_variants() -> None:

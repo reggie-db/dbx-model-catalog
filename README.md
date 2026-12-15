@@ -680,10 +680,27 @@ bun run dbx-model-catalog selection --tier value --cloud aws --url packages/js/w
 ```
 
 `selection()` defaults to all active candidates without the list API's 50-model
-limit. Multiple tiers require every tier. A cloud filter requires active
-availability; tier memberships are global across cloud providers. Connected
-workspace clients annotate accessibility and matched public identities through
-the existing overlay.
+limit. Multiple tiers require every tier. Unrestricted public selection retains
+the published memberships. A workspace connection transparently recomputes every
+tier from its discovered routes, excluding endpoints marked `NOT_READY`.
+Unknown custom endpoints remain in the feed without scored memberships;
+endpoints matching several public models receive no inherited scores.
+
+Candidate filters (`id`, `family`, `publisher`, `type`, `task`, `capability`,
+`cloud`, and `query`) apply before thresholds are calculated. The `tier` filter
+and `limit` apply afterward. ID allowlists accept documented services, endpoint
+aliases, and provider identities. Duplicate routes for one public model count
+once. An empty or unavailable workspace inventory produces an empty selection;
+the overlay's existing stale-cache policy still applies. `list()` continues to
+filter the effective catalog's published memberships.
+
+Runtime metadata records `scope: "available"`, canonical eligible `candidate_ids`,
+and `evaluated_at` from the inventory snapshot (or catalog date without a
+connection). Rules, thresholds, and sample counts describe that candidate pool.
+The public catalog remains unchanged. Cloud filters restrict availability;
+prices always use the same cross-cloud arithmetic averages. Documented
+`system.ai.*` services are canonical IDs, with `databricks-*` endpoint aliases
+retained for lookup and existing links.
 
 The feed publishes rules, comparison cohorts, thresholds, source status, and
 model evidence. Frontier uses the highest intelligence quartile among active,
@@ -693,7 +710,9 @@ Value requires at least median intelligence, at most median cost, and no peer
 with equal-or-higher intelligence and equal-or-lower cost with a strict
 improvement on one dimension. Quartiles use inclusive linear interpolation;
 ties at the cutoff qualify. Small benchmark cohorts remain visible in the
-threshold sample counts.
+threshold sample counts. Cost comparisons use the published relative tolerance
+of `1e-12` so binary floating-point noise cannot split equal token prices or
+create a false strictly cheaper peer. Original rates and costs retain their precision.
 
 Reference cost uses 3,000 uncached input tokens and 1,000 output tokens with a
 complete pair of standard Databricks USD token rates, using short-context rates
@@ -705,9 +724,23 @@ Databricks prices. Only eligible Databricks models influence thresholds.
 
 Workload evaluations retain source, publication date, and evaluated variant.
 Different evaluation releases are separate cohorts. Fast requires comparable
-exact-model observations within 90 days. Results predating a model's release or
+exact-model observations, preferring measurements within 90 days. If none are
+recent, it uses each model/metric's latest valid historical measurement and
+marks membership `basis: "stale"`. Results predating a model's release or
 dated in the future cannot support membership. The current membership review is
 in [docs/tier-membership-review.md](docs/tier-membership-review.md).
+
+Every tier remains populated when at least one eligible Databricks model exists.
+When a tier has no usable measurements, its published `fallback_rule` supplies
+general candidates and memberships have `basis: "fallback"`. Frontier falls
+back to all eligible models, Budget to Frontier, Value to Budget, and empty
+workload tiers to Frontier. Fallback membership does not claim a measured
+advantage or assign missing prices a zero value. Normal scored memberships use
+`basis: "measured"`; older feeds without `basis` mean measured. Unknown custom
+endpoints and an empty eligible pool cannot supply fallback members.
+
+Availability smoke results and reasoning-setting recommendations are in
+[docs/workspace-selection-review.md](docs/workspace-selection-review.md).
 
 Public OpenRouter metadata is free and requires no API key. Set
 `OPENROUTER_API_KEY` locally or as an optional Actions secret to add authenticated

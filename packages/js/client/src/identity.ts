@@ -41,8 +41,8 @@ export function modelVersion(value: string): readonly number[] {
 export function modelIdentities(record: CatalogModelRecord): readonly ModelIdentity[] {
   const identities = [record.id, ...record.aliases];
   return identities.map((value, index) => {
-    if (index === 0 || value.startsWith("databricks-")) return { kind: "endpoint", value };
     if (value.startsWith("system.ai.")) return { kind: "model-service", value };
+    if (index === 0 || value.startsWith("databricks-")) return { kind: "endpoint", value };
     const separator = value.indexOf("/");
     if (separator > 0 && providerPrefixes.has(value.slice(0, separator).toLowerCase())) {
       return {

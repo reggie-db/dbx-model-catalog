@@ -49,10 +49,10 @@ def model_identities(record: CatalogModelRecord) -> list[ModelIdentity]:
     """Classify every published identity without losing the aliases array."""
     identities = []
     for index, value in enumerate([record.id, *record.aliases]):
-        if index == 0 or value.startswith("databricks-"):
-            identities.append(ModelIdentity("endpoint", value))
-        elif value.startswith("system.ai."):
+        if value.startswith("system.ai."):
             identities.append(ModelIdentity("model-service", value))
+        elif index == 0 or value.startswith("databricks-"):
+            identities.append(ModelIdentity("endpoint", value))
         elif (separator := value.find("/")) > 0 and (
             provider := value[:separator].lower()
         ) in WORKSPACE_OVERLAY_RULES.provider_prefixes:

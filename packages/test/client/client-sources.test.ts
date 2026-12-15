@@ -22,7 +22,7 @@ duet(
       it("a file path loads the catalog and reports the resolved path", async () => {
         const results = await fromPath(catalogPath, spec);
         assert.deepEqual(results.source, { kind: "file", location: catalogPath });
-        assert.equal(results.resolve["openai/gpt-6.1-sol"], "databricks-gpt-6-1-sol");
+        assert.equal(results.resolve["openai/gpt-6.1-sol"], "system.ai.gpt-6-1-sol");
         sameAcrossLanguages(language, "file source", results);
       });
 

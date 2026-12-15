@@ -327,6 +327,11 @@ class ModelCatalogClient:
     ) -> list[CatalogModelRecord]:
         """Records matching ``filters``, ranked by ``query`` or sorted by name; 50 by default."""
         parsed = CatalogFilters.model_validate(filters or {})
+        return self._list(self._current(), parsed)
+
+    @staticmethod
+    def _list(view: _CatalogView, parsed: CatalogFilters) -> list[CatalogModelRecord]:
+        """Apply all filter policy to one captured catalog and access snapshot."""
         clauses: list[dict[str, object]] = []
         if parsed.status:
             clauses.append({"status": {"$in": parsed.status}})
@@ -334,6 +339,8 @@ class ModelCatalogClient:
             clauses.append({"type": {"$in": parsed.model_type}})
         if parsed.publisher:
             clauses.append({"publisher": {"$in": parsed.publisher}})
+        if parsed.family:
+            clauses.append({"family": {"$in": parsed.family}})
         for task in parsed.task:
             clauses.append({"tasks": {"$contains": task}})
         for capability in parsed.capability:
@@ -356,8 +363,15 @@ class ModelCatalogClient:
             if len(clauses) == 1
             else {"$and": clauses}
         )
-        view = self._current()
         records = query_catalog_records(list(view.records), expression)
+        if parsed.id:
+            allowed = {match.record.id for identity in parsed.id
+                       if (match := view.identities.resolve(identity)) is not None}
+            # A public identity can allow a workspace route serving that model.
+            records = [record for record in records if record.id in allowed or (
+                (endpoint := view.effective.endpoints.get(record.id)) is not None
+                and endpoint.match is not None and endpoint.match.id in allowed
+            )]
         records = [record for record in records if (
             (parsed.cloud is None or (
                 parsed.cloud in record.availability and record.availability[parsed.cloud].status == "active"
@@ -386,19 +400,36 @@ class ModelCatalogClient:
         yield from self.list(filters)
 
     def selection(self, filters: CatalogFilters | Mapping[str, object] | None = None) -> SelectionFeed:
-        """Active selection candidates with public tier evidence and optional workspace access."""
+        """Selection buckets recomputed after live access and candidate restrictions."""
         supplied = (
             filters.model_dump(by_alias=True, exclude_unset=True)
             if isinstance(filters, CatalogFilters) else dict(filters or {})
         )
         parsed = CatalogFilters.model_validate({"status": ["active"], "limit": None, **supplied})
-        records = self.list(parsed)
-        effective = self._current().effective
+        # Tier and result limits select the output; they must never change the
+        # candidate pool used to calculate the requested tier's thresholds.
+        view = self._current()
+        effective = view.effective
         access = None if effective.workspace.status == "disabled" else {
             name: endpoint.match.id if endpoint.match else None
             for name, endpoint in effective.endpoints.items()
+            if endpoint.state != "NOT_READY"
         }
-        return build_selection_feed(effective.catalog, records, accessible=access)
+        restricted = access is not None or any((
+            parsed.id, parsed.family, parsed.publisher, parsed.model_type, parsed.task,
+            parsed.capability, parsed.cloud, parsed.query,
+        ))
+        records = self._list(view, parsed.model_copy(update={"tier": [], "limit": None}))
+        feed = build_selection_feed(
+            effective.catalog, records, accessible=access, recalculate=restricted,
+            evaluated_at=effective.workspace.refreshed_at or effective.catalog.updated_at,
+            public_catalog=self.public_catalog,
+        )
+        output = [(key, model) for key, model in feed.models.items() if all(
+            any(member.tier == tier for member in model.tiers or []) for tier in parsed.tier
+        )]
+        feed.models = dict(output if parsed.limit is None else output[:parsed.limit])
+        return feed
 
     def search(
         self,
