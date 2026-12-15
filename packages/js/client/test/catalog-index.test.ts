@@ -1,7 +1,12 @@
+import { z } from "zod";
 import { describe, expect, test } from "bun:test";
 import { createModelCatalogIndex, enrichLiveModels } from "../src/catalog-index.js";
+import { modelIdentities } from "../src/identity.js";
 import {
   CatalogCapabilitiesSchema,
+  ModelGroupSchema,
+  ModelGroupDefinitionSchema,
+  ModelGroupMembershipSchema,
   CatalogModelRecordSchema,
   CatalogStatusSchema,
   parseCatalogSearchIndex,
@@ -31,8 +36,20 @@ describe("model catalog index (Node-only APIs)", () => {
 
     expect(enriched).toHaveLength(2);
     expect(enriched[0]?.published).toBeUndefined();
-    expect(enriched[1]?.published?.record.id).toBe("databricks-claude-sonnet-4-6");
+    expect(enriched[1]?.published?.record.id).toBe(modelCatalogIndex.resolve("system.ai.claude-sonnet-4-6")?.record.id);
   });
+});
+
+test("classifies a canonical system service and preserves its endpoint alias", () => {
+  const record = parseCatalogModelRecord({
+    ...modelCatalogIndex.records[0],
+    id: "system.ai.gpt-test",
+    aliases: ["databricks-gpt-test"],
+  });
+  expect(modelIdentities(record)).toEqual([
+    { kind: "model-service", value: "system.ai.gpt-test" },
+    { kind: "endpoint", value: "databricks-gpt-test" },
+  ]);
 });
 
 test("rejects untrusted catalog payloads that only satisfy TypeScript casts", () => {
@@ -47,4 +64,23 @@ test("exports composable runtime schemas for catalog-owned contracts", () => {
   expect(CatalogCapabilitiesSchema.parse(record.capabilities)).toEqual(record.capabilities);
   expect(CatalogStatusSchema.parse(record.status)).toBe(record.status);
   expect(() => CatalogModelRecordSchema.parse({ id: record.id })).toThrow();
+});
+
+
+test("described model group schemas compose into LLM tool arguments", () => {
+  const request = z.object({ group: ModelGroupSchema });
+  const schema = z.toJSONSchema(request);
+  const groupSchema = schema.properties?.group;
+  if (!groupSchema || typeof groupSchema === "boolean") throw new Error("Missing group argument schema");
+  expect(groupSchema.enum).toEqual(["frontier", "advanced", "fast", "economy"]);
+  const description = groupSchema.description ?? "";
+  for (const definition of catalog.selection!.definitions!) {
+    expect(description).toContain(definition.description);
+    expect(ModelGroupDefinitionSchema.parse(definition)).toEqual(definition);
+  }
+  expect(description).toContain("Reasoning effort is a separate");
+  for (const group of ["frontier", "advanced", "fast", "economy"]) expect(request.safeParse({ group }).success).toBe(true);
+  for (const group of ["max", "value", "coding", "budget", "fast-azure"]) expect(request.safeParse({ group }).success).toBe(false);
+  const member = Object.values(catalog.models).flatMap(model => model.tiers ?? [])[0]!;
+  expect(ModelGroupMembershipSchema.parse(member)).toEqual(member);
 });

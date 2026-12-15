@@ -15,7 +15,7 @@ from dbx_model_catalog_sync.openrouter import (
     OpenRouterSyncClient,
     enrich_openrouter,
 )
-from dbx_model_catalog_sync.tiers import classify_tiers
+from dbx_model_catalog.tiers import classify_tiers
 
 
 FIXTURE = Path(__file__).resolve().parents[4] / "fixtures" / "workspace-overlay" / "public-catalog.json"
@@ -32,7 +32,7 @@ def catalog(identity: str = "databricks-gpt-6-2-sol", *, publisher: str = "OpenA
         "availability": {"aws": {"status": "active", "serving_modes": ["pay_per_token"], "endpoint_name": "databricks-test"}},
         "sources": {"availability": [{"label": "Databricks", "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models"}]},
     })
-    return ModelCatalog.model_validate({"schema_version": 17, "updated_at": NOW, "models": {identity: source}})
+    return ModelCatalog.model_validate({"schema_version": 18, "updated_at": NOW, "models": {identity: source}})
 
 
 def row(identity: str, intelligence=50, **changes):

@@ -816,6 +816,51 @@ def _provider(provider_id: str, models: dict[str, dict[str, object]]) -> dict[st
     }
 
 
+def test_service_identity_merges_endpoint_only_clouds_in_either_order() -> None:
+    fetched = datetime(2026, 12, 2, tzinfo=UTC)
+    endpoint = "databricks-gpt-test"
+    service = "system.ai.gpt-test"
+    endpoint_page = parse_databricks_supported_models_page(
+        f'<h1>Models</h1><h2 id="gpt-test">GPT Test</h2><p>Endpoint name: {endpoint}</p>',
+        "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models",
+    )
+    service_page = endpoint_page.model_copy(deep=True)
+    service_page.models[0].service_name = service
+    # Endpoint-only identities remain endpoint-only when no service is documented.
+    standalone = endpoint_page.models[0].model_copy(update={
+        "section_id": "standalone", "name": "Standalone", "endpoint_name": "databricks-standalone",
+    })
+    endpoint_page.models.append(standalone)
+    for order in (("aws", "azure"), ("azure", "aws")):
+        data = DatabricksCatalogData(
+            pricing=DatabricksPricingCatalog(),
+            cloudProviders={cloud: {
+                "cloudProvider": cloud,
+                "supportedModels": endpoint_page if cloud == "aws" else service_page,
+            } for cloud in order},
+        )
+        result = build_model_catalog(CatalogSyncSources(
+            models_dev=SyncResult(source="models.dev", fetchedAt=fetched, data={}),
+            model_params=SyncResult(source="modelparams.dev", fetchedAt=fetched, data=ModelParamsData.model_validate({
+                "$schema": "https://example.com", "generatedAt": fetched, "count": 0, "models": [],
+            })),
+            lm_arena=SyncResult(source="lm-arena", fetchedAt=fetched, data=LMArenaCatalogData(
+                dataset="x", split="latest", metadata=[], configurations={},
+            )),
+            live_bench=SyncResult(source="livebench", fetchedAt=fetched, data=LiveBenchCatalogData(
+                dataset="x", release="2026-12-01", metadata=[], categories={}, rows=[],
+            )),
+            databricks=SyncResult(source="databricks", fetchedAt=fetched, data=data),
+        ))
+        assert set(result.models) == {service, "databricks-standalone"}
+        model = result.models[service]
+        assert model.aliases == [endpoint]
+        assert set(model.availability) == {"aws", "azure"}
+        assert model.availability["aws"].service_name is None
+        assert model.availability["azure"].service_name == service
+        assert any("supported-models" in source.url for source in model.sources["aliases"])
+
+
 def test_output_token_limit_parser_reads_request_limits_not_throughput() -> None:
     limits = parse_databricks_output_token_limits(RATE_LIMITS_HTML)
 

@@ -68,7 +68,7 @@ duet(
 
       it("returns scored search details", async () => {
         const [match] = (await search(catalog, searchIndex, ["gpt 6.1 sol"], 1))["gpt 6.1 sol"] ?? [];
-        assert.equal(match?.id, "databricks-gpt-6-1-sol");
+        assert.equal(match?.id, "system.ai.gpt-6-1-sol");
         assert.ok((match?.score ?? 0) > 0);
         assert.ok((match?.relevance ?? 0) > 0);
       });
@@ -79,9 +79,9 @@ duet(
         assert.deepEqual(
           await resolve(catalog, searchIndex, ["databricks-gpt-6-1-sol", "system.ai.gpt-6-1-sol", "openai/gpt-6.1-sol", "no-such-model"]),
           {
-            "databricks-gpt-6-1-sol": { id: "databricks-gpt-6-1-sol", kind: "endpoint" },
-            "system.ai.gpt-6-1-sol": { id: "databricks-gpt-6-1-sol", kind: "model-service" },
-            "openai/gpt-6.1-sol": { id: "databricks-gpt-6-1-sol", kind: "provider" },
+            "databricks-gpt-6-1-sol": { id: "system.ai.gpt-6-1-sol", kind: "endpoint" },
+            "system.ai.gpt-6-1-sol": { id: "system.ai.gpt-6-1-sol", kind: "model-service" },
+            "openai/gpt-6.1-sol": { id: "system.ai.gpt-6-1-sol", kind: "provider" },
             "no-such-model": null,
           },
         );

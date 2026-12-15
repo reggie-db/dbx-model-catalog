@@ -358,7 +358,7 @@ already comes from a trusted catalog source and the embedding runtime cannot
 share the package's Zod instance.
 
 The current URL is
-<https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v17/catalog.json>.
+<https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v18/catalog.json>.
 Its `updated_at` field records the latest source-fetch timestamp represented by
 the catalog. The npm package does not embed a catalog snapshot.
 
@@ -368,9 +368,9 @@ connection forms, and the cache options. Endpoint normalization and overlay
 construction remain internal; `test/package-surface.test.ts` lists the exported
 names.
 
-## Model tiers
+## Model groups
 
-`selection()` returns the versioned selection feed with overlapping tiers,
+`selection()` returns the versioned selection feed with four overlapping groups,
 capabilities, strengths, cloud prices, availability, evidence, and published
 thresholds. It defaults to all active models. For example:
 
@@ -378,10 +378,18 @@ thresholds. It defaults to all active models. For example:
 import { createModelCatalogClient } from "@dbx-tools/dbx-model-catalog";
 
 await using client = await createModelCatalogClient();
-const feed = await client.selection({ tier: ["value"], cloud: "aws" })
+const feed = await client.selection({ tier: ["advanced"], cloud: "aws" })
 ```
 
-`list()` accepts the same `tier` and `cloud` filters. Multiple tiers require
-every tier; cloud filters require active availability and use that cloud's
-price memberships. Workspace connections annotate endpoint accessibility.
-See the [tier rules and source documentation](../../../README.md#model-tiers-and-selection).
+`selection()` recomputes every group after live access and candidate restrictions
+(`id`, `family`, `publisher`, capability, or cloud). `tier` and `limit` filter the
+result afterward. Duplicate routes count one underlying model. Empty workspace
+discovery never falls back to public candidates. Unknown custom routes remain
+unscored; endpoints marked `NOT_READY` are excluded. Runtime policy metadata
+records the cohort, thresholds, and inventory timestamp. Prices use cross-cloud
+arithmetic averages.
+
+`list()` accepts the same filters and retains effective catalog memberships.
+Multiple groups require every group. Unrestricted public `selection()` preserves
+the published feed.
+See the [group rules and source documentation](../../../README.md#model-groups-and-selection).

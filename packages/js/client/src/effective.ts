@@ -128,11 +128,15 @@ function refreshState(workspace: WorkspaceRefresh): WorkspaceRefresh {
 }
 
 function matchEndpoint(endpoint: WorkspaceEndpoint, index: CatalogIdentityIndex): MatchedPublicIdentity | undefined {
+  let match: MatchedPublicIdentity | undefined;
   for (const candidate of endpoint.identities) {
     const resolved = index.resolve(candidate.value);
-    if (resolved) return { id: resolved.record.id, kind: candidate.kind, value: candidate.value };
+    if (resolved) {
+      if (match && match.id !== resolved.record.id) return undefined;
+      match ??= { id: resolved.record.id, kind: candidate.kind, value: candidate.value };
+    }
   }
-  return undefined;
+  return match;
 }
 
 function overlay(

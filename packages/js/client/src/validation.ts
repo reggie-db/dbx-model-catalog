@@ -14,12 +14,16 @@ import type {
   EffectiveModelCatalog,
   Latency,
   ModelCatalog,
+  ModelGroup,
+  TierDefinition,
+  TierMembership,
   Price,
   Rankings,
   Rankings1,
   RateLimits,
   SelectionFeed,
   SelectionModel,
+  SelectionMetadata,
   ServingEndpoint,
   ServingEndpointsResponse,
   Status,
@@ -49,6 +53,15 @@ export const CatalogSearchIndexSchema = z.fromJSONSchema(
   CATALOG_SEARCH_INDEX_JSON_SCHEMA as unknown as JsonSchemaInput,
 ) as z.ZodType<CatalogSearchIndexPayload>;
 
+/** Task objectives with per-group descriptions from the Python-owned contract. */
+export const ModelGroupSchema = modelCatalogDefinitionSchema<ModelGroup>("ModelGroup");
+
+/** A group's purpose, reproducible rule, and fallback when evidence is unavailable. */
+export const ModelGroupDefinitionSchema = modelCatalogDefinitionSchema<TierDefinition>("TierDefinition");
+
+/** Membership reason and supporting evidence; inspect measured, stale, or fallback basis. */
+export const ModelGroupMembershipSchema = modelCatalogDefinitionSchema<TierMembership>("TierMembership");
+
 /** Runtime schema for the published selection feed. */
 export const SelectionFeedSchema = z.fromJSONSchema(
   SELECTION_FEED_JSON_SCHEMA as unknown as JsonSchemaInput,
@@ -56,6 +69,7 @@ export const SelectionFeedSchema = z.fromJSONSchema(
 
 /** Runtime schema for the catalog-owned selection projection. */
 export const SelectionModelSchema = modelCatalogDefinitionSchema<SelectionModel>("SelectionModel");
+export const SelectionMetadataSchema = modelCatalogDefinitionSchema<SelectionMetadata>("SelectionMetadata");
 
 /** Runtime schema for one catalog model without its map key. */
 export const CatalogModelSchema = modelCatalogDefinitionSchema<CatalogModel>("CatalogModel");

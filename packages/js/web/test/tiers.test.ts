@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { ModelCatalogSchema, type CatalogModel } from "@dbx-tools/dbx-model-catalog/browser";
+import { ModelCatalogSchema, ModelGroupSchema, type CatalogModel } from "@dbx-tools/dbx-model-catalog/browser";
+import { z } from "zod";
 import { MODEL_CATALOG_JSON_SCHEMA } from "../../client/src/_generated/json-schema.js";
 import catalog from "../catalog.json";
 import { tierChipLabels, tierLabel } from "../src/tiers.js";
@@ -14,19 +15,22 @@ const model: CatalogModel = {
   },
   tiers: [
     { tier: "frontier", reason: "Quality", evidence: [] },
-    { tier: "value", reason: "Cost", evidence: [] },
-    { tier: "budget", reason: "Cost", evidence: [] },
+    { tier: "advanced", reason: "Capability", evidence: [] },
+    { tier: "economy", reason: "Cost", evidence: [] },
   ],
 };
 
-describe("tier presentation", () => {
-  test("covers the generated tier enum using published definitions and labels", () => {
+describe("model group presentation", () => {
+  test("covers the generated group enum using published definitions and labels", () => {
     const definitions = published.selection?.definitions ?? [];
     const defined = definitions.map(definition => definition.id);
-    expect([...defined].sort()).toEqual([...MODEL_CATALOG_JSON_SCHEMA.$defs.TierMembership.properties.tier.enum].sort());
+    const schemaGroups = ModelGroupSchema.array().parse(z.toJSONSchema(ModelGroupSchema).enum);
+    expect([...defined].sort()).toEqual(schemaGroups.sort());
+    expect([...defined].sort()).toEqual(["advanced", "economy", "fast", "frontier"]);
     expect(new Set(defined).size).toBe(defined.length);
     for (const definition of definitions) {
       expect(tierLabel(definition.id).length).toBeGreaterThan(0);
+      expect(definition.description.length).toBeGreaterThan(0);
       expect(definition.rule.length).toBeGreaterThan(0);
     }
     for (const record of Object.values(published.models)) {
@@ -34,15 +38,15 @@ describe("tier presentation", () => {
     }
   });
 
-  test("keeps tier labels global when cloud availability differs", () => {
-    expect(tierChipLabels(model.tiers!)).toEqual(["Frontier", "Value", "Budget"]);
+  test("keeps group labels global when cloud availability differs", () => {
+    expect(tierChipLabels(model.tiers!)).toEqual(["Frontier", "Advanced", "Economy"]);
     const otherCloud = { ...model, availability: { azure: model.availability.azure! } };
     expect(tierChipLabels(otherCloud.tiers!)).toEqual(tierChipLabels(model.tiers!));
-    expect(tierLabel("agentic-coding")).toBe("Agentic coding");
+    expect(tierLabel("fast")).toBe("Fast");
     expect(tierChipLabels([])).toEqual([]);
   });
 
-  test("the shared contract rejects provider-specific tier memberships", () => {
+  test("the shared contract rejects provider-specific group memberships", () => {
     expect(ModelCatalogSchema.safeParse({ ...published, models: { model: {
       ...model, tiers: [{ ...model.tiers![0], cloud: "azure" }],
     } } }).success).toBe(false);

@@ -67,15 +67,15 @@ describe("catalog view hash state", () => {
     }
   });
 
-  test("shares tier and cloud filters with membership evidence open", () => {
+  test("shares group and cloud filters with membership evidence open", () => {
     const state = decodeCatalogViewState({
-      "filter.tiers": encodeURIComponent(JSON.stringify(["frontier", "value"])),
+      "filter.tiers": encodeURIComponent(JSON.stringify(["frontier", "advanced"])),
       "filter.clouds": encodeURIComponent(JSON.stringify(["azure"])),
       model: "system.ai.gpt-6-2-sol",
       mode: "tiers",
     });
     expect(state.columnFilters).toEqual([
-      { id: "tiers", value: ["frontier", "value"] },
+      { id: "tiers", value: ["frontier", "advanced"] },
       { id: "clouds", value: ["azure"] },
     ]);
     expect(decodeCatalogViewState(encodeCatalogViewState(state))).toEqual(state);

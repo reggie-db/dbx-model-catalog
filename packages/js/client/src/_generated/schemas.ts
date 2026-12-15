@@ -60,9 +60,11 @@ export interface CatalogFilters {
   status?: Array<Status>;
   type?: Array<Type>;
   publisher?: Array<string>;
+  id?: Array<string>;
+  family?: Array<string>;
   task?: Array<string>;
   capability?: Array<"apply-patch" | "attachments" | "reasoning" | "responses" | "structured-output" | "tools" | "web-search">;
-  tier?: Array<"frontier" | "value" | "budget" | "fast" | "coding" | "agentic-coding" | "document-analysis" | "data-analysis" | "reasoning">;
+  tier?: Array<ModelGroup>;
   cloud?: "aws" | "azure" | "gcp" | null;
   limit?: number | null;
 }
@@ -97,6 +99,7 @@ export interface CatalogModel {
   rankings: Array<Rankings | Rankings1>;
   benchmarks: Array<Benchmark>;
   evidence?: Array<ModelEvidence> | null;
+  /** Overlapping model groups: Frontier, Advanced, Fast and Economy. Memberships include reasons and measured, stale or fallback evidence. */
   tiers?: Array<TierMembership> | null;
 }
 
@@ -129,6 +132,7 @@ export interface CatalogModelRecord {
   rankings: Array<Rankings | Rankings1>;
   benchmarks: Array<Benchmark>;
   evidence?: Array<ModelEvidence> | null;
+  /** Overlapping model groups: Frontier, Advanced, Fast and Economy. Memberships include reasons and measured, stale or fallback evidence. */
   tiers?: Array<TierMembership> | null;
   id: string;
 }
@@ -332,7 +336,7 @@ export interface Modalities {
 
 /** Published Databricks model catalog with identity, capabilities, availability, pricing, lifecycle, rankings, and benchmarks. */
 export interface ModelCatalog {
-  schema_version: 16 | 17;
+  schema_version: 16 | 18;
   updated_at: string;
   models: Record<string, CatalogModel>;
   selection?: SelectionMetadata | null;
@@ -359,6 +363,9 @@ export interface ModelEvidence {
   issue?: string | null;
   metadata?: Record<string, string | number | boolean | null> | null;
 }
+
+/** Choose a model group by task objective. Groups overlap and are recomputed from available Databricks models. Reasoning effort is a separate supported model setting. frontier: Highest capability for difficult architecture, diagnosis and critical review. Prioritize quality over speed and cost. This group does not prescribe a reasoning effort. advanced: Strong general capability for substantial everyday work, including implementation, analysis and documents. fast: Quick responses for focused questions, lookups, explanations and small changes. Inspect evidence freshness when latency matters. economy: Low cost for routine, bounded work such as extraction, formatting and short summaries. */
+export type ModelGroup = "frontier" | "advanced" | "fast" | "economy";
 
 /** Important Databricks documentation notice. */
 export interface Notice {
@@ -479,21 +486,25 @@ export interface Schedule {
 }
 
 export interface SelectionFeed {
-  schema_version: 16 | 17;
+  schema_version: 16 | 18;
   updated_at: string;
   selection?: SelectionMetadata | null;
   models: Record<string, SelectionModel>;
 }
 
 export interface SelectionMetadata {
-  policy_version: 1;
+  policy_version: 2;
   price_aggregation: "arithmetic_mean";
+  cost_comparison_relative_tolerance: 1e-12;
   reference_input_tokens: 3000;
   reference_output_tokens: 1000;
   maximum_speed_age_days: 90;
   definitions?: Array<TierDefinition>;
   thresholds?: Array<TierThreshold>;
   sources?: Array<EvidenceSourceStatus>;
+  scope?: "global" | "available" | null;
+  candidate_ids?: Array<string> | null;
+  evaluated_at?: string | null;
 }
 
 export interface SelectionModel {
@@ -515,6 +526,7 @@ export interface SelectionModel {
   price: Record<string, Record<string, Price>>;
   sources: Record<string, Array<SourceLink>>;
   evidence?: Array<ModelEvidence> | null;
+  /** Overlapping model groups: Frontier, Advanced, Fast and Economy. Memberships include reasons and measured, stale or fallback evidence. */
   tiers?: Array<TierMembership> | null;
   public_id?: string | null;
   accessible?: boolean | null;
@@ -601,21 +613,28 @@ export interface StreamModelsResponse {
   payload: CatalogModelRecord;
 }
 
+/** Model group purpose, computation rule and missing-evidence fallback. */
 export interface TierDefinition {
-  id: "frontier" | "value" | "budget" | "fast" | "coding" | "agentic-coding" | "document-analysis" | "data-analysis" | "reasoning";
+  id: ModelGroup;
+  /** Task-oriented guidance for choosing this model group; reasoning effort remains separate. */
+  description: string;
   kind: "objective" | "workload";
   rule: string;
+  fallback_rule?: string | null;
 }
 
+/** Model group membership with a reproducible reason and supporting evidence. */
 export interface TierMembership {
-  tier: "frontier" | "value" | "budget" | "fast" | "coding" | "agentic-coding" | "document-analysis" | "data-analysis" | "reasoning";
+  tier: ModelGroup;
   reason: string;
   evidence: Array<string>;
+  /** Evidence basis; omitted by older feeds means measured. */
+  basis?: "measured" | "stale" | "fallback" | null;
   reference_cost_usd?: number | null;
 }
 
 export interface TierThreshold {
-  tier: "frontier" | "value" | "budget" | "fast" | "coding" | "agentic-coding" | "document-analysis" | "data-analysis" | "reasoning";
+  tier: ModelGroup;
   dataset: string;
   published_at?: string | null;
   sample_count: number;

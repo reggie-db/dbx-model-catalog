@@ -271,12 +271,16 @@ def _records(catalog: ModelCatalog) -> list[CatalogModelRecord]:
 def _match(
     endpoint: WorkspaceEndpoint, index: CatalogIdentityIndex
 ) -> MatchedPublicIdentity | None:
+    match = None
     for candidate in endpoint.identities:
         if (resolved := index.resolve(candidate.value)) is not None:
-            return MatchedPublicIdentity(
-                id=resolved.record.id, kind=candidate.kind, value=candidate.value
-            )
-    return None
+            if match is not None and match.id != resolved.record.id:
+                return None
+            if match is None:
+                match = MatchedPublicIdentity(
+                    id=resolved.record.id, kind=candidate.kind, value=candidate.value
+                )
+    return match
 
 
 def _overlay(

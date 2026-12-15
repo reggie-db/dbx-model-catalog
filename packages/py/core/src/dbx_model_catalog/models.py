@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from importlib.resources import files
 from datetime import date
 from enum import StrEnum
 from typing import Annotated, Literal
@@ -7,8 +9,8 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, confloat, conint, constr, create_model
 
 
-MODEL_CATALOG_SCHEMA_VERSION = 17
-ModelCatalogSchemaVersion = Literal[16, 17]
+MODEL_CATALOG_SCHEMA_VERSION = 18
+ModelCatalogSchemaVersion = Literal[16, 18]
 
 
 class Type(StrEnum):
@@ -768,10 +770,34 @@ class Benchmark(BaseModel):
     """
 
 
-TierId = Literal[
-    'frontier', 'value', 'budget', 'fast', 'coding', 'agentic-coding',
-    'document-analysis', 'data-analysis', 'reasoning',
-]
+_GROUP_RULES = json.loads(files(__package__).joinpath("schema", "selection-rules.json").read_text())
+
+
+class ModelGroup(StrEnum):
+    """Selection objective over the currently eligible Databricks models."""
+
+    frontier = 'frontier'
+    advanced = 'advanced'
+    fast = 'fast'
+    economy = 'economy'
+
+    @classmethod
+    def __get_pydantic_json_schema__(cls, core_schema, handler):
+        schema = handler(core_schema)
+        definitions = _GROUP_RULES['definitions']
+        if set(cls) != {item['id'] for item in definitions}:
+            raise ValueError('ModelGroup and the selection policy definitions must match')
+        schema['description'] = (
+            'Choose a model group by task objective. Groups overlap and are recomputed from available Databricks models. '
+            'Reasoning effort is a separate supported model setting. '
+            + ' '.join(f"{item['id']}: {item['description']}" for item in definitions)
+        )
+        schema['x-enumDescriptions'] = {item['id']: item['description'] for item in definitions}
+        return schema
+
+
+# Preserve the existing filter and membership field names for SDK consumers.
+TierId = ModelGroup
 
 
 class ModelEvidence(BaseModel):
@@ -799,18 +825,27 @@ class ModelEvidence(BaseModel):
 
 
 class TierMembership(BaseModel):
+    """Model group membership with a reproducible reason and supporting evidence."""
+
     model_config = ConfigDict(extra='forbid')
     tier: TierId
     reason: str
     evidence: list[str]
+    basis: Literal['measured', 'stale', 'fallback'] | None = Field(
+        default=None, description='Evidence basis; omitted by older feeds means measured.',
+    )
     reference_cost_usd: float | None = Field(default=None, ge=0)
 
 
 class TierDefinition(BaseModel):
+    """Model group purpose, computation rule and missing-evidence fallback."""
+
     model_config = ConfigDict(extra='forbid')
     id: TierId
+    description: str = Field(description='Task-oriented guidance for choosing this model group; reasoning effort remains separate.')
     kind: Literal['objective', 'workload']
     rule: str
+    fallback_rule: str | None = None
 
 
 class TierThreshold(BaseModel):
@@ -838,14 +873,18 @@ class EvidenceSourceStatus(BaseModel):
 
 class SelectionMetadata(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    policy_version: Literal[1] = 1
+    policy_version: Literal[2] = 2
     price_aggregation: Literal['arithmetic_mean'] = 'arithmetic_mean'
+    cost_comparison_relative_tolerance: Literal[1e-12] = 1e-12
     reference_input_tokens: Literal[3000] = 3000
     reference_output_tokens: Literal[1000] = 1000
     maximum_speed_age_days: Literal[90] = 90
     definitions: list[TierDefinition] = Field(default_factory=list)
     thresholds: list[TierThreshold] = Field(default_factory=list)
     sources: list[EvidenceSourceStatus] = Field(default_factory=list)
+    scope: Literal['global', 'available'] | None = None
+    candidate_ids: list[str] | None = None
+    evaluated_at: AwareDatetime | None = None
 
 
 class CatalogModel(BaseModel):
@@ -965,7 +1004,7 @@ class CatalogModel(BaseModel):
     Task-suite benchmark results matched to the model.
     """
     evidence: list[ModelEvidence] | None = None
-    tiers: list[TierMembership] | None = None
+    tiers: list[TierMembership] | None = Field(default=None, description='Overlapping model groups: Frontier, Advanced, Fast and Economy. Memberships include reasons and measured, stale or fallback evidence.')
 
 
 class ModelCatalog(BaseModel):

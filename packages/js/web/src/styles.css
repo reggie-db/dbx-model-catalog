@@ -4,7 +4,7 @@
 @import "@dbx-tools/ui/table/styles.css";
 
 * { box-sizing: border-box; }
-html, body, #root { height: 100%; overflow: hidden; }
+html, body, #root { height: 100%; overflow: hidden; overscroll-behavior: none; }
 html { background: var(--background); color: var(--foreground); }
 body { margin: 0; min-width: 320px; background: var(--background); font-family: var(--brand-font-sans); }
 button, input { font: inherit; }
@@ -25,6 +25,9 @@ a { color: inherit; }
 .schema-version { color: var(--muted-foreground); font-family: var(--brand-font-mono); font-size: 0.75rem; }
 
 main { display: grid; min-height: 0; max-width: 100%; grid-template-rows: minmax(0, 1fr); padding-block: 10px 18px; overflow: hidden; }
+
+/* Contain stops scroll chaining but still permits the table to rubber-band. */
+.catalog-table .dbx-data-table__viewport { overscroll-behavior: none; }
 
 .search-control:has([data-slot="input-group-control"]:focus-visible) { border-color: var(--ring); box-shadow: 0 0 0 1px var(--ring); }
 
@@ -132,6 +135,14 @@ main { display: grid; min-height: 0; max-width: 100%; grid-template-rows: minmax
 .reasoning-details dd { margin: 0; font-size: 0.82rem; }
 .reasoning-description { margin-top: 10px !important; color: var(--muted-foreground); line-height: 1.45; }
 .availability-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.availability-details { display: grid; gap: 12px; }
+.availability-clouds { display: inline-flex; flex-wrap: wrap; gap: 8px 14px; }
+.availability-identities { display: grid; gap: 6px; margin: 0; font-size: 0.82rem; }
+.availability-identities > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; }
+.availability-identities dt, .availability-notes { color: var(--muted-foreground); }
+.availability-identities dd { margin: 0; overflow-wrap: anywhere; }
+.availability-notes { line-height: 1.45; }
+.availability-scope { color: var(--foreground); font-weight: 600; }
 .availability-modes { color: var(--muted-foreground); }
 .availability-modes::before { margin-right: 8px; content: "·"; }
 .metric-detail { display: block; margin-top: 3px; color: var(--muted-foreground); line-height: 1.45; }

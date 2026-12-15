@@ -15,6 +15,8 @@ const listOptions = new Set([
   '--status',
   '--type',
   '--publisher',
+  '--id',
+  '--family',
   '--task',
   '--capability',
   '--tier',
@@ -26,7 +28,7 @@ function parseArgs(args: string[]): CliOptions {
   if (command === undefined || command === '--help' || command === '-h') {
     throw new Error(
       'Usage: bun run dbx-model-catalog <catalog|models|model-feed|selection> [query] '
-      + '[--status VALUE] [--type VALUE] [--publisher VALUE] [--task VALUE] '
+      + '[--status VALUE] [--type VALUE] [--publisher VALUE] [--id VALUE] [--family VALUE] [--task VALUE] '
       + '[--capability VALUE] [--tier VALUE] [--cloud VALUE] [--limit NUMBER] '
       + '[--url https://HOST/catalog.json | ws://HOST:PORT | PATH/catalog.json]',
     );
@@ -58,6 +60,8 @@ function parseArgs(args: string[]): CliOptions {
     ...(values.get('--status') ? { status: values.get('--status')! } : {}),
     ...(values.get('--type') ? { type: values.get('--type')! } : {}),
     ...(values.get('--publisher') ? { publisher: values.get('--publisher')! } : {}),
+    ...(values.get('--id') ? { id: values.get('--id')! } : {}),
+    ...(values.get('--family') ? { family: values.get('--family')! } : {}),
     ...(values.get('--task') ? { task: values.get('--task')! } : {}),
     ...(values.get('--capability') ? { capability: values.get('--capability')! } : {}),
     ...(values.get('--tier') ? { tier: values.get('--tier')! } : {}),

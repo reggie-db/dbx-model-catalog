@@ -5,7 +5,7 @@ export function tierLabel(tier: TierMembership["tier"]): string {
   return label[0].toUpperCase() + label.slice(1);
 }
 
-/** Labels follow the generated tier enum; memberships are global across clouds. */
+/** Labels follow the generated model group enum; memberships are global across clouds. */
 export function tierChipLabels(memberships: readonly TierMembership[]): string[] {
   return [...new Set(memberships.map(membership => tierLabel(membership.tier)))];
 }

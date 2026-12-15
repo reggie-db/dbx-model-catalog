@@ -16,6 +16,7 @@ from dbx_model_catalog import (
     ModelCatalogClient,
 )
 from dbx_model_catalog.models import MODEL_CATALOG_SCHEMA_VERSION
+from dbx_model_catalog.identity import model_identities
 from dbx_model_catalog.query import (
     SerializableCatalogQuery,
     parse_catalog_query,
@@ -123,8 +124,22 @@ def test_reads_brotli_and_injected_fetch(catalog: dict[str, object]) -> None:
     assert fetched.get("databricks-llama").name == "Llama Active"
 
 
+def test_canonical_service_identity_retains_endpoint_lookup(catalog: dict[str, object]) -> None:
+    parsed = ModelCatalogClient.from_catalog(catalog).catalog()
+    model = parsed.models.pop("databricks-gpt-active")
+    model.aliases = ["databricks-gpt-active"]
+    parsed.models["system.ai.gpt-active"] = model
+    client = ModelCatalogClient(parsed)
+    record = client.get("databricks-gpt-active")
+    assert record is not None and record.id == "system.ai.gpt-active"
+    assert [(item.kind, item.value) for item in model_identities(record)] == [
+        ("model-service", "system.ai.gpt-active"),
+        ("endpoint", "databricks-gpt-active"),
+    ]
+
+
 def test_published_catalog_url_targets_compatible_schema() -> None:
-    assert PUBLISHED_CATALOG_SCHEMA_VERSION == MODEL_CATALOG_SCHEMA_VERSION == 17
+    assert PUBLISHED_CATALOG_SCHEMA_VERSION == MODEL_CATALOG_SCHEMA_VERSION == 18
     assert PUBLISHED_CATALOG_URL.endswith(f"/catalog/v{MODEL_CATALOG_SCHEMA_VERSION}/catalog.json")
 
 

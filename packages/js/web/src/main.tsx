@@ -74,6 +74,7 @@ import { type ComponentType, type ReactNode, useCallback, useEffect, useMemo, us
 import { createRoot } from "react-dom/client";
 import {
   PUBLISHED_CATALOG_URL,
+  CatalogIdentityIndex,
   type CatalogModel,
   type CatalogModelRecord,
   type ModelCatalog as CatalogPayload,
@@ -91,6 +92,7 @@ import {
   type EvaluationVariant,
 } from "./evaluation.js";
 import { columnLabel, defaultColumnVisibility } from "./columns.js";
+import { availabilitySummary } from "./availability.js";
 import { tierChipLabels, tierLabel } from "./tiers.js";
 import { downloadExplorerCatalog } from "./transport.js";
 import {
@@ -493,17 +495,19 @@ function EvidenceDetails({ evidence }: { evidence: ModelEvidence }) {
     </span>
     <span className="metric-detail">{evidence.source_model}{variant.length ? ` · ${variant.join(" · ")}` : ""}</span>
     {evidence.period_start || evidence.period_end ? <span className="metric-detail">Period: {formatDate(evidence.period_start)} – {formatDate(evidence.period_end)}</span> : null}
-    {!evidence.usable ? <span className="metric-detail">Excluded: {evidence.issue ?? "Not eligible for tier computation."}</span> : null}
+    {!evidence.usable ? <span className="metric-detail">Excluded: {evidence.issue ?? "Not eligible for group computation."}</span> : null}
+    {evidence.usable && evidence.issue ? <span className="metric-detail">{evidence.issue}</span> : null}
   </li>;
 }
 
 function TierDetails({ model, selection }: { model: CatalogModel; selection: SelectionMetadata | null | undefined }) {
   const memberships = model.tiers ?? [];
-  if (!memberships.length) return <p className="detail-empty">No tier membership published for this model.</p>;
+  if (!memberships.length) return <p className="detail-empty">No group membership published for this model.</p>;
   return <div className="evaluation-sections">{[...new Set(memberships.map(membership => membership.tier))].map(tier => {
     const definition = selection?.definitions?.find(definition => definition.id === tier);
-    return <section aria-label={`${tierLabel(tier)} tier`} key={tier}>
+    return <section aria-label={`${tierLabel(tier)} group`} key={tier}>
       <div className="evaluation-heading"><h3>{tierLabel(tier)}</h3></div>
+      {definition?.description ? <p>{definition.description}</p> : null}
       {definition ? <p className="tier-rule">{definition.rule}</p> : null}
       <ul className="tier-memberships metric-list">{memberships.filter(membership => membership.tier === tier).map((membership, index) => {
         const evidence = (model.evidence ?? []).filter(evidence => membership.evidence.includes(evidence.id));
@@ -511,6 +515,7 @@ function TierDetails({ model, selection }: { model: CatalogModel; selection: Sel
           && evidence.some(item => threshold.dataset.split("+").some(dataset => dataset === `${item.dataset}/${item.name}` || dataset === item.dataset))) ?? [];
         return <li key={index}>
           <p className="tier-reason">{membership.reason}</p>
+          {membership.basis && membership.basis !== "measured" ? <span className="metric-detail">Evidence: {humanizeEnum(membership.basis)}</span> : null}
           {membership.reference_cost_usd != null ? <span className="metric-detail">${formatPrice(membership.reference_cost_usd, 8)} average per reference request · {formatNumber(selection?.reference_input_tokens ?? 3000)} uncached input + {formatNumber(selection?.reference_output_tokens ?? 1000)} output tokens</span> : null}
           {thresholds.map(threshold => <span className="metric-detail" key={`${threshold.dataset}-${threshold.published_at}`}>
             Comparison: {threshold.sample_count} Databricks models · {threshold.dataset}{threshold.published_at ? ` · ${formatDate(threshold.published_at)}` : ""}
@@ -612,21 +617,25 @@ function DetailPair({ children }: { children: ReactNode }) {
 }
 
 function AvailabilityDetails({ model }: { model: CatalogModel }) {
-  const entries = Object.entries(model.availability);
-  if (!entries.length) return <p className="muted">No availability published.</p>;
-  return <ul className="metric-list">{entries.map(([cloud, availability]) => (
-    <li key={cloud}>
+  const summary = availabilitySummary(model.availability);
+  if (!summary.cloudCount) return <p className="muted">No availability published.</p>;
+  const scope = (clouds: string[]) => clouds.length < summary.cloudCount
+    ? <span className="availability-scope">{clouds.map(cloud => cloudMeta[cloud as Cloud].label).join(", ")}: </span>
+    : null;
+  return <div className="availability-details">
+    <ul className="metric-list availability-deployments">{summary.deployments.map(deployment => <li key={deployment.clouds.join("-")}>
       <span className="availability-heading">
-        <CloudMark cloud={cloud as Cloud} />
-        <StatusMark status={availability.status} />
-        {availability.serving_modes.length ? <span className="availability-modes">{availability.serving_modes.map(humanizeEnum).join(", ")}</span> : null}
+        <span className="availability-clouds">{deployment.clouds.map(cloud => <CloudMark key={cloud} cloud={cloud as Cloud} />)}</span>
+        <StatusMark status={deployment.status} />
+        {deployment.serving_modes.length ? <span className="availability-modes">{deployment.serving_modes.map(humanizeEnum).join(", ")}</span> : null}
       </span>
-      {availability.details ? <span className="metric-detail">{availability.details}</span> : null}
-      {availability.service_name ? <span className="metric-detail">Service: <code>{availability.service_name}</code></span> : null}
-      {availability.endpoint_name ? <span className="metric-detail">Endpoint: <code>{availability.endpoint_name}</code></span> : null}
-      {availability.requirements?.map(requirement => <span className="metric-detail" key={requirement}>{requirement}</span>)}
-    </li>
-  ))}</ul>;
+    </li>)}</ul>
+    {summary.services.length || summary.endpoints.length ? <dl className="availability-identities">
+      {summary.services.map(group => <div key={`service-${group.text}`}><dt>Service</dt><dd>{scope(group.clouds)}<code>{group.text}</code></dd></div>)}
+      {summary.endpoints.map(group => <div key={`endpoint-${group.text}`}><dt>Endpoint</dt><dd>{scope(group.clouds)}<code>{group.text}</code></dd></div>)}
+    </dl> : null}
+    {summary.notes.length ? <ul className="metric-list availability-notes">{summary.notes.map(group => <li key={group.text}>{scope(group.clouds)}{group.text}</li>)}</ul> : null}
+  </div>;
 }
 
 function PriceDetails({ model }: { model: CatalogModel }) {
@@ -862,7 +871,7 @@ function ModelDetails({
       }}>
         <TabsList className="model-detail-tab-list" aria-label="Model information">
           <TabsTrigger value="details">Overview</TabsTrigger>
-          <TabsTrigger value="tiers">Tiers</TabsTrigger>
+          <TabsTrigger value="tiers">Groups</TabsTrigger>
           <TabsTrigger value="evaluations">Evaluations</TabsTrigger>
           <TabsTrigger value="pricing">Pricing</TabsTrigger>
         </TabsList>
@@ -872,7 +881,7 @@ function ModelDetails({
             expanded={descriptionExpanded}
             onExpandedChange={onDescriptionExpandedChange}
           />
-          {model.tiers?.length ? <DetailSection title="Tiers"><Chips values={tierChipLabels(model.tiers)} limit={model.tiers.length} /></DetailSection> : null}
+          {model.tiers?.length ? <DetailSection title="Groups"><Chips values={tierChipLabels(model.tiers)} limit={model.tiers.length} /></DetailSection> : null}
           {model.notices.length ? <DetailSection title="Notices" wide>
             <ul className="metric-list">{model.notices.map((notice, index) => (
               <li key={`${notice.kind}-${index}`}>
@@ -893,10 +902,10 @@ function ModelDetails({
           </dl>
           <div className="detail-columns">
             {capabilities.length ? <DetailSection title="Capabilities" sources={fieldSources(model, "capabilities")} wide><Chips values={capabilities} kind="capability" limit={8} /></DetailSection> : null}
-            {(hasReasoning || hasAvailability) ? <DetailPair>
+            {hasReasoning ? <DetailPair>
               {hasReasoning ? <DetailSection title="Reasoning controls" sources={fieldSources(model, "capabilities")}><ReasoningDetails model={model} /></DetailSection> : null}
-              {hasAvailability ? <DetailSection title="Cloud availability" sources={fieldSources(model, "availability")}><AvailabilityDetails model={model} /></DetailSection> : null}
             </DetailPair> : null}
+            {hasAvailability ? <DetailSection title="Cloud availability" sources={fieldSources(model, "availability")} wide><AvailabilityDetails model={model} /></DetailSection> : null}
             {(model.modalities.input.length || model.modalities.output.length) ? <DetailPair>
               {model.modalities.input.length ? <DetailSection title="Input modalities" sources={fieldSources(model, "modalities")}><Chips values={model.modalities.input} kind="modality" /></DetailSection> : null}
               {model.modalities.output.length ? <DetailSection title="Output modalities" sources={fieldSources(model, "modalities")}><Chips values={model.modalities.output} kind="modality" /></DetailSection> : null}
@@ -1057,9 +1066,9 @@ function App() {
       searchRank: Number.MAX_SAFE_INTEGER,
     })),
   [catalog]);
-  const selected = viewState.model
-    ? models.find(model => model.id === viewState.model) ?? null
-    : null;
+  const modelIdentities = useMemo(() => new CatalogIdentityIndex(models), [models]);
+  const selectedId = viewState.model ? modelIdentities.resolve(viewState.model)?.record.id : undefined;
+  const selected = selectedId ? models.find(model => model.id === selectedId) ?? null : null;
 
   const normalizedSearch = searchInput.trim().toLocaleLowerCase();
   const hasSearch = Boolean(normalizedSearch);
@@ -1167,7 +1176,7 @@ function App() {
     {
       id: "tiers",
       accessorFn: row => (row.tiers ?? []).map(membership => membership.tier),
-      header: "Tiers",
+      header: "Groups",
       enableSorting: false,
       filterFn: enumFilter,
       size: 240,

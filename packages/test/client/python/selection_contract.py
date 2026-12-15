@@ -42,8 +42,14 @@ def snapshot(
             "databricks-gpt-6-1-sol", "system.ai.gpt-6-1-sol", "openai/gpt-6.1-sol",
             "team-sol", "team-private-model",
         ]
+        feeds = [client.selection(filters) for filters in cases]
+        if workspace_enabled:
+            status = client.workspace_status()
+            for feed in feeds:
+                assert feed.selection.evaluated_at == status.refreshed_at
+                feed.selection.evaluated_at = client.updated_at
         return {
-            "feeds": [client.selection(filters) for filters in cases],
+            "feeds": feeds,
             "lists": [[record.id for record in client.list(filters)] for filters in cases],
             "resolved": {
                 identity: (match.record.id if (match := client.resolve(identity)) else None)
