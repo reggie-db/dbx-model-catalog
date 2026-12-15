@@ -20,14 +20,15 @@ export const SELECTION_RULES = {
       "use_cases": [
         "Multi-file implementation, refactoring and code review requiring contextual judgment",
         "Open-ended repository or backlog cleanup requiring scope discovery and reconciliation of status, acceptance criteria and dependencies",
-        "Analysis and document synthesis across multiple sources with consistency checks"
+        "Analysis and document synthesis across multiple sources with consistency checks",
+        "Requests that only reference a task, issue, document or branch whose content must be read before the scope is known"
       ],
       "rule": "At or above the median Artificial Analysis intelligence score among eligible Databricks models. Includes Frontier models; prices do not restrict capability membership."
     },
     {
       "id": "fast",
       "kind": "objective",
-      "description": "Prioritize measured latency among models with sufficient capability for the complete task. A short prompt or small edit does not establish low complexity; inspect capability and evidence freshness.",
+      "description": "Prioritize measured latency among models with sufficient capability for the complete task. A short prompt, a reference to a task or issue, or a small edit does not establish low complexity; inspect capability and evidence freshness.",
       "use_cases": [
         "Focused lookups and explanations with clear scope and limited investigation",
         "Precisely specified small changes with direct verification and low failure consequences",
@@ -38,7 +39,7 @@ export const SELECTION_RULES = {
     {
       "id": "economy",
       "kind": "objective",
-      "description": "Prioritize cost for routine, explicitly bounded work with clear completion criteria. Do not assume open-ended cleanup is bounded before assessing investigation and verification needs.",
+      "description": "Prioritize cost for routine, explicitly bounded work with clear completion criteria. The request itself must state the targets and completion criteria; a reference to a task or issue does not. Do not assume open-ended cleanup is bounded before assessing investigation and verification needs.",
       "use_cases": [
         "Extraction, classification and formatting of supplied records using explicit rules",
         "Batch edits or archiving where target items, operations and completion criteria are already specified",

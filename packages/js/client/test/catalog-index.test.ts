@@ -2,6 +2,7 @@ import { z } from "zod";
 import { describe, expect, test } from "bun:test";
 import { createModelCatalogIndex, enrichLiveModels } from "../src/catalog-index.js";
 import { modelIdentities } from "../src/identity.js";
+import { SELECTION_RULES } from "../src/_generated/selection-rules.js";
 import {
   CatalogCapabilitiesSchema,
   ModelGroupSchema,
@@ -77,7 +78,10 @@ test("described model group schemas compose into LLM tool arguments", () => {
   for (const definition of catalog.selection!.definitions!) {
     expect(description).toContain(definition.description);
     expect(ModelGroupDefinitionSchema.parse(definition)).toEqual(definition);
-    expect(definition.use_cases).toHaveLength(3);
+    const rule = SELECTION_RULES.definitions.find(({ id }) => id === definition.id);
+    expect(definition.description).toBe(rule?.description as string);
+    expect(definition.use_cases).toEqual([...(rule?.use_cases ?? [])]);
+    expect(definition.use_cases?.length).toBeGreaterThan(0);
     for (const useCase of definition.use_cases ?? []) expect(description).toContain(useCase);
   }
   expect(description).toContain("Reasoning effort is a separate");

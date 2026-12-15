@@ -674,7 +674,9 @@ Each `selection.definitions` entry has a concise `description` and a `use_cases`
 array of representative task patterns. These describe scope, ambiguity and
 verification needs rather than broad domains such as "coding". For example,
 open-ended backlog cleanup fits Advanced guidance; archiving specified tasks
-with explicit completion criteria fits Economy guidance. Fast membership alone
+with explicit completion criteria fits Economy guidance. A request that only
+references a task or issue, such as "take a crack at TASK-2", fits Advanced
+guidance until its content establishes a narrower scope. Fast membership alone
 does not establish sufficient task capability. Use cases are non-exhaustive
 guidance, not additional membership rules or model capability guarantees.
 
