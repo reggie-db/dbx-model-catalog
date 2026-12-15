@@ -1,0 +1,64 @@
+"""Verify the checked publication across its independently consumable formats."""
+
+import json
+import sqlite3
+from pathlib import Path
+
+from dbx_model_catalog import ModelCatalogClient, SelectionFeed
+from dbx_model_catalog.database import CATALOG_DATABASE_SCHEMA_VERSION
+from dbx_model_catalog.models import ModelCatalog
+from dbx_model_catalog.selection import build_selection_feed
+
+ROOT = Path(__file__).resolve().parents[3] / 'js' / 'web'
+
+
+def test_selection_publication_matches_catalog_and_versioned_lane():
+    catalog = ModelCatalog.model_validate_json((ROOT / 'catalog.json').read_bytes())
+    feed = SelectionFeed.model_validate_json((ROOT / 'selection.json').read_bytes())
+    assert feed == build_selection_feed(catalog)
+    assert len(feed.models) > 50  # Selection must not inherit the list API's default cap.
+    assert all(model.status == 'active' for model in feed.models.values())
+    lane = ROOT / 'catalog' / f'v{catalog.schema_version}'
+    assert (ROOT / 'selection.json').read_bytes() == (lane / 'selection.json').read_bytes()
+    assert ModelCatalogClient(catalog).selection() == feed
+
+
+def test_published_members_have_databricks_availability_and_resolvable_evidence():
+    catalog = ModelCatalog.model_validate_json((ROOT / 'catalog.json').read_bytes())
+    for identity, model in catalog.models.items():
+        evidence = {item.id: item for item in model.evidence or []}
+        for tier in model.tiers or []:
+            assert model.status == 'active' and model.type == 'chat', identity
+            clouds = [model.availability[tier.cloud]] if tier.cloud else model.availability.values()
+            assert any(cloud.status == 'active' and (cloud.endpoint_name or cloud.service_name) for cloud in clouds), identity
+            assert any('supported-models' in source.url for source in model.sources['availability']), identity
+            assert tier.evidence, (identity, tier.tier)
+            assert all(item in evidence and evidence[item].usable for item in tier.evidence), identity
+            for item in evidence.values():
+                if item.usable and item.published_at and model.release_date:
+                    assert item.published_at >= model.release_date, (identity, item.id)
+
+
+def test_sqlite_publication_preserves_memberships_evidence_and_policy():
+    catalog = ModelCatalog.model_validate_json((ROOT / 'catalog.json').read_bytes())
+    with sqlite3.connect(ROOT / 'catalog.sqlite') as database:
+        assert database.execute('PRAGMA integrity_check').fetchone() == ('ok',)
+        assert database.execute('PRAGMA user_version').fetchone() == (CATALOG_DATABASE_SCHEMA_VERSION,)
+        metadata = dict(database.execute('SELECT key,value FROM metadata'))
+        assert json.loads(metadata['selection']) == catalog.selection.model_dump(mode='json')
+        for identity, model in catalog.models.items():
+            tiers = [json.loads(row[0]) for row in database.execute('SELECT payload_json FROM tiers WHERE model_id=? ORDER BY tier,cloud', (identity,))]
+            expected = [item.model_dump(mode='json') for item in sorted(model.tiers or [], key=lambda item: (item.tier, item.cloud or ''))]
+            assert tiers == expected
+            evidence = [json.loads(row[0]) for row in database.execute('SELECT payload_json FROM evidence WHERE model_id=? ORDER BY id', (identity,))]
+            assert evidence == [item.model_dump(mode='json') for item in sorted(model.evidence or [], key=lambda item: item.id)]
+
+
+def test_system_one_records_publish_decision_type_without_chat_tiers():
+    catalog = ModelCatalog.model_validate_json((ROOT / 'catalog.json').read_bytes())
+    for identity in ('databricks-openjev-qwen35-4b', 'databricks-typesafeai-jev-1-14-0'):
+        model = catalog.models[identity]
+        assert model.type == 'decision'
+        assert model.modalities.output == ['decision']
+        assert not model.tiers
+        assert model.capabilities.tools is None

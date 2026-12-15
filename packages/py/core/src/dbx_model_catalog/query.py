@@ -504,6 +504,9 @@ def _unwrap_array_schemas(
 
 
 def _expand_schema(schema: Mapping[str, object]) -> list[Mapping[str, object]]:
+    reference = schema.get("$ref")
+    if isinstance(reference, str) and reference.startswith("#/$defs/"):
+        schema = _catalog_schema()["$defs"][reference.removeprefix("#/$defs/")]
     variants = schema.get("oneOf") or schema.get("anyOf")
     if not isinstance(variants, list):
         return [schema]

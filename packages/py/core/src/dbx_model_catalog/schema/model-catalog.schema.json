@@ -1,1042 +1,614 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "type": "object",
-  "properties": {
-    "schema_version": {
-      "type": "number",
-      "const": 16,
-      "description": "Version of the published catalog contract."
-    },
-    "updated_at": {
-      "type": "string",
-      "format": "date-time",
-      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
-      "description": "Latest source-fetch timestamp represented by the catalog."
-    },
-    "models": {
-      "type": "object",
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1,
-        "description": "Databricks serving endpoint or model service identifier used as the catalog key."
-      },
-      "additionalProperties": {
-        "$ref": "#/$defs/CatalogModel"
-      },
-      "description": "Models keyed by Databricks serving endpoint or model service identifier."
-    }
-  },
-  "required": [
-    "schema_version",
-    "updated_at",
-    "models"
-  ],
-  "additionalProperties": false,
-  "description": "Published Databricks model catalog with identity, capabilities, availability, pricing, lifecycle, rankings, and benchmarks.",
-  "title": "ModelCatalog",
   "$defs": {
-    "CatalogModel": {
-      "type": "object",
+    "Availability": {
+      "additionalProperties": false,
+      "description": "Model availability on one Databricks cloud provider.",
       "properties": {
-        "name": {
-          "type": "string",
-          "description": "Canonical model name from Databricks documentation."
+        "status": {
+          "$ref": "#/$defs/Status1"
         },
-        "description": {
-          "type": "string",
-          "description": "Consolidated description of the model and intended use."
-        },
-        "aliases": {
-          "type": "array",
+        "serving_modes": {
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/ServingMode"
           },
-          "description": "Alternative names and identifiers; excludes the catalog key."
+          "title": "Serving Modes",
+          "type": "array"
         },
-        "type": {
-          "type": "string",
-          "enum": [
-            "chat",
-            "image",
-            "video",
-            "embedding",
-            "reranking",
-            "decision",
-            "transcription",
-            "speech",
-            "realtime",
-            "extraction",
-            "audio"
+        "details": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ],
-          "description": "Normalized model type."
+          "default": null,
+          "title": "Details"
         },
-        "family": {
-          "description": "Model family used to group related versions.",
+        "service_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Service Name"
+        },
+        "endpoint_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Endpoint Name"
+        },
+        "requirements": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Requirements"
+        }
+      },
+      "required": [
+        "status",
+        "serving_modes"
+      ],
+      "title": "Availability",
+      "type": "object"
+    },
+    "AveragePrice": {
+      "additionalProperties": false,
+      "description": "Normalized Databricks price in one currency.",
+      "properties": {
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "rates": {
+          "additionalProperties": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "propertyNames": {
+            "minLength": 1
+          },
+          "title": "Rates",
+          "type": "object"
+        }
+      },
+      "required": [
+        "unit",
+        "rates"
+      ],
+      "title": "AveragePrice",
+      "type": "object"
+    },
+    "Benchmark": {
+      "additionalProperties": false,
+      "description": "Task-suite benchmark result.",
+      "properties": {
+        "source_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Model"
+        },
+        "name": {
+          "title": "Name",
           "type": "string"
         },
-        "publisher": {
-          "description": "Organization that develops or publishes the model.",
-          "type": "string"
+        "rank": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Rank",
+          "type": "integer"
         },
-        "license": {
-          "description": "Model license or upstream license classification.",
-          "type": "string"
+        "score": {
+          "title": "Score",
+          "type": "number"
         },
-        "open_weights": {
-          "description": "Whether model weights are publicly available.",
+        "task_count": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Task Count",
+          "type": "integer"
+        },
+        "published_at": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Published At"
+        },
+        "variant": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Variant2"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/SourceLink"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "rank",
+        "score",
+        "task_count",
+        "sources"
+      ],
+      "title": "Benchmark",
+      "type": "object"
+    },
+    "Budget": {
+      "additionalProperties": false,
+      "description": "Supported reasoning-token budget range.",
+      "properties": {
+        "min": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min"
+        },
+        "max": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        }
+      },
+      "title": "Budget",
+      "type": "object"
+    },
+    "Capabilities": {
+      "additionalProperties": false,
+      "description": "Capabilities used to select the model for a workload.",
+      "properties": {
+        "attachments": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attachments"
+        },
+        "tools": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tools"
+        },
+        "structured_output": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Structured Output"
+        },
+        "temperature": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Temperature"
+        },
+        "interleaved_reasoning": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Interleaved Reasoning"
+        },
+        "responses": {
+          "title": "Responses",
           "type": "boolean"
         },
-        "status": {
-          "type": "string",
-          "enum": [
-            "active",
-            "preview",
-            "alpha",
-            "beta",
-            "legacy",
-            "deprecated",
-            "retired"
+        "apply_patch": {
+          "title": "Apply Patch",
+          "type": "boolean"
+        },
+        "web_search": {
+          "title": "Web Search",
+          "type": "boolean"
+        },
+        "reasoning": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reasoning"
+            },
+            {
+              "$ref": "#/$defs/Reasoning1"
+            },
+            {
+              "type": "null"
+            }
           ],
-          "description": "Current normalized lifecycle state."
+          "default": null,
+          "title": "Reasoning"
+        }
+      },
+      "required": [
+        "responses",
+        "apply_patch",
+        "web_search"
+      ],
+      "title": "Capabilities",
+      "type": "object"
+    },
+    "CatalogModel": {
+      "additionalProperties": false,
+      "description": "Published statistics for one Databricks model.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        },
+        "type": {
+          "$ref": "#/$defs/Type"
+        },
+        "family": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Family"
+        },
+        "publisher": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Publisher"
+        },
+        "license": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "License"
+        },
+        "open_weights": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Open Weights"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
         },
         "release_date": {
-          "description": "Model release date.",
-          "type": "string",
-          "format": "date",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Release Date"
         },
         "last_updated": {
-          "description": "Latest known model revision or metadata date.",
-          "type": "string",
-          "format": "date",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Updated"
         },
         "knowledge_cutoff": {
-          "description": "Latest date covered by the model's stated training knowledge.",
-          "type": "string",
-          "format": "date",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Knowledge Cutoff"
         },
         "retirement": {
-          "description": "Databricks retirement and replacement information.",
-          "type": "object",
-          "properties": {
-            "schedules": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "offering": {
-                    "type": "string",
-                    "description": "Serving offering affected by this retirement schedule."
-                  },
-                  "dates": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "date",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-                      "description": "ISO 8601 calendar date in YYYY-MM-DD format."
-                    },
-                    "description": "Retirement dates documented for the offering."
-                  }
-                },
-                "required": [
-                  "offering",
-                  "dates"
-                ],
-                "additionalProperties": false,
-                "description": "Retirement dates for one serving offering."
-              },
-              "description": "Retirement schedules by serving offering."
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Retirement"
             },
-            "replacement": {
-              "description": "Catalog key of the recommended replacement model when matched.",
-              "type": "string",
-              "minLength": 1
-            },
-            "replacement_name": {
-              "description": "Documented replacement model name when no catalog key is matched.",
-              "type": "string"
+            {
+              "type": "null"
             }
-          },
-          "required": [
-            "schedules"
           ],
-          "additionalProperties": false
+          "default": null
         },
         "modalities": {
-          "type": "object",
-          "properties": {
-            "input": {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "text",
-                      "image",
-                      "audio",
-                      "video",
-                      "application/pdf",
-                      "embedding",
-                      "reranking",
-                      "decision"
-                    ],
-                    "description": "Known model input and output modalities."
-                  },
-                  {
-                    "type": "string",
-                    "pattern": "^(text|image|audio|video|application)\\/[A-Za-z0-9.+-]+$",
-                    "description": "Valid media MIME type."
-                  }
-                ],
-                "description": "Model input or output modality."
-              },
-              "description": "Modalities accepted by the model."
-            },
-            "output": {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "text",
-                      "image",
-                      "audio",
-                      "video",
-                      "application/pdf",
-                      "embedding",
-                      "reranking",
-                      "decision"
-                    ],
-                    "description": "Known model input and output modalities."
-                  },
-                  {
-                    "type": "string",
-                    "pattern": "^(text|image|audio|video|application)\\/[A-Za-z0-9.+-]+$",
-                    "description": "Valid media MIME type."
-                  }
-                ],
-                "description": "Model input or output modality."
-              },
-              "description": "Modalities produced by the model."
-            }
-          },
-          "required": [
-            "input",
-            "output"
-          ],
-          "additionalProperties": false,
-          "description": "Model input and output modalities."
+          "$ref": "#/$defs/Modalities"
         },
         "capabilities": {
-          "type": "object",
-          "properties": {
-            "attachments": {
-              "description": "Whether requests can include image, audio, video, or PDF attachments.",
-              "type": "boolean"
-            },
-            "tools": {
-              "description": "Whether the model supports tool or function calling.",
-              "type": "boolean"
-            },
-            "structured_output": {
-              "description": "Whether the model supports schema-constrained output.",
-              "type": "boolean"
-            },
-            "temperature": {
-              "description": "Whether the model supports temperature sampling.",
-              "type": "boolean"
-            },
-            "interleaved_reasoning": {
-              "description": "Whether reasoning content can be interleaved with the answer.",
-              "type": "boolean"
-            },
-            "responses": {
-              "type": "boolean",
-              "description": "Whether Databricks documents OpenAI Responses API support."
-            },
-            "apply_patch": {
-              "type": "boolean",
-              "description": "Whether Databricks documents support for the apply_patch tool."
-            },
-            "web_search": {
-              "type": "boolean",
-              "description": "Whether Databricks documents native web search support."
-            },
-            "reasoning": {
-              "description": "Reasoning support and controls when known.",
-              "oneOf": [
-                {
-                  "type": "object",
-                  "properties": {
-                    "supported": {
-                      "type": "boolean",
-                      "const": false,
-                      "description": "The model does not support explicit reasoning controls."
-                    }
-                  },
-                  "required": [
-                    "supported"
-                  ],
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "supported": {
-                      "type": "boolean",
-                      "const": true,
-                      "description": "The model supports explicit reasoning controls."
-                    },
-                    "effort": {
-                      "description": "Supported reasoning effort levels.",
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "none",
-                          "minimal",
-                          "low",
-                          "medium",
-                          "high",
-                          "xhigh",
-                          "max",
-                          "default"
-                        ],
-                        "description": "Normalized reasoning effort level."
-                      }
-                    },
-                    "default_effort": {
-                      "description": "Default reasoning effort when no level is specified.",
-                      "type": "string",
-                      "enum": [
-                        "none",
-                        "minimal",
-                        "low",
-                        "medium",
-                        "high",
-                        "xhigh",
-                        "max",
-                        "default"
-                      ]
-                    },
-                    "toggle": {
-                      "description": "Whether reasoning can be explicitly enabled or disabled.",
-                      "type": "boolean"
-                    },
-                    "budget": {
-                      "description": "Supported reasoning-token budget range.",
-                      "type": "object",
-                      "properties": {
-                        "min": {
-                          "description": "Minimum supported reasoning-token budget.",
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "max": {
-                          "description": "Maximum supported reasoning-token budget.",
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        }
-                      },
-                      "additionalProperties": false
-                    },
-                    "description": {
-                      "description": "Combined Databricks description of reasoning behavior.",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "supported"
-                  ],
-                  "additionalProperties": false
-                }
-              ]
-            }
-          },
-          "required": [
-            "responses",
-            "apply_patch",
-            "web_search"
-          ],
-          "additionalProperties": false,
-          "description": "Capabilities used to select the model for a workload."
+          "$ref": "#/$defs/Capabilities"
         },
         "limits": {
-          "description": "Documented token limits.",
-          "type": "object",
-          "properties": {
-            "context": {
-              "description": "Maximum context window in tokens.",
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9007199254740991
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Limits"
             },
-            "input": {
-              "description": "Maximum input length in tokens.",
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9007199254740991
-            },
-            "output": {
-              "description": "Maximum generated output length in tokens.",
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9007199254740991
+            {
+              "type": "null"
             }
-          },
-          "additionalProperties": false
+          ],
+          "default": null
         },
         "rate_limits": {
-          "description": "Published Databricks pay-per-token rate limits.",
-          "type": "object",
-          "properties": {
-            "input_tokens_per_minute": {
-              "description": "Published input tokens per minute, or null when unpublished.",
-              "type": ["integer", "null"],
-              "minimum": 0,
-              "maximum": 9007199254740991
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RateLimits"
             },
-            "output_tokens_per_minute": {
-              "description": "Published output tokens per minute, or null when unpublished.",
-              "type": ["integer", "null"],
-              "minimum": 0,
-              "maximum": 9007199254740991
-            },
-            "queries_per_hour": {
-              "description": "Published requests or queries per hour, or null when unpublished.",
-              "type": ["integer", "null"],
-              "minimum": 0,
-              "maximum": 9007199254740991
+            {
+              "type": "null"
             }
-          },
-          "required": [
-            "input_tokens_per_minute",
-            "output_tokens_per_minute",
-            "queries_per_hour"
           ],
-          "additionalProperties": false
+          "default": null
         },
         "latency": {
-          "description": "Public benchmark latency metadata when matched.",
-          "type": "object",
-          "properties": {
-            "score": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "description": "Normalized response time in milliseconds; lower values are faster."
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Latency"
             },
-            "measurements": {
-              "type": "object",
-              "properties": {
-                "time_to_first_token_ms": {"type": "number", "minimum": 0},
-                "output_tokens_per_second": {"type": "number", "exclusiveMinimum": 0},
-                "successful_run_count": {"type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991},
-                "completion_token_count": {"type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991},
-                "measured_at": {"type": "string", "format": "date-time"}
-              },
-              "required": [
-                "time_to_first_token_ms",
-                "output_tokens_per_second",
-                "successful_run_count",
-                "completion_token_count",
-                "measured_at"
-              ],
-              "additionalProperties": false
+            {
+              "type": "null"
             }
-          },
-          "required": ["score", "measurements"],
-          "additionalProperties": false
+          ],
+          "default": null
         },
         "tasks": {
-          "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "High-level tasks documented for the model."
+          "title": "Tasks",
+          "type": "array"
         },
         "use_cases": {
-          "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Example use cases documented for the model."
+          "title": "Use Cases",
+          "type": "array"
         },
         "availability": {
-          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Availability"
+          },
           "propertyNames": {
-            "type": "string",
             "enum": [
               "aws",
               "azure",
               "gcp"
-            ],
-            "description": "Cloud provider where Databricks serves the model."
+            ]
           },
-          "additionalProperties": {
-            "type": "object",
-            "properties": {
-              "status": {
-                "type": "string",
-                "enum": [
-                  "active",
-                  "preview",
-                  "alpha",
-                  "beta",
-                  "legacy",
-                  "deprecated",
-                  "retired"
-                ],
-                "description": "Lifecycle state for this cloud-provider deployment."
-              },
-              "serving_modes": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "pay_per_token",
-                    "priority_pay_per_token",
-                    "provisioned_throughput",
-                    "batch"
-                  ],
-                  "description": "Databricks serving mode available for the model."
-                },
-                "description": "Serving modes documented or priced for this deployment."
-              },
-              "details": {
-                "description": "Additional Databricks availability details.",
-                "type": "string"
-              }
-            },
-            "required": [
-              "status",
-              "serving_modes"
-            ],
-            "additionalProperties": false,
-            "description": "Model availability on one Databricks cloud provider."
-          },
-          "description": "Availability keyed by Databricks cloud provider."
+          "title": "Availability",
+          "type": "object"
         },
         "price": {
-          "type": "object",
-          "propertyNames": {
-            "type": "string",
-            "enum": [
-              "aws",
-              "azure",
-              "gcp"
-            ],
-            "description": "Cloud provider where Databricks serves the model."
-          },
           "additionalProperties": {
-            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/Price"
+            },
             "propertyNames": {
-              "type": "string",
               "enum": [
                 "DBU",
                 "USD"
-              ],
-              "description": "Currency or Databricks billing unit used by a price."
+              ]
             },
-            "additionalProperties": {
-              "type": "object",
-              "properties": {
-                "unit": {
-                  "type": "string",
-                  "enum": [
-                    "per_million_tokens",
-                    "per_hour",
-                    "per_hour_per_50_model_units"
-                  ],
-                  "description": "Quantity to which the rates apply."
-                },
-                "rates": {
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "Billing dimension such as input, output, cache_read, or hour."
-                  },
-                  "additionalProperties": {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "description": "Rates keyed by billing dimension."
-                }
-              },
-              "required": [
-                "unit",
-                "rates"
-              ],
-              "additionalProperties": false,
-              "description": "Normalized Databricks price in one currency."
-            },
-            "description": "Available DBU and USD prices."
+            "type": "object"
           },
-          "description": "Average Databricks DBU and USD prices for each cloud provider."
+          "propertyNames": {
+            "enum": [
+              "aws",
+              "azure",
+              "gcp"
+            ]
+          },
+          "title": "Price",
+          "type": "object"
         },
         "average_price": {
-          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/AveragePrice"
+          },
           "propertyNames": {
-            "type": "string",
             "enum": [
               "DBU",
               "USD"
-            ],
-            "description": "Currency or Databricks billing unit used by a price."
+            ]
           },
-          "additionalProperties": {
-            "type": "object",
-            "properties": {
-              "unit": {
-                "type": "string",
-                "enum": [
-                  "per_million_tokens",
-                  "per_hour",
-                  "per_hour_per_50_model_units"
-                ],
-                "description": "Quantity to which the rates apply."
-              },
-              "rates": {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "Billing dimension such as input, output, cache_read, or hour."
-                },
-                "additionalProperties": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "description": "Rates keyed by billing dimension."
-              }
-            },
-            "required": [
-              "unit",
-              "rates"
-            ],
-            "additionalProperties": false,
-            "description": "Normalized Databricks price in one currency."
-          },
-          "description": "Average Databricks DBU and USD price across cloud providers and matched pricing variants."
+          "title": "Average Price",
+          "type": "object"
         },
         "sources": {
-          "type": "object",
-          "propertyNames": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Catalog field supported by these sources."
-          },
           "additionalProperties": {
-            "type": "array",
             "items": {
               "$ref": "#/$defs/SourceLink"
-            }
+            },
+            "type": "array"
           },
-          "description": "Openable sources keyed by the catalog field they support."
+          "propertyNames": {
+            "minLength": 1
+          },
+          "title": "Sources",
+          "type": "object"
         },
         "notices": {
-          "type": "array",
           "items": {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "note",
-                      "important",
-                      "warning",
-                      "tip",
-                      "caution",
-                      "info"
-                    ],
-                    "description": "Known Databricks documentation notice kinds."
-                  },
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                ],
-                "description": "Documentation notice kind."
-              },
-              "title": {
-                "description": "Notice title when it adds information beyond the kind.",
-                "type": "string"
-              },
-              "text": {
-                "type": "string",
-                "description": "Deduplicated notice text."
-              },
-              "sources": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/SourceLink"
-                },
-                "description": "Openable sources supporting the notice."
-              }
-            },
-            "required": [
-              "kind",
-              "text",
-              "sources"
-            ],
-            "additionalProperties": false,
-            "description": "Important Databricks documentation notice."
+            "$ref": "#/$defs/Notice"
           },
-          "description": "Deduplicated Databricks documentation notices."
+          "title": "Notices",
+          "type": "array"
         },
         "rankings": {
-          "type": "array",
           "items": {
-            "oneOf": [
+            "anyOf": [
               {
-                "type": "object",
-                "properties": {
-                  "domain": {
-                    "type": "string",
-                    "description": "Leaderboard domain or configuration."
-                  },
-                  "category": {
-                    "type": "string",
-                    "description": "Leaderboard category within the domain."
-                  },
-                  "rank": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991,
-                    "description": "One-based leaderboard rank."
-                  },
-                  "published_at": {
-                    "description": "Leaderboard publication date.",
-                    "type": "string",
-                    "format": "date",
-                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
-                  },
-                  "variant": {
-                    "description": "Evaluated model variant when it differs from the base model.",
-                    "type": "object",
-                    "properties": {
-                      "reasoning": {
-                        "description": "Whether the evaluated variant used reasoning.",
-                        "type": "boolean"
-                      },
-                      "reasoning_effort": {
-                        "description": "Reasoning effort used by the evaluated variant.",
-                        "type": "string",
-                        "enum": [
-                          "none",
-                          "minimal",
-                          "low",
-                          "medium",
-                          "high",
-                          "xhigh",
-                          "max",
-                          "default"
-                        ]
-                      },
-                      "reasoning_mode": {
-                        "description": "Reasoning execution mode used by the evaluated variant.",
-                        "type": "string",
-                        "enum": [
-                          "auto",
-                          "thinking"
-                        ]
-                      },
-                      "harness": {
-                        "description": "Agent or evaluation harness used for the result.",
-                        "type": "string"
-                      },
-                      "context": {
-                        "description": "Context-window size used by the evaluated variant.",
-                        "type": "integer",
-                        "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  "sources": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/$defs/SourceLink"
-                    },
-                    "description": "Openable leaderboard sources for this result."
-                  },
-                  "metric": {
-                    "type": "string",
-                    "const": "rating",
-                    "description": "This ranking uses a preference rating."
-                  },
-                  "rating": {
-                    "type": "number",
-                    "description": "Central rating estimate."
-                  },
-                  "lower": {
-                    "type": "number",
-                    "description": "Lower confidence bound."
-                  },
-                  "upper": {
-                    "type": "number",
-                    "description": "Upper confidence bound."
-                  },
-                  "variance": {
-                    "type": "number",
-                    "minimum": 0,
-                    "description": "Estimated rating variance."
-                  },
-                  "votes": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991,
-                    "description": "Human preference votes used for the rating."
-                  }
-                },
-                "required": [
-                  "domain",
-                  "category",
-                  "rank",
-                  "sources",
-                  "metric",
-                  "rating",
-                  "lower",
-                  "upper",
-                  "variance",
-                  "votes"
-                ],
-                "additionalProperties": false,
-                "description": "Competitive ranking based on human preference ratings."
+                "$ref": "#/$defs/Rankings"
               },
               {
-                "type": "object",
-                "properties": {
-                  "domain": {
-                    "type": "string",
-                    "description": "Leaderboard domain or configuration."
-                  },
-                  "category": {
-                    "type": "string",
-                    "description": "Leaderboard category within the domain."
-                  },
-                  "rank": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991,
-                    "description": "One-based leaderboard rank."
-                  },
-                  "published_at": {
-                    "description": "Leaderboard publication date.",
-                    "type": "string",
-                    "format": "date",
-                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
-                  },
-                  "variant": {
-                    "description": "Evaluated model variant when it differs from the base model.",
-                    "type": "object",
-                    "properties": {
-                      "reasoning": {
-                        "description": "Whether the evaluated variant used reasoning.",
-                        "type": "boolean"
-                      },
-                      "reasoning_effort": {
-                        "description": "Reasoning effort used by the evaluated variant.",
-                        "type": "string",
-                        "enum": [
-                          "none",
-                          "minimal",
-                          "low",
-                          "medium",
-                          "high",
-                          "xhigh",
-                          "max",
-                          "default"
-                        ]
-                      },
-                      "reasoning_mode": {
-                        "description": "Reasoning execution mode used by the evaluated variant.",
-                        "type": "string",
-                        "enum": [
-                          "auto",
-                          "thinking"
-                        ]
-                      },
-                      "harness": {
-                        "description": "Agent or evaluation harness used for the result.",
-                        "type": "string"
-                      },
-                      "context": {
-                        "description": "Context-window size used by the evaluated variant.",
-                        "type": "integer",
-                        "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  "sources": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/$defs/SourceLink"
-                    },
-                    "description": "Openable leaderboard sources for this result."
-                  },
-                  "metric": {
-                    "type": "string",
-                    "const": "score",
-                    "description": "This ranking uses an evaluation score."
-                  },
-                  "score": {
-                    "type": "number",
-                    "description": "Central score estimate."
-                  },
-                  "lower": {
-                    "type": "number",
-                    "description": "Lower confidence bound."
-                  },
-                  "upper": {
-                    "type": "number",
-                    "description": "Upper confidence bound."
-                  },
-                  "observations": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991,
-                    "description": "Observations used to estimate the score."
-                  },
-                  "sessions": {
-                    "anyOf": [
-                      {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Evaluation sessions, or null when not reported."
-                  }
-                },
-                "required": [
-                  "domain",
-                  "category",
-                  "rank",
-                  "sources",
-                  "metric",
-                  "score",
-                  "lower",
-                  "upper",
-                  "observations",
-                  "sessions"
-                ],
-                "additionalProperties": false,
-                "description": "Competitive ranking based on a scored evaluation."
+                "$ref": "#/$defs/Rankings1"
               }
-            ],
-            "description": "Competitive leaderboard ranking."
+            ]
           },
-          "description": "Competitive leaderboard rankings matched to the model."
+          "title": "Rankings",
+          "type": "array"
         },
         "benchmarks": {
-          "type": "array",
           "items": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string",
-                "description": "Benchmark category or task-suite name."
-              },
-              "rank": {
-                "type": "integer",
-                "exclusiveMinimum": 0,
-                "maximum": 9007199254740991,
-                "description": "One-based benchmark rank."
-              },
-              "score": {
-                "type": "number",
-                "description": "Benchmark score."
-              },
-              "task_count": {
-                "type": "integer",
-                "exclusiveMinimum": 0,
-                "maximum": 9007199254740991,
-                "description": "Tasks represented by the benchmark score."
-              },
-              "published_at": {
-                "description": "Benchmark publication date.",
-                "type": "string",
-                "format": "date",
-                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
-              },
-              "variant": {
-                "description": "Evaluated model variant when it differs from the base model.",
-                "type": "object",
-                "properties": {
-                  "reasoning": {
-                    "description": "Whether the evaluated variant used reasoning.",
-                    "type": "boolean"
-                  },
-                  "reasoning_effort": {
-                    "description": "Reasoning effort used by the evaluated variant.",
-                    "type": "string",
-                    "enum": [
-                      "none",
-                      "minimal",
-                      "low",
-                      "medium",
-                      "high",
-                      "xhigh",
-                      "max",
-                      "default"
-                    ]
-                  },
-                  "reasoning_mode": {
-                    "description": "Reasoning execution mode used by the evaluated variant.",
-                    "type": "string",
-                    "enum": [
-                      "auto",
-                      "thinking"
-                    ]
-                  },
-                  "harness": {
-                    "description": "Agent or evaluation harness used for the result.",
-                    "type": "string"
-                  },
-                  "context": {
-                    "description": "Context-window size used by the evaluated variant.",
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "additionalProperties": false
-              },
-              "sources": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/SourceLink"
-                },
-                "description": "Openable benchmark sources for this result."
-              }
-            },
-            "required": [
-              "name",
-              "rank",
-              "score",
-              "task_count",
-              "sources"
-            ],
-            "additionalProperties": false,
-            "description": "Task-suite benchmark result."
+            "$ref": "#/$defs/Benchmark"
           },
-          "description": "Task-suite benchmark results matched to the model."
+          "title": "Benchmarks",
+          "type": "array"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/ModelEvidence"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence"
+        },
+        "tiers": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/TierMembership"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tiers"
         }
       },
       "required": [
@@ -1057,31 +629,1644 @@
         "rankings",
         "benchmarks"
       ],
-      "additionalProperties": false,
-      "description": "Published statistics for one Databricks model.",
-      "title": "CatalogModel"
+      "title": "CatalogModel",
+      "type": "object"
     },
-    "SourceLink": {
-      "type": "object",
+    "DefaultEffort": {
+      "description": "Default reasoning effort when no level is specified.",
+      "enum": [
+        "none",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "default"
+      ],
+      "title": "DefaultEffort",
+      "type": "string"
+    },
+    "EffortEnum": {
+      "description": "Normalized reasoning effort level.",
+      "enum": [
+        "none",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "default"
+      ],
+      "title": "EffortEnum",
+      "type": "string"
+    },
+    "EvidenceSourceStatus": {
+      "additionalProperties": false,
       "properties": {
-        "label": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Human-readable source name."
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "current",
+            "disabled",
+            "unavailable"
+          ],
+          "title": "Status",
+          "type": "string"
         },
         "url": {
-          "type": "string",
+          "title": "Url",
+          "type": "string"
+        },
+        "fetched_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fetched At"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        },
+        "citation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Citation"
+        },
+        "license": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "License"
+        },
+        "metadata": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metadata"
+        }
+      },
+      "required": [
+        "source",
+        "status",
+        "url"
+      ],
+      "title": "EvidenceSourceStatus",
+      "type": "object"
+    },
+    "Input": {
+      "description": "Known model input and output modalities.",
+      "enum": [
+        "text",
+        "image",
+        "audio",
+        "video",
+        "application/pdf",
+        "embedding",
+        "reranking",
+        "decision"
+      ],
+      "title": "Input",
+      "type": "string"
+    },
+    "Kind": {
+      "description": "Known Databricks documentation notice kinds.",
+      "enum": [
+        "note",
+        "important",
+        "warning",
+        "tip",
+        "caution",
+        "info"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "Latency": {
+      "additionalProperties": false,
+      "description": "Normalized response-time score and public benchmark measurements.",
+      "properties": {
+        "score": {
+          "exclusiveMinimum": 0.0,
+          "title": "Score",
+          "type": "number"
+        },
+        "measurements": {
+          "$ref": "#/$defs/LatencyMeasurements"
+        }
+      },
+      "required": [
+        "score",
+        "measurements"
+      ],
+      "title": "Latency",
+      "type": "object"
+    },
+    "LatencyMeasurements": {
+      "additionalProperties": false,
+      "description": "Public benchmark measurements underlying one latency score.",
+      "properties": {
+        "time_to_first_token_ms": {
+          "minimum": 0.0,
+          "title": "Time To First Token Ms",
+          "type": "number"
+        },
+        "output_tokens_per_second": {
+          "exclusiveMinimum": 0.0,
+          "title": "Output Tokens Per Second",
+          "type": "number"
+        },
+        "successful_run_count": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Successful Run Count",
+          "type": "integer"
+        },
+        "completion_token_count": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Completion Token Count",
+          "type": "integer"
+        },
+        "measured_at": {
+          "format": "date-time",
+          "title": "Measured At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "time_to_first_token_ms",
+        "output_tokens_per_second",
+        "successful_run_count",
+        "completion_token_count",
+        "measured_at"
+      ],
+      "title": "LatencyMeasurements",
+      "type": "object"
+    },
+    "Limits": {
+      "additionalProperties": false,
+      "description": "Documented token limits.",
+      "properties": {
+        "context": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context"
+        },
+        "input": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input"
+        },
+        "output": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output"
+        }
+      },
+      "title": "Limits",
+      "type": "object"
+    },
+    "Modalities": {
+      "additionalProperties": false,
+      "description": "Model input and output modalities.",
+      "properties": {
+        "input": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Input"
+              },
+              {
+                "pattern": "^(text|image|audio|video|application)\\/[A-Za-z0-9.+-]+$",
+                "type": "string"
+              }
+            ]
+          },
+          "title": "Input",
+          "type": "array"
+        },
+        "output": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Output"
+              },
+              {
+                "pattern": "^(text|image|audio|video|application)\\/[A-Za-z0-9.+-]+$",
+                "type": "string"
+              }
+            ]
+          },
+          "title": "Output",
+          "type": "array"
+        }
+      },
+      "required": [
+        "input",
+        "output"
+      ],
+      "title": "Modalities",
+      "type": "object"
+    },
+    "ModelEvidence": {
+      "additionalProperties": false,
+      "description": "Source-qualified observation, including unusable evidence and its reason.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "dataset": {
+          "title": "Dataset",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "source_model": {
+          "title": "Source Model",
+          "type": "string"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Score"
+        },
+        "rank": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rank"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "direction": {
+          "default": "higher",
+          "enum": [
+            "higher",
+            "lower"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "variant": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Variant"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "published_at": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Published At"
+        },
+        "fetched_at": {
+          "format": "date-time",
+          "title": "Fetched At",
+          "type": "string"
+        },
+        "period_start": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Period Start"
+        },
+        "period_end": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Period End"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/SourceLink"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "usable": {
+          "default": true,
+          "title": "Usable",
+          "type": "boolean"
+        },
+        "issue": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Issue"
+        },
+        "metadata": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metadata"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "dataset",
+        "name",
+        "source_model",
+        "fetched_at",
+        "sources"
+      ],
+      "title": "ModelEvidence",
+      "type": "object"
+    },
+    "Notice": {
+      "additionalProperties": false,
+      "description": "Important Databricks documentation notice.",
+      "properties": {
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Kind"
+            },
+            {
+              "minLength": 1,
+              "type": "string"
+            }
+          ],
+          "title": "Kind"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/SourceLink"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "text",
+        "sources"
+      ],
+      "title": "Notice",
+      "type": "object"
+    },
+    "Output": {
+      "description": "Known model input and output modalities.",
+      "enum": [
+        "text",
+        "image",
+        "audio",
+        "video",
+        "application/pdf",
+        "embedding",
+        "reranking",
+        "decision"
+      ],
+      "title": "Output",
+      "type": "string"
+    },
+    "Price": {
+      "additionalProperties": false,
+      "description": "Normalized Databricks price in one currency.",
+      "properties": {
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "rates": {
+          "additionalProperties": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "propertyNames": {
+            "minLength": 1
+          },
+          "title": "Rates",
+          "type": "object"
+        }
+      },
+      "required": [
+        "unit",
+        "rates"
+      ],
+      "title": "Price",
+      "type": "object"
+    },
+    "Rankings": {
+      "additionalProperties": false,
+      "description": "Competitive ranking based on human preference ratings.",
+      "properties": {
+        "source_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Model"
+        },
+        "domain": {
+          "title": "Domain",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "rank": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Rank",
+          "type": "integer"
+        },
+        "published_at": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Published At"
+        },
+        "variant": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Variant"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/SourceLink"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "metric": {
+          "const": "rating",
+          "title": "Metric",
+          "type": "string"
+        },
+        "rating": {
+          "title": "Rating",
+          "type": "number"
+        },
+        "lower": {
+          "title": "Lower",
+          "type": "number"
+        },
+        "upper": {
+          "title": "Upper",
+          "type": "number"
+        },
+        "variance": {
+          "minimum": 0.0,
+          "title": "Variance",
+          "type": "number"
+        },
+        "votes": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Votes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "domain",
+        "category",
+        "rank",
+        "sources",
+        "metric",
+        "rating",
+        "lower",
+        "upper",
+        "variance",
+        "votes"
+      ],
+      "title": "Rankings",
+      "type": "object"
+    },
+    "Rankings1": {
+      "additionalProperties": false,
+      "description": "Competitive ranking based on a scored evaluation.",
+      "properties": {
+        "source_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Model"
+        },
+        "domain": {
+          "title": "Domain",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "rank": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Rank",
+          "type": "integer"
+        },
+        "published_at": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Published At"
+        },
+        "variant": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Variant1"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/SourceLink"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "metric": {
+          "const": "score",
+          "title": "Metric",
+          "type": "string"
+        },
+        "score": {
+          "title": "Score",
+          "type": "number"
+        },
+        "lower": {
+          "title": "Lower",
+          "type": "number"
+        },
+        "upper": {
+          "title": "Upper",
+          "type": "number"
+        },
+        "observations": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Observations",
+          "type": "integer"
+        },
+        "sessions": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sessions"
+        }
+      },
+      "required": [
+        "domain",
+        "category",
+        "rank",
+        "sources",
+        "metric",
+        "score",
+        "lower",
+        "upper",
+        "observations",
+        "sessions"
+      ],
+      "title": "Rankings1",
+      "type": "object"
+    },
+    "RateLimits": {
+      "additionalProperties": false,
+      "description": "Published pay-per-token limits for one model.",
+      "properties": {
+        "input_tokens_per_minute": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Input Tokens Per Minute"
+        },
+        "output_tokens_per_minute": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Output Tokens Per Minute"
+        },
+        "queries_per_hour": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Queries Per Hour"
+        }
+      },
+      "required": [
+        "input_tokens_per_minute",
+        "output_tokens_per_minute",
+        "queries_per_hour"
+      ],
+      "title": "RateLimits",
+      "type": "object"
+    },
+    "Reasoning": {
+      "additionalProperties": false,
+      "description": "Reasoning support and controls when known.",
+      "properties": {
+        "supported": {
+          "const": false,
+          "title": "Supported",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "supported"
+      ],
+      "title": "Reasoning",
+      "type": "object"
+    },
+    "Reasoning1": {
+      "additionalProperties": false,
+      "description": "Reasoning support and controls when known.",
+      "properties": {
+        "supported": {
+          "const": true,
+          "title": "Supported",
+          "type": "boolean"
+        },
+        "effort": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/EffortEnum"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effort"
+        },
+        "default_effort": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DefaultEffort"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "toggle": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Toggle"
+        },
+        "budget": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Budget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        }
+      },
+      "required": [
+        "supported"
+      ],
+      "title": "Reasoning1",
+      "type": "object"
+    },
+    "ReasoningEffort": {
+      "description": "Reasoning effort used by the evaluated variant.",
+      "enum": [
+        "none",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "default"
+      ],
+      "title": "ReasoningEffort",
+      "type": "string"
+    },
+    "ReasoningMode": {
+      "description": "Reasoning execution mode used by the evaluated variant.",
+      "enum": [
+        "auto",
+        "thinking"
+      ],
+      "title": "ReasoningMode",
+      "type": "string"
+    },
+    "Retirement": {
+      "additionalProperties": false,
+      "description": "Databricks retirement and replacement information.",
+      "properties": {
+        "schedules": {
+          "items": {
+            "$ref": "#/$defs/Schedule"
+          },
+          "title": "Schedules",
+          "type": "array"
+        },
+        "replacement": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Replacement"
+        },
+        "replacement_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Replacement Name"
+        }
+      },
+      "required": [
+        "schedules"
+      ],
+      "title": "Retirement",
+      "type": "object"
+    },
+    "Schedule": {
+      "additionalProperties": false,
+      "description": "Retirement dates for one serving offering.",
+      "properties": {
+        "offering": {
+          "title": "Offering",
+          "type": "string"
+        },
+        "dates": {
+          "items": {
+            "format": "date",
+            "type": "string"
+          },
+          "title": "Dates",
+          "type": "array"
+        }
+      },
+      "required": [
+        "offering",
+        "dates"
+      ],
+      "title": "Schedule",
+      "type": "object"
+    },
+    "SelectionMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "policy_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Policy Version",
+          "type": "integer"
+        },
+        "reference_input_tokens": {
+          "const": 3000,
+          "default": 3000,
+          "title": "Reference Input Tokens",
+          "type": "integer"
+        },
+        "reference_output_tokens": {
+          "const": 1000,
+          "default": 1000,
+          "title": "Reference Output Tokens",
+          "type": "integer"
+        },
+        "maximum_speed_age_days": {
+          "const": 90,
+          "default": 90,
+          "title": "Maximum Speed Age Days",
+          "type": "integer"
+        },
+        "definitions": {
+          "items": {
+            "$ref": "#/$defs/TierDefinition"
+          },
+          "title": "Definitions",
+          "type": "array"
+        },
+        "thresholds": {
+          "items": {
+            "$ref": "#/$defs/TierThreshold"
+          },
+          "title": "Thresholds",
+          "type": "array"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/EvidenceSourceStatus"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "title": "SelectionMetadata",
+      "type": "object"
+    },
+    "ServingMode": {
+      "description": "Databricks serving mode available for the model.",
+      "enum": [
+        "pay_per_token",
+        "priority_pay_per_token",
+        "provisioned_throughput",
+        "batch"
+      ],
+      "title": "ServingMode",
+      "type": "string"
+    },
+    "SourceLink": {
+      "additionalProperties": false,
+      "description": "Openable attribution for published catalog data.",
+      "properties": {
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "url": {
           "minLength": 1,
           "pattern": "^https?://",
-          "description": "Absolute HTTP URL for the source."
+          "title": "Url",
+          "type": "string"
         }
       },
       "required": [
         "label",
         "url"
       ],
+      "title": "SourceLink",
+      "type": "object"
+    },
+    "Status": {
+      "description": "Current normalized lifecycle state.",
+      "enum": [
+        "active",
+        "preview",
+        "alpha",
+        "beta",
+        "legacy",
+        "deprecated",
+        "retired"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "Status1": {
+      "description": "Lifecycle state for this cloud-provider deployment.",
+      "enum": [
+        "active",
+        "preview",
+        "alpha",
+        "beta",
+        "legacy",
+        "deprecated",
+        "retired"
+      ],
+      "title": "Status1",
+      "type": "string"
+    },
+    "TierDefinition": {
       "additionalProperties": false,
-      "description": "Openable attribution for published catalog data."
+      "properties": {
+        "id": {
+          "enum": [
+            "frontier",
+            "value",
+            "budget",
+            "fast",
+            "coding",
+            "agentic-coding",
+            "document-analysis",
+            "data-analysis",
+            "reasoning"
+          ],
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "objective",
+            "workload"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "rule": {
+          "title": "Rule",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "rule"
+      ],
+      "title": "TierDefinition",
+      "type": "object"
+    },
+    "TierMembership": {
+      "additionalProperties": false,
+      "properties": {
+        "tier": {
+          "enum": [
+            "frontier",
+            "value",
+            "budget",
+            "fast",
+            "coding",
+            "agentic-coding",
+            "document-analysis",
+            "data-analysis",
+            "reasoning"
+          ],
+          "title": "Tier",
+          "type": "string"
+        },
+        "cloud": {
+          "anyOf": [
+            {
+              "enum": [
+                "aws",
+                "azure",
+                "gcp"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cloud"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "reference_cost_usd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Cost Usd"
+        }
+      },
+      "required": [
+        "tier",
+        "reason",
+        "evidence"
+      ],
+      "title": "TierMembership",
+      "type": "object"
+    },
+    "TierThreshold": {
+      "additionalProperties": false,
+      "properties": {
+        "tier": {
+          "enum": [
+            "frontier",
+            "value",
+            "budget",
+            "fast",
+            "coding",
+            "agentic-coding",
+            "document-analysis",
+            "data-analysis",
+            "reasoning"
+          ],
+          "title": "Tier",
+          "type": "string"
+        },
+        "dataset": {
+          "title": "Dataset",
+          "type": "string"
+        },
+        "cloud": {
+          "anyOf": [
+            {
+              "enum": [
+                "aws",
+                "azure",
+                "gcp"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cloud"
+        },
+        "published_at": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Published At"
+        },
+        "sample_count": {
+          "minimum": 1,
+          "title": "Sample Count",
+          "type": "integer"
+        },
+        "cohort": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Cohort",
+          "type": "array"
+        },
+        "comparison_cohorts": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comparison Cohorts"
+        },
+        "values": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Values",
+          "type": "object"
+        }
+      },
+      "required": [
+        "tier",
+        "dataset",
+        "sample_count",
+        "values"
+      ],
+      "title": "TierThreshold",
+      "type": "object"
+    },
+    "Type": {
+      "description": "Normalized model type.",
+      "enum": [
+        "chat",
+        "image",
+        "video",
+        "embedding",
+        "reranking",
+        "decision",
+        "transcription",
+        "speech",
+        "realtime",
+        "extraction",
+        "audio"
+      ],
+      "title": "Type",
+      "type": "string"
+    },
+    "Unit": {
+      "description": "Quantity to which the rates apply.",
+      "enum": [
+        "per_million_tokens",
+        "per_hour",
+        "per_hour_per_50_model_units"
+      ],
+      "title": "Unit",
+      "type": "string"
+    },
+    "Variant": {
+      "additionalProperties": false,
+      "description": "Evaluated model variant when it differs from the base model.",
+      "properties": {
+        "reasoning": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reasoning"
+        },
+        "reasoning_effort": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReasoningEffort"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reasoning_mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReasoningMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "harness": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Harness"
+        },
+        "context": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context"
+        }
+      },
+      "title": "Variant",
+      "type": "object"
+    },
+    "Variant1": {
+      "additionalProperties": false,
+      "description": "Evaluated model variant when it differs from the base model.",
+      "properties": {
+        "reasoning": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reasoning"
+        },
+        "reasoning_effort": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReasoningEffort"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reasoning_mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReasoningMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "harness": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Harness"
+        },
+        "context": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context"
+        }
+      },
+      "title": "Variant1",
+      "type": "object"
+    },
+    "Variant2": {
+      "additionalProperties": false,
+      "description": "Evaluated model variant when it differs from the base model.",
+      "properties": {
+        "reasoning": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reasoning"
+        },
+        "reasoning_effort": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReasoningEffort"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reasoning_mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReasoningMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "harness": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Harness"
+        },
+        "context": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context"
+        }
+      },
+      "title": "Variant2",
+      "type": "object"
     }
-  }
+  },
+  "additionalProperties": false,
+  "description": "Published Databricks model catalog with identity, capabilities, availability, pricing, lifecycle, rankings, and benchmarks.",
+  "properties": {
+    "schema_version": {
+      "enum": [
+        16,
+        17
+      ],
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+    },
+    "models": {
+      "additionalProperties": {
+        "$ref": "#/$defs/CatalogModel"
+      },
+      "propertyNames": {
+        "minLength": 1
+      },
+      "title": "Models",
+      "type": "object"
+    },
+    "selection": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SelectionMetadata"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "schema_version",
+    "updated_at",
+    "models"
+  ],
+  "title": "ModelCatalog",
+  "type": "object"
 }

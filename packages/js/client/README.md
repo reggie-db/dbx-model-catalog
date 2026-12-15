@@ -358,7 +358,7 @@ already comes from a trusted catalog source and the embedding runtime cannot
 share the package's Zod instance.
 
 The current URL is
-<https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/catalog.json>.
+<https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v17/catalog.json>.
 Its `updated_at` field records the latest source-fetch timestamp represented by
 the catalog. The npm package does not embed a catalog snapshot.
 
@@ -367,3 +367,21 @@ catalog and effective-catalog types and schemas, the pure catalog index, the
 connection forms, and the cache options. Endpoint normalization and overlay
 construction remain internal; `test/package-surface.test.ts` lists the exported
 names.
+
+## Model tiers
+
+`selection()` returns the versioned selection feed with overlapping tiers,
+capabilities, strengths, cloud prices, availability, evidence, and published
+thresholds. It defaults to all active models. For example:
+
+```ts
+import { createModelCatalogClient } from "@dbx-tools/dbx-model-catalog";
+
+await using client = await createModelCatalogClient();
+const feed = await client.selection({ tier: ["value"], cloud: "aws" })
+```
+
+`list()` accepts the same `tier` and `cloud` filters. Multiple tiers require
+every tier; cloud filters require active availability and use that cloud's
+price memberships. Workspace connections annotate endpoint accessibility.
+See the [tier rules and source documentation](../../../README.md#model-tiers-and-selection).

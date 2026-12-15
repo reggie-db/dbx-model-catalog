@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
 
 import { type CatalogFilters, createModelCatalogClient } from './index.js';
+import { CatalogFiltersSchema } from './validation.js';
 
-type Command = 'catalog' | 'models' | 'model-feed';
+type Command = 'catalog' | 'models' | 'model-feed' | 'selection';
 
 interface CliOptions {
   readonly command: Command;
@@ -16,20 +17,21 @@ const listOptions = new Set([
   '--publisher',
   '--task',
   '--capability',
+  '--tier',
 ]);
-const scalarOptions = new Set(['--url', '--limit']);
+const scalarOptions = new Set(['--url', '--limit', '--cloud']);
 
 function parseArgs(args: string[]): CliOptions {
   const command = args.shift();
   if (command === undefined || command === '--help' || command === '-h') {
     throw new Error(
-      'Usage: bun run dbx-model-catalog <catalog|models|model-feed> [query] '
+      'Usage: bun run dbx-model-catalog <catalog|models|model-feed|selection> [query] '
       + '[--status VALUE] [--type VALUE] [--publisher VALUE] [--task VALUE] '
-      + '[--capability VALUE] [--limit NUMBER] '
+      + '[--capability VALUE] [--tier VALUE] [--cloud VALUE] [--limit NUMBER] '
       + '[--url https://HOST/catalog.json | ws://HOST:PORT | PATH/catalog.json]',
     );
   }
-  if (!['catalog', 'models', 'model-feed'].includes(command)) {
+  if (!['catalog', 'models', 'model-feed', 'selection'].includes(command)) {
     throw new Error(`Unknown command: ${command}`);
   }
 
@@ -58,11 +60,14 @@ function parseArgs(args: string[]): CliOptions {
     ...(values.get('--publisher') ? { publisher: values.get('--publisher')! } : {}),
     ...(values.get('--task') ? { task: values.get('--task')! } : {}),
     ...(values.get('--capability') ? { capability: values.get('--capability')! } : {}),
+    ...(values.get('--tier') ? { tier: values.get('--tier')! } : {}),
+    ...(values.get('--cloud')?.[0] ? { cloud: values.get('--cloud')![0] } : {}),
     ...(limit === undefined ? {} : { limit }),
-  } as CatalogFilters;
+  };
+  CatalogFiltersSchema.parse(filters);
   return {
     command: command as Command,
-    filters,
+    filters: filters as CatalogFilters,
     ...(values.get('--url')?.[0] ? { url: values.get('--url')![0] } : {}),
   };
 }
@@ -86,6 +91,8 @@ async function main(): Promise<void> {
     process.stdout.write(`${JSON.stringify(await client.catalog())}\n`);
   } else if (options.command === 'models') {
     process.stdout.write(`${JSON.stringify(await client.list(options.filters), null, 2)}\n`);
+  } else if (options.command === 'selection') {
+    process.stdout.write(`${JSON.stringify(await client.selection(options.filters), null, 2)}\n`);
   } else {
     for await (const model of client.stream(options.filters)) {
       process.stdout.write(`${JSON.stringify(model)}\n`);

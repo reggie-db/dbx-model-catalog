@@ -8,6 +8,8 @@ import type {
   GetCatalogResponse,
   GetSearchIndexRequest,
   GetSearchIndexResponse,
+  GetSelectionRequest,
+  GetSelectionResponse,
   ListModelsRequest,
   ListModelsResponse,
   OverlayServingEndpointsRequest,
@@ -16,11 +18,12 @@ import type {
   StreamModelsResponse,
 } from './schemas.js';
 
-export type ModelsToServer = GetCatalogRequest | GetSearchIndexRequest | ListModelsRequest | OverlayServingEndpointsRequest | StreamModelsRequest;
-export type ModelsToClient = GetCatalogResponse | GetSearchIndexResponse | ListModelsResponse | OverlayServingEndpointsResponse | StreamModelsResponse;
+export type ModelsToServer = GetCatalogRequest | GetSearchIndexRequest | GetSelectionRequest | ListModelsRequest | OverlayServingEndpointsRequest | StreamModelsRequest;
+export type ModelsToClient = GetCatalogResponse | GetSearchIndexResponse | GetSelectionResponse | ListModelsResponse | OverlayServingEndpointsResponse | StreamModelsResponse;
 export type ModelsReplies = {
   get_catalog: GetCatalogResponse;
   get_search_index: GetSearchIndexResponse;
+  get_selection: GetSelectionResponse;
   list_models: ListModelsResponse;
   overlay_serving_endpoints: OverlayServingEndpointsResponse;
   stream_models: StreamModelsResponse;

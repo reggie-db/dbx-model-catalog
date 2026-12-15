@@ -209,6 +209,7 @@ def build_effective_catalog(
                 schema_version=public.schema_version,
                 updated_at=public.updated_at,
                 models=models,
+                selection=public.selection,
             )
             if endpoint_models
             else public
