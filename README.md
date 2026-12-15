@@ -839,7 +839,8 @@ takes an `https://` catalog URL, a `ws://` server URL, or a file path.
 
 Run `bun run release` from a clean, current `main` branch to create the next
 patch release. Pass `minor` or `major` for another increment. The command
-versions every non-private npm workspace and Python project, runs the complete
+versions every non-private npm workspace and Python project, pins internal Python
+dependencies to that same release, runs the complete
 check, commits the version changes, creates the tag, and pushes the commit and
 tag atomically. The tag workflow publishes the npm and PyPI packages through
 trusted publishing and creates a GitHub Release with every npm `.tgz` and
