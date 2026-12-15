@@ -6,7 +6,7 @@ from pathlib import Path
 
 from dbx_model_catalog import ModelCatalogClient, SelectionFeed
 from dbx_model_catalog.database import CATALOG_DATABASE_SCHEMA_VERSION
-from dbx_model_catalog.models import ModelCatalog
+from dbx_model_catalog.models import ModelCatalog, SelectionMetadata
 from dbx_model_catalog.selection import build_selection_feed
 
 ROOT = Path(__file__).resolve().parents[3] / 'js' / 'web'
@@ -45,7 +45,7 @@ def test_sqlite_publication_preserves_memberships_evidence_and_policy():
         assert database.execute('PRAGMA integrity_check').fetchone() == ('ok',)
         assert database.execute('PRAGMA user_version').fetchone() == (CATALOG_DATABASE_SCHEMA_VERSION,)
         metadata = dict(database.execute('SELECT key,value FROM metadata'))
-        assert json.loads(metadata['selection']) == catalog.selection.model_dump(mode='json')
+        assert SelectionMetadata.model_validate_json(metadata['selection']) == catalog.selection
         for identity, model in catalog.models.items():
             tiers = [json.loads(row[0]) for row in database.execute('SELECT payload_json FROM tiers WHERE model_id=? ORDER BY tier', (identity,))]
             expected = [item.model_dump(mode='json') for item in sorted(model.tiers or [], key=lambda item: item.tier)]
@@ -56,8 +56,10 @@ def test_sqlite_publication_preserves_memberships_evidence_and_policy():
 
 def test_system_one_records_publish_decision_type_without_chat_tiers():
     catalog = ModelCatalog.model_validate_json((ROOT / 'catalog.json').read_bytes())
+    client = ModelCatalogClient(catalog)
     for identity in ('databricks-openjev-qwen35-4b', 'databricks-typesafeai-jev-1-14-0'):
-        model = catalog.models[identity]
+        model = client.get(identity)
+        assert model is not None
         assert model.type == 'decision'
         assert model.modalities.output == ['decision']
         assert not model.tiers

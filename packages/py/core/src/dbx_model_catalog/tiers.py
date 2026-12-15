@@ -2,52 +2,39 @@
 
 from __future__ import annotations
 
+import json
+from importlib.resources import files
 from collections import defaultdict
 from datetime import datetime
-from statistics import mean, quantiles
+from statistics import quantiles
 from urllib.parse import urlsplit
 
-from dbx_model_catalog.models import (
+from .models import (
     CatalogModel, ModelCatalog, ModelEvidence, SelectionMetadata,
     TierDefinition, TierMembership, TierThreshold,
 )
 
-TIER_RULES = {
-    "frontier": "Top quartile of Artificial Analysis intelligence scores among eligible Databricks models.",
-    "value": "At least median intelligence and at most median reference cost, with no dominating intelligence/cost peer. Reference cost is the arithmetic mean across active clouds with complete standard Databricks token prices.",
-    "budget": "Lowest quartile of average standard Databricks reference costs across eligible models. Each model uses the arithmetic mean across active clouds with complete token prices.",
-    "fast": "Fastest quartile of comparable exact-model latency measurements collected within 90 days.",
-    "coding": "Top quartile within a coding evaluation among eligible Databricks models.",
-    "agentic-coding": "Top quartile within an agentic coding evaluation among eligible Databricks models.",
-    "document-analysis": "Top quartile within a document evaluation among eligible Databricks models.",
-    "data-analysis": "Top quartile within a data analysis evaluation among eligible Databricks models.",
-    "reasoning": "Top quartile within a reasoning evaluation among eligible Databricks models.",
-}
-WORKLOAD_DATASETS = {
-    ("arena", "webdev/overall"): "coding",
-    ("arena", "document/overall"): "document-analysis",
-    ("livebench", "Coding"): "coding",
-    ("livebench", "Agentic Coding"): "agentic-coding",
-    ("livebench", "Reasoning"): "reasoning",
-    ("livebench", "Data Analysis"): "data-analysis",
-    ("design-arena", "models/codecategories"): "coding",
-    ("design-arena", "agents/fullstack"): "agentic-coding",
-    ("design-arena", "agents/spreadsheet"): "data-analysis",
-    ("openrouter-benchmarks", "gpqa_diamond"): "reasoning",
-}
+# Python owns this data table; the generator exports the same table for TypeScript.
+_RULES = json.loads(files(__package__).joinpath("schema", "selection-rules.json").read_text())
+TIER_RULES = {item["id"]: item["rule"] for item in _RULES["definitions"]}
+WORKLOAD_DATASETS = {(item["dataset"], item["name"]): item["tier"] for item in _RULES["workloads"]}
 
 
 def classify_tiers(catalog: ModelCatalog, metadata: SelectionMetadata) -> None:
-    metadata.definitions = [TierDefinition(
-        id=name, kind="objective" if name in {"frontier", "value", "budget", "fast"} else "workload",
-        rule=rule,
-    ) for name, rule in TIER_RULES.items()]
+    fallback_rules = {item['tier']: item['reason'] for item in _RULES['fallbacks']}
+    metadata.definitions = [TierDefinition.model_validate({
+        **item, 'fallback_rule': fallback_rules[item['id']],
+    }) for item in _RULES["definitions"]]
     metadata.thresholds = []
     eligible = {key: model for key, model in catalog.models.items() if _eligible(model)}
+    if metadata.scope is not None:
+        metadata.candidate_ids = sorted(eligible)
+    evaluation_time = metadata.evaluated_at or catalog.updated_at
     for model in catalog.models.values():
         model.tiers = []
         model.evidence = [item for item in model.evidence or [] if item.dataset != "databricks-standard-price"]
-        _mark_evidence(model, catalog.updated_at, metadata.maximum_speed_age_days)
+        _mark_evidence(model, evaluation_time, metadata.maximum_speed_age_days)
+    _use_historical_latency(eligible, evaluation_time)
 
     intelligence = {}
     cohorts = defaultdict(dict)
@@ -77,7 +64,7 @@ def classify_tiers(catalog: ModelCatalog, metadata: SelectionMetadata) -> None:
             if evidence.score >= cutoff:
                 _join(eligible[key], "frontier", evidence, f"Intelligence index {evidence.score:g} meets the Databricks cohort cutoff {cutoff:g}.")
 
-    for (dataset, name, published_at, unit, direction), cohort in sorted(cohorts.items(), key=lambda pair: str(pair[0])):
+    for (dataset, name, published_at, unit, direction), cohort in sorted(cohorts.items(), key=lambda pair: tuple(str(value or "") for value in pair[0])):
         tier = "fast" if dataset == "latency" else WORKLOAD_DATASETS[(dataset, name)]
         ranks = all(e.rank is not None for e in cohort.values())
         lower = ranks or next(iter(cohort.values())).direction == "lower"
@@ -93,26 +80,32 @@ def classify_tiers(catalog: ModelCatalog, metadata: SelectionMetadata) -> None:
             qualifies = value <= cutoff if lower else value >= cutoff
             if qualifies:
                 _join(eligible[key], tier, evidence, f"{dataset} {name} {'rank' if ranks else 'score'} {value:g} meets the Databricks cohort cutoff {cutoff:g}.")
+                if dataset == 'latency' and (evaluation_time.date() - evidence.published_at).days > metadata.maximum_speed_age_days:
+                    next(item for item in eligible[key].tiers if item.tier == tier).basis = 'stale'
 
     costs = {}
     for key, model in eligible.items():
-        cloud_costs = {cloud: cost for cloud in model.availability
+        cloud_costs = {cloud: cost for cloud in sorted(model.availability)
                        if (cost := _reference_cost(model, cloud, metadata)) is not None}
         if not cloud_costs:
             continue
-        costs[key] = mean(cloud_costs.values())
+        costs[key] = _mean(list(cloud_costs.values()))
         model.evidence.append(_price_evidence(key, model, cloud_costs, catalog.updated_at, metadata))
 
     if costs:
+        tolerance = metadata.cost_comparison_relative_tolerance
+        def cost_le(left: float, right: float) -> bool:
+            return left <= right or abs(left - right) <= tolerance * max(abs(left), abs(right))
+
         budget = _quartile(list(costs.values()), 1)
         metadata.thresholds.append(TierThreshold(
             tier="budget", dataset="databricks-standard-price",
             sample_count=len(costs), cohort=sorted(costs), values={"maximum_reference_cost_usd": budget},
         ))
         for key, cost in costs.items():
-            if cost <= budget:
+            if cost_le(cost, budget):
                 eligible[key].tiers.append(TierMembership(
-                    tier="budget", reference_cost_usd=cost, evidence=[f"databricks-price:{key}:average"],
+                    tier="budget", basis='measured', reference_cost_usd=cost, evidence=[f"databricks-price:{key}:average"],
                     reason=f"Average standard reference request costs ${cost:g}, within the least expensive quartile (${budget:g}).",
                 ))
         if intelligence:
@@ -125,19 +118,31 @@ def classify_tiers(catalog: ModelCatalog, metadata: SelectionMetadata) -> None:
                 values={"minimum_intelligence": quality, "maximum_reference_cost_usd": median_cost},
             ))
             for key, evidence in intelligence.items():
-                if key not in costs or evidence.score < quality or costs[key] > median_cost:
+                if key not in costs or evidence.score < quality or not cost_le(costs[key], median_cost):
                     continue
                 dominated = any(
                     other != key and other in costs
-                    and peer.score >= evidence.score and costs[other] <= costs[key]
-                    and (peer.score > evidence.score or costs[other] < costs[key])
+                    and peer.score >= evidence.score and cost_le(costs[other], costs[key])
+                    and (peer.score > evidence.score or not cost_le(costs[key], costs[other]))
                     for other, peer in intelligence.items()
                 )
                 if not dominated:
                     eligible[key].tiers.append(TierMembership(
-                        tier="value", reference_cost_usd=costs[key], evidence=[evidence.id, f"databricks-price:{key}:average"],
+                        tier="value", basis='measured', reference_cost_usd=costs[key], evidence=[evidence.id, f"databricks-price:{key}:average"],
                         reason=f"Intelligence {evidence.score:g} and ${costs[key]:g} average reference cost meet the medians and have no dominating peer.",
                     ))
+    for fallback in _RULES['fallbacks']:
+        tier = fallback['tier']
+        if any(any(item.tier == tier for item in model.tiers) for model in eligible.values()):
+            continue
+        for model in eligible.values():
+            source = next((item for item in model.tiers if item.tier == fallback['source']), None)
+            if fallback['source'] != 'all' and source is None:
+                continue
+            model.tiers.append(TierMembership(
+                tier=tier, basis='fallback', reason=fallback['reason'],
+                evidence=list(source.evidence) if source else [],
+            ))
     catalog.selection = metadata
 
 
@@ -185,6 +190,8 @@ def _eligible(model: CatalogModel) -> bool:
 
 def _mark_evidence(model: CatalogModel, updated_at: datetime, maximum_speed_age: int) -> None:
     for evidence in model.evidence or []:
+        if not evidence.usable and evidence.issue not in {_RULES['stale_latency_issue'], _RULES['historical_latency_issue']}:
+            continue
         if evidence.published_at and model.release_date and evidence.published_at < model.release_date:
             evidence.usable = False
             evidence.issue = "Evaluation predates this model's release."
@@ -195,7 +202,32 @@ def _mark_evidence(model: CatalogModel, updated_at: datetime, maximum_speed_age:
             not evidence.published_at or (updated_at.date() - evidence.published_at).days > maximum_speed_age
         ):
             evidence.usable = False
-            evidence.issue = "Latency measurement is older than the speed tier's freshness window."
+            evidence.issue = _RULES['stale_latency_issue']
+
+
+def _use_historical_latency(eligible: dict[str, CatalogModel], evaluated_at: datetime) -> None:
+    """Prefer recent speed data; otherwise reuse each model/metric's latest valid run."""
+    if any(e.dataset == 'latency' and e.usable and (e.rank is not None or e.score is not None)
+           for model in eligible.values() for e in model.evidence or []):
+        return
+    for model in eligible.values():
+        groups = defaultdict(list)
+        for evidence in model.evidence or []:
+            if (evidence.dataset != 'latency' or not evidence.published_at
+                or evidence.published_at > evaluated_at.date()
+                or (model.release_date and evidence.published_at < model.release_date)
+                or (evidence.rank is None and evidence.score is None)
+                or (not evidence.usable and evidence.issue not in {
+                    _RULES['stale_latency_issue'], _RULES['historical_latency_issue'],
+                })):
+                continue
+            groups[(evidence.name, evidence.unit, evidence.direction)].append(evidence)
+        for rows in groups.values():
+            latest = max(row.published_at for row in rows)
+            for evidence in rows:
+                if evidence.published_at == latest:
+                    evidence.usable = True
+                    evidence.issue = _RULES['historical_latency_issue']
 
 
 def _reference_cost(model: CatalogModel, cloud: str, metadata: SelectionMetadata) -> float | None:
@@ -220,7 +252,7 @@ def _available(model: CatalogModel, cloud: str) -> bool:
 def _price_evidence(key: str, model: CatalogModel, cloud_costs: dict[str, float], fetched: datetime, policy: SelectionMetadata) -> ModelEvidence:
     return ModelEvidence(
         id=f"databricks-price:{key}:average", source="Databricks", dataset="databricks-standard-price",
-        name="average_reference_cost", source_model=key, score=mean(cloud_costs.values()), direction="lower", unit="USD/reference-request",
+        name="average_reference_cost", source_model=key, score=_mean(list(cloud_costs.values())), direction="lower", unit="USD/reference-request",
         fetched_at=fetched, sources=model.sources.get("price", []),
         metadata={
             "input_tokens": policy.reference_input_tokens, "output_tokens": policy.reference_output_tokens,
@@ -230,6 +262,15 @@ def _price_evidence(key: str, model: CatalogModel, cloud_costs: dict[str, float]
             **{f"{cloud}_reference_cost_usd": cost for cloud, cost in cloud_costs.items()},
         },
     )
+
+
+def _mean(values: list[float]) -> float:
+    # Explicit accumulation matches JavaScript IEEE-754 arithmetic. Python's
+    # sum/mean use different compensation and can move a cutoff by one ULP.
+    total = 0.0
+    for value in values:
+        total += value
+    return total / len(values)
 
 
 def _better(candidate: ModelEvidence, current: ModelEvidence) -> bool:
@@ -251,4 +292,4 @@ def _join(model: CatalogModel, tier: str, evidence: ModelEvidence, reason: str) 
         existing.evidence.append(evidence.id)
         existing.reason += f" {reason}"
     else:
-        model.tiers.append(TierMembership(tier=tier, evidence=[evidence.id], reason=reason))
+        model.tiers.append(TierMembership(tier=tier, basis='measured', evidence=[evidence.id], reason=reason))

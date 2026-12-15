@@ -74,6 +74,7 @@ import { type ComponentType, type ReactNode, useCallback, useEffect, useMemo, us
 import { createRoot } from "react-dom/client";
 import {
   PUBLISHED_CATALOG_URL,
+  CatalogIdentityIndex,
   type CatalogModel,
   type CatalogModelRecord,
   type ModelCatalog as CatalogPayload,
@@ -495,6 +496,7 @@ function EvidenceDetails({ evidence }: { evidence: ModelEvidence }) {
     <span className="metric-detail">{evidence.source_model}{variant.length ? ` · ${variant.join(" · ")}` : ""}</span>
     {evidence.period_start || evidence.period_end ? <span className="metric-detail">Period: {formatDate(evidence.period_start)} – {formatDate(evidence.period_end)}</span> : null}
     {!evidence.usable ? <span className="metric-detail">Excluded: {evidence.issue ?? "Not eligible for tier computation."}</span> : null}
+    {evidence.usable && evidence.issue ? <span className="metric-detail">{evidence.issue}</span> : null}
   </li>;
 }
 
@@ -512,6 +514,7 @@ function TierDetails({ model, selection }: { model: CatalogModel; selection: Sel
           && evidence.some(item => threshold.dataset.split("+").some(dataset => dataset === `${item.dataset}/${item.name}` || dataset === item.dataset))) ?? [];
         return <li key={index}>
           <p className="tier-reason">{membership.reason}</p>
+          {membership.basis && membership.basis !== "measured" ? <span className="metric-detail">Evidence: {humanizeEnum(membership.basis)}</span> : null}
           {membership.reference_cost_usd != null ? <span className="metric-detail">${formatPrice(membership.reference_cost_usd, 8)} average per reference request · {formatNumber(selection?.reference_input_tokens ?? 3000)} uncached input + {formatNumber(selection?.reference_output_tokens ?? 1000)} output tokens</span> : null}
           {thresholds.map(threshold => <span className="metric-detail" key={`${threshold.dataset}-${threshold.published_at}`}>
             Comparison: {threshold.sample_count} Databricks models · {threshold.dataset}{threshold.published_at ? ` · ${formatDate(threshold.published_at)}` : ""}
@@ -1062,9 +1065,9 @@ function App() {
       searchRank: Number.MAX_SAFE_INTEGER,
     })),
   [catalog]);
-  const selected = viewState.model
-    ? models.find(model => model.id === viewState.model) ?? null
-    : null;
+  const modelIdentities = useMemo(() => new CatalogIdentityIndex(models), [models]);
+  const selectedId = viewState.model ? modelIdentities.resolve(viewState.model)?.record.id : undefined;
+  const selected = selectedId ? models.find(model => model.id === selectedId) ?? null : null;
 
   const normalizedSearch = searchInput.trim().toLocaleLowerCase();
   const hasSearch = Boolean(normalizedSearch);

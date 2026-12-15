@@ -18,6 +18,9 @@ export function filterCatalogRecords(
     includes(filters.status, record.status)
     && includes(filters.type, record.type)
     && includes(filters.publisher, record.publisher)
+    && includes(filters.family, record.family)
+    && (!filters.id?.length || filters.id.some(id => [record.id, ...record.aliases]
+      .some(identity => identity.toLowerCase() === id.toLowerCase())))
     && (filters.task ?? []).every(task => record.tasks.includes(task))
     && (filters.capability ?? []).every(capability => hasCapability(record, capability))
     && (!filters.cloud || record.availability[filters.cloud]?.status === "active")

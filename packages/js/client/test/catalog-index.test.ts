@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createModelCatalogIndex, enrichLiveModels } from "../src/catalog-index.js";
+import { modelIdentities } from "../src/identity.js";
 import {
   CatalogCapabilitiesSchema,
   CatalogModelRecordSchema,
@@ -31,8 +32,20 @@ describe("model catalog index (Node-only APIs)", () => {
 
     expect(enriched).toHaveLength(2);
     expect(enriched[0]?.published).toBeUndefined();
-    expect(enriched[1]?.published?.record.id).toBe("databricks-claude-sonnet-4-6");
+    expect(enriched[1]?.published?.record.id).toBe(modelCatalogIndex.resolve("system.ai.claude-sonnet-4-6")?.record.id);
   });
+});
+
+test("classifies a canonical system service and preserves its endpoint alias", () => {
+  const record = parseCatalogModelRecord({
+    ...modelCatalogIndex.records[0],
+    id: "system.ai.gpt-test",
+    aliases: ["databricks-gpt-test"],
+  });
+  expect(modelIdentities(record)).toEqual([
+    { kind: "model-service", value: "system.ai.gpt-test" },
+    { kind: "endpoint", value: "databricks-gpt-test" },
+  ]);
 });
 
 test("rejects untrusted catalog payloads that only satisfy TypeScript casts", () => {

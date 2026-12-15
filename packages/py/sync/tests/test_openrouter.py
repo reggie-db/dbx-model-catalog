@@ -15,7 +15,7 @@ from dbx_model_catalog_sync.openrouter import (
     OpenRouterSyncClient,
     enrich_openrouter,
 )
-from dbx_model_catalog_sync.tiers import classify_tiers
+from dbx_model_catalog.tiers import classify_tiers
 
 
 FIXTURE = Path(__file__).resolve().parents[4] / "fixtures" / "workspace-overlay" / "public-catalog.json"

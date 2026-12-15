@@ -1686,6 +1686,12 @@
           "title": "Price Aggregation",
           "type": "string"
         },
+        "cost_comparison_relative_tolerance": {
+          "const": 1e-12,
+          "default": 1e-12,
+          "title": "Cost Comparison Relative Tolerance",
+          "type": "number"
+        },
         "reference_input_tokens": {
           "const": 3000,
           "default": 3000,
@@ -1724,6 +1730,50 @@
           },
           "title": "Sources",
           "type": "array"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "enum": [
+                "global",
+                "available"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scope"
+        },
+        "candidate_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Candidate Ids"
+        },
+        "evaluated_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evaluated At"
         }
       },
       "title": "SelectionMetadata",
@@ -1820,6 +1870,18 @@
         "rule": {
           "title": "Rule",
           "type": "string"
+        },
+        "fallback_rule": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fallback Rule"
         }
       },
       "required": [
@@ -1858,6 +1920,24 @@
           },
           "title": "Evidence",
           "type": "array"
+        },
+        "basis": {
+          "anyOf": [
+            {
+              "enum": [
+                "measured",
+                "stale",
+                "fallback"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Evidence basis; omitted by older feeds means measured.",
+          "title": "Basis"
         },
         "reference_cost_usd": {
           "anyOf": [

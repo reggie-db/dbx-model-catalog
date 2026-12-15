@@ -4,7 +4,7 @@ import catalog from "../catalog.json";
 import { availabilitySummary } from "../src/availability.js";
 
 test("shows Gemini's shared identities and requirements once with the Azure exception scoped", () => {
-  const availability = catalog.models["databricks-gemini-4-neon"].availability as CatalogModel["availability"];
+  const availability = catalog.models["system.ai.gemini-4-neon"].availability as CatalogModel["availability"];
   const summary = availabilitySummary(availability);
   expect(summary.deployments).toEqual([{
     clouds: ["aws", "azure", "gcp"], status: "active", serving_modes: ["pay_per_token"],
