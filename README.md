@@ -340,7 +340,7 @@ top-level shape:
 
 ```json
 {
-  "schema_version": 18,
+  "schema_version": 19,
   "updated_at": "2026-12-03T18:16:40Z",
   "models": {
     "databricks-model-id": {
@@ -652,22 +652,37 @@ responses.
 
 ### Model groups and selection
 
-Schema v18 publishes four overlapping **model groups** and a versioned
-`selection.json` feed. Schema v15, v16 and v17 artifacts remain unchanged.
+Schema v19 publishes four overlapping **model groups**, task-pattern guidance
+and a versioned `selection.json` feed. Schema v15 through v18 artifacts remain
+unchanged.
 The SDK filter and membership fields retain the name `tier` / `tiers`.
 
 | Group | Choose it for | Reproducible membership |
 | --- | --- | --- |
 | `frontier` | Difficult architecture, diagnosis and critical review; quality first | At least the upper-quartile Artificial Analysis intelligence score |
-| `advanced` | Substantial everyday implementation, analysis and documents | At least the median Artificial Analysis intelligence score; includes Frontier |
-| `fast` | Focused questions, lookups, explanations and small changes | Fastest quartile of comparable exact-model latency measurements |
-| `economy` | Routine extraction, formatting and short summaries | Cheapest quartile of average standard Databricks reference request costs |
+| `advanced` | Everyday investigation, implementation, analysis and verification | At least the median Artificial Analysis intelligence score; includes Frontier |
+| `fast` | Low latency among models capable of completing the whole task | Fastest quartile of comparable exact-model latency measurements |
+| `economy` | Explicitly bounded work with clear completion criteria | Cheapest quartile of average standard Databricks reference request costs |
 
 Only active, documented Databricks chat models with an active serving identity
 influence the thresholds. Groups overlap and are global across clouds. Coding,
 agentic coding, documents, design and reasoning benchmarks remain source-qualified
 evidence; they do not create extra groups or imply document-creation quality.
 Reasoning effort is a separate supported model setting, not a group.
+
+Each `selection.definitions` entry has a concise `description` and a `use_cases`
+array of representative task patterns. These describe scope, ambiguity and
+verification needs rather than broad domains such as "coding". For example,
+open-ended backlog cleanup fits Advanced guidance; archiving specified tasks
+with explicit completion criteria fits Economy guidance. Fast membership alone
+does not establish sufficient task capability. Use cases are non-exhaustive
+guidance, not additional membership rules or model capability guarantees.
+
+The Python `TierDefinition` and generated TypeScript `TierDefinition` expose
+`use_cases`; `ModelGroupDefinitionSchema` validates it. Entries must be nonblank
+strings. Older definitions without the field parse with an empty array. Routing
+consumers must explicitly include definitions and their use cases in their
+selection payload to use this guidance; the catalog never invokes a router.
 
 ```ts
 import { createModelCatalogClient } from "@dbx-tools/dbx-model-catalog";
@@ -729,8 +744,9 @@ Pydantic owns the enum, descriptions, models and JSON Schema. Python exports
 `ModelGroup`, `TierDefinition` and `TierMembership`. Node and browser entry
 points export the generated `ModelGroup` type and composable Zod schemas
 `ModelGroupSchema`, `ModelGroupDefinitionSchema` and `ModelGroupMembershipSchema`.
-`ModelGroupSchema` includes task guidance for every enum value in its standard
-JSON Schema description, so an LLM can choose an objective from the same contract.
+`ModelGroupSchema` includes descriptions and use cases for every enum value in
+its standard JSON Schema description, so an LLM can choose an objective from the
+same contract.
 
 ```ts
 import { z } from "zod";

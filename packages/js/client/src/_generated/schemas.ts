@@ -336,7 +336,7 @@ export interface Modalities {
 
 /** Published Databricks model catalog with identity, capabilities, availability, pricing, lifecycle, rankings, and benchmarks. */
 export interface ModelCatalog {
-  schema_version: 16 | 18;
+  schema_version: 16 | 18 | 19;
   updated_at: string;
   models: Record<string, CatalogModel>;
   selection?: SelectionMetadata | null;
@@ -364,7 +364,7 @@ export interface ModelEvidence {
   metadata?: Record<string, string | number | boolean | null> | null;
 }
 
-/** Choose a model group by task objective. Groups overlap and are recomputed from available Databricks models. Reasoning effort is a separate supported model setting. frontier: Highest capability for difficult architecture, diagnosis and critical review. Prioritize quality over speed and cost. This group does not prescribe a reasoning effort. advanced: Strong general capability for substantial everyday work, including implementation, analysis and documents. fast: Quick responses for focused questions, lookups, explanations and small changes. Inspect evidence freshness when latency matters. economy: Low cost for routine, bounded work such as extraction, formatting and short summaries. */
+/** Choose a model group by task objective. Groups overlap and are recomputed from available Databricks models. Reasoning effort is a separate supported model setting. frontier: Highest capability for difficult diagnosis, architecture and critical review where failure consequences justify prioritizing correctness over speed and cost. Reasoning effort remains a separate choice. Use cases: Difficult diagnosis with conflicting evidence or intermittent failures; Architecture and cross-package migrations involving security, concurrency or data integrity; Critical review of consequential decisions and contradictory completion evidence. advanced: Strong general capability for substantial everyday work requiring investigation, interpretation and verification. Prefer this capability level when scope or completion criteria must be discovered. Use cases: Multi-file implementation, refactoring and code review requiring contextual judgment; Open-ended repository or backlog cleanup requiring scope discovery and reconciliation of status, acceptance criteria and dependencies; Analysis and document synthesis across multiple sources with consistency checks. fast: Prioritize measured latency among models with sufficient capability for the complete task. A short prompt or small edit does not establish low complexity; inspect capability and evidence freshness. Use cases: Focused lookups and explanations with clear scope and limited investigation; Precisely specified small changes with direct verification and low failure consequences; Latency-sensitive interactions where applicable evidence establishes sufficient task capability. economy: Prioritize cost for routine, explicitly bounded work with clear completion criteria. Do not assume open-ended cleanup is bounded before assessing investigation and verification needs. Use cases: Extraction, classification and formatting of supplied records using explicit rules; Batch edits or archiving where target items, operations and completion criteria are already specified; Short summaries and rewrites of supplied text without cross-source investigation. */
 export type ModelGroup = "frontier" | "advanced" | "fast" | "economy";
 
 /** Important Databricks documentation notice. */
@@ -486,7 +486,7 @@ export interface Schedule {
 }
 
 export interface SelectionFeed {
-  schema_version: 16 | 18;
+  schema_version: 16 | 18 | 19;
   updated_at: string;
   selection?: SelectionMetadata | null;
   models: Record<string, SelectionModel>;
@@ -613,11 +613,13 @@ export interface StreamModelsResponse {
   payload: CatalogModelRecord;
 }
 
-/** Model group purpose, computation rule and missing-evidence fallback. */
+/** Model group purpose, task patterns, computation rule and missing-evidence fallback. */
 export interface TierDefinition {
   id: ModelGroup;
   /** Task-oriented guidance for choosing this model group; reasoning effort remains separate. */
   description: string;
+  /** Representative task patterns describing scope, ambiguity and verification needs, rather than broad domain labels. Guidance is non-exhaustive and does not change measured membership or establish model capability. Empty when absent in older feeds. */
+  use_cases?: Array<string>;
   kind: "objective" | "workload";
   rule: string;
   fallback_rule?: string | null;

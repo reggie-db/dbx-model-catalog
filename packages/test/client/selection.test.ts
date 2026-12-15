@@ -31,8 +31,8 @@ catalog.selection = {
   reference_output_tokens: 1000,
   maximum_speed_age_days: 90,
   definitions: [
-    { id: "frontier", description: "Highest capability", kind: "objective", rule: "At least the eligible intelligence upper quartile." },
-    { id: "advanced", description: "Strong everyday capability", kind: "objective", rule: "Global median bounds and Pareto frontier using average prices." },
+    { id: "frontier", description: "Highest capability", use_cases: ["Critical review of conflicting evidence"], kind: "objective", rule: "At least the eligible intelligence upper quartile." },
+    { id: "advanced", description: "Strong everyday capability", use_cases: ["Open-ended cleanup requiring investigation and verification"], kind: "objective", rule: "Global median bounds and Pareto frontier using average prices." },
   ],
   thresholds: [
     { tier: "frontier", dataset: "artificial-analysis.intelligence", sample_count: 2, cohort: [first, second], values: { cutoff: 55 } },
@@ -153,7 +153,9 @@ duet(
         const thresholds = feed.selection?.thresholds;
         assert.ok(definitions?.length);
         assert.ok(thresholds);
+        assert.deepEqual(plain(definitions), plain(current.selection!.definitions));
         for (const definition of definitions) {
+          assert.equal(definition.use_cases?.length, 3);
           assert.ok(Object.values(feed.models).some(model => model.tiers?.some(tier => tier.tier === definition.id)), definition.id);
         }
         const ids = new Set(Object.keys(feed.models));

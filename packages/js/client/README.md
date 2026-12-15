@@ -358,7 +358,7 @@ already comes from a trusted catalog source and the embedding runtime cannot
 share the package's Zod instance.
 
 The current URL is
-<https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v18/catalog.json>.
+<https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v19/catalog.json>.
 Its `updated_at` field records the latest source-fetch timestamp represented by
 the catalog. The npm package does not embed a catalog snapshot.
 
@@ -372,7 +372,13 @@ names.
 
 `selection()` returns the versioned selection feed with four overlapping groups,
 capabilities, strengths, cloud prices, availability, evidence, and published
-thresholds. It defaults to all active models. For example:
+thresholds. Each `selection.definitions` entry includes a `description` and
+`use_cases`: non-exhaustive task patterns describing scope, ambiguity and
+verification needs. These guide consumers without changing measured membership.
+Older definitions without `use_cases` parse with an empty array. Include this
+metadata explicitly in a routing payload to use it for model selection.
+
+It defaults to all active models. For example:
 
 ```ts
 import { createModelCatalogClient } from "@dbx-tools/dbx-model-catalog";

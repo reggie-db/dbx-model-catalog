@@ -52,7 +52,7 @@ with (
 `close()` waits for a workspace refresh in progress; `with` calls it.
 
 The published catalog is
-<https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v18/catalog.json>.
+<https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v19/catalog.json>.
 `ModelCatalogClient.from_published()` caches the payload for one hour in the
 platform-native user cache directory. Pass `refresh=True` to replace the
 cached value or `cache_ttl` to change its lifetime. The package selects the
@@ -269,7 +269,13 @@ construction, index building, and publishing helpers stay in their modules.
 
 `selection()` returns the versioned selection feed with four overlapping groups,
 capabilities, strengths, cloud prices, availability, evidence, and published
-thresholds. It defaults to all active models. For example:
+thresholds. Each `selection.definitions` entry includes a `description` and
+`use_cases`: non-exhaustive task patterns describing scope, ambiguity and
+verification needs. These guide consumers without changing measured membership.
+Older definitions without `use_cases` parse with an empty list. Include this
+metadata explicitly in a routing payload to use it for model selection.
+
+It defaults to all active models. For example:
 
 ```py
 from dbx_model_catalog import create_model_catalog_client

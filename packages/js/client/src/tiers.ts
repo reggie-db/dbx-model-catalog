@@ -21,6 +21,7 @@ type Cohort = {
 export function classifyTiers(catalog: ModelCatalog, metadata: SelectionMetadata): void {
   metadata.definitions = SELECTION_RULES.definitions.map(definition => ({
     ...definition,
+    use_cases: [...definition.use_cases],
     fallback_rule: SELECTION_RULES.fallbacks.find(fallback => fallback.tier === definition.id)!.reason,
   }));
   metadata.thresholds = [];

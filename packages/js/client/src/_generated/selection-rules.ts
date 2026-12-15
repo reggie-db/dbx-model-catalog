@@ -5,25 +5,45 @@ export const SELECTION_RULES = {
     {
       "id": "frontier",
       "kind": "objective",
-      "description": "Highest capability for difficult architecture, diagnosis and critical review. Prioritize quality over speed and cost. This group does not prescribe a reasoning effort.",
+      "description": "Highest capability for difficult diagnosis, architecture and critical review where failure consequences justify prioritizing correctness over speed and cost. Reasoning effort remains a separate choice.",
+      "use_cases": [
+        "Difficult diagnosis with conflicting evidence or intermittent failures",
+        "Architecture and cross-package migrations involving security, concurrency or data integrity",
+        "Critical review of consequential decisions and contradictory completion evidence"
+      ],
       "rule": "Top quartile of Artificial Analysis intelligence scores among eligible Databricks models."
     },
     {
       "id": "advanced",
       "kind": "objective",
-      "description": "Strong general capability for substantial everyday work, including implementation, analysis and documents.",
+      "description": "Strong general capability for substantial everyday work requiring investigation, interpretation and verification. Prefer this capability level when scope or completion criteria must be discovered.",
+      "use_cases": [
+        "Multi-file implementation, refactoring and code review requiring contextual judgment",
+        "Open-ended repository or backlog cleanup requiring scope discovery and reconciliation of status, acceptance criteria and dependencies",
+        "Analysis and document synthesis across multiple sources with consistency checks"
+      ],
       "rule": "At or above the median Artificial Analysis intelligence score among eligible Databricks models. Includes Frontier models; prices do not restrict capability membership."
     },
     {
       "id": "fast",
       "kind": "objective",
-      "description": "Quick responses for focused questions, lookups, explanations and small changes. Inspect evidence freshness when latency matters.",
+      "description": "Prioritize measured latency among models with sufficient capability for the complete task. A short prompt or small edit does not establish low complexity; inspect capability and evidence freshness.",
+      "use_cases": [
+        "Focused lookups and explanations with clear scope and limited investigation",
+        "Precisely specified small changes with direct verification and low failure consequences",
+        "Latency-sensitive interactions where applicable evidence establishes sufficient task capability"
+      ],
       "rule": "Fastest quartile of comparable exact-model latency measurements collected within 90 days. If none are recent, use the latest valid historical measurements."
     },
     {
       "id": "economy",
       "kind": "objective",
-      "description": "Low cost for routine, bounded work such as extraction, formatting and short summaries.",
+      "description": "Prioritize cost for routine, explicitly bounded work with clear completion criteria. Do not assume open-ended cleanup is bounded before assessing investigation and verification needs.",
+      "use_cases": [
+        "Extraction, classification and formatting of supplied records using explicit rules",
+        "Batch edits or archiving where target items, operations and completion criteria are already specified",
+        "Short summaries and rewrites of supplied text without cross-source investigation"
+      ],
       "rule": "Lowest quartile of average standard Databricks reference costs across eligible models. Each model uses the arithmetic mean across active clouds with complete token prices."
     }
   ],
