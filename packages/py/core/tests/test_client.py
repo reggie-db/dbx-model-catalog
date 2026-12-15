@@ -139,7 +139,7 @@ def test_canonical_service_identity_retains_endpoint_lookup(catalog: dict[str, o
 
 
 def test_published_catalog_url_targets_compatible_schema() -> None:
-    assert PUBLISHED_CATALOG_SCHEMA_VERSION == MODEL_CATALOG_SCHEMA_VERSION == 17
+    assert PUBLISHED_CATALOG_SCHEMA_VERSION == MODEL_CATALOG_SCHEMA_VERSION == 18
     assert PUBLISHED_CATALOG_URL.endswith(f"/catalog/v{MODEL_CATALOG_SCHEMA_VERSION}/catalog.json")
 
 

@@ -495,18 +495,19 @@ function EvidenceDetails({ evidence }: { evidence: ModelEvidence }) {
     </span>
     <span className="metric-detail">{evidence.source_model}{variant.length ? ` · ${variant.join(" · ")}` : ""}</span>
     {evidence.period_start || evidence.period_end ? <span className="metric-detail">Period: {formatDate(evidence.period_start)} – {formatDate(evidence.period_end)}</span> : null}
-    {!evidence.usable ? <span className="metric-detail">Excluded: {evidence.issue ?? "Not eligible for tier computation."}</span> : null}
+    {!evidence.usable ? <span className="metric-detail">Excluded: {evidence.issue ?? "Not eligible for group computation."}</span> : null}
     {evidence.usable && evidence.issue ? <span className="metric-detail">{evidence.issue}</span> : null}
   </li>;
 }
 
 function TierDetails({ model, selection }: { model: CatalogModel; selection: SelectionMetadata | null | undefined }) {
   const memberships = model.tiers ?? [];
-  if (!memberships.length) return <p className="detail-empty">No tier membership published for this model.</p>;
+  if (!memberships.length) return <p className="detail-empty">No group membership published for this model.</p>;
   return <div className="evaluation-sections">{[...new Set(memberships.map(membership => membership.tier))].map(tier => {
     const definition = selection?.definitions?.find(definition => definition.id === tier);
-    return <section aria-label={`${tierLabel(tier)} tier`} key={tier}>
+    return <section aria-label={`${tierLabel(tier)} group`} key={tier}>
       <div className="evaluation-heading"><h3>{tierLabel(tier)}</h3></div>
+      {definition?.description ? <p>{definition.description}</p> : null}
       {definition ? <p className="tier-rule">{definition.rule}</p> : null}
       <ul className="tier-memberships metric-list">{memberships.filter(membership => membership.tier === tier).map((membership, index) => {
         const evidence = (model.evidence ?? []).filter(evidence => membership.evidence.includes(evidence.id));
@@ -870,7 +871,7 @@ function ModelDetails({
       }}>
         <TabsList className="model-detail-tab-list" aria-label="Model information">
           <TabsTrigger value="details">Overview</TabsTrigger>
-          <TabsTrigger value="tiers">Tiers</TabsTrigger>
+          <TabsTrigger value="tiers">Groups</TabsTrigger>
           <TabsTrigger value="evaluations">Evaluations</TabsTrigger>
           <TabsTrigger value="pricing">Pricing</TabsTrigger>
         </TabsList>
@@ -880,7 +881,7 @@ function ModelDetails({
             expanded={descriptionExpanded}
             onExpandedChange={onDescriptionExpandedChange}
           />
-          {model.tiers?.length ? <DetailSection title="Tiers"><Chips values={tierChipLabels(model.tiers)} limit={model.tiers.length} /></DetailSection> : null}
+          {model.tiers?.length ? <DetailSection title="Groups"><Chips values={tierChipLabels(model.tiers)} limit={model.tiers.length} /></DetailSection> : null}
           {model.notices.length ? <DetailSection title="Notices" wide>
             <ul className="metric-list">{model.notices.map((notice, index) => (
               <li key={`${notice.kind}-${index}`}>
@@ -1175,7 +1176,7 @@ function App() {
     {
       id: "tiers",
       accessorFn: row => (row.tiers ?? []).map(membership => membership.tier),
-      header: "Tiers",
+      header: "Groups",
       enableSorting: false,
       filterFn: enumFilter,
       size: 240,

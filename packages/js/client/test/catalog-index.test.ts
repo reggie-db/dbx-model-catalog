@@ -1,8 +1,12 @@
+import { z } from "zod";
 import { describe, expect, test } from "bun:test";
 import { createModelCatalogIndex, enrichLiveModels } from "../src/catalog-index.js";
 import { modelIdentities } from "../src/identity.js";
 import {
   CatalogCapabilitiesSchema,
+  ModelGroupSchema,
+  ModelGroupDefinitionSchema,
+  ModelGroupMembershipSchema,
   CatalogModelRecordSchema,
   CatalogStatusSchema,
   parseCatalogSearchIndex,
@@ -60,4 +64,23 @@ test("exports composable runtime schemas for catalog-owned contracts", () => {
   expect(CatalogCapabilitiesSchema.parse(record.capabilities)).toEqual(record.capabilities);
   expect(CatalogStatusSchema.parse(record.status)).toBe(record.status);
   expect(() => CatalogModelRecordSchema.parse({ id: record.id })).toThrow();
+});
+
+
+test("described model group schemas compose into LLM tool arguments", () => {
+  const request = z.object({ group: ModelGroupSchema });
+  const schema = z.toJSONSchema(request);
+  const groupSchema = schema.properties?.group;
+  if (!groupSchema || typeof groupSchema === "boolean") throw new Error("Missing group argument schema");
+  expect(groupSchema.enum).toEqual(["frontier", "advanced", "fast", "economy"]);
+  const description = groupSchema.description ?? "";
+  for (const definition of catalog.selection!.definitions!) {
+    expect(description).toContain(definition.description);
+    expect(ModelGroupDefinitionSchema.parse(definition)).toEqual(definition);
+  }
+  expect(description).toContain("Reasoning effort is a separate");
+  for (const group of ["frontier", "advanced", "fast", "economy"]) expect(request.safeParse({ group }).success).toBe(true);
+  for (const group of ["max", "value", "coding", "budget", "fast-azure"]) expect(request.safeParse({ group }).success).toBe(false);
+  const member = Object.values(catalog.models).flatMap(model => model.tiers ?? [])[0]!;
+  expect(ModelGroupMembershipSchema.parse(member)).toEqual(member);
 });
