@@ -12,11 +12,13 @@ from pydantic import BaseModel, RootModel
 from .database import write_catalog_database
 from .models import ModelCatalog
 from .search import build_catalog_search_index
+from .selection import build_selection_feed
 
 CATALOG_ARTIFACT_NAMES = (
     "catalog.json",
     "search-index.json",
     "catalog.sqlite",
+    "selection.json",
 )
 CATALOG_VERSION_DIRECTORY = "catalog"
 CATALOG_VERSION_INDEX = "index.json"
@@ -76,6 +78,7 @@ def write_catalog_artifacts(
         dump_published_json(search_index) + b"\n"
     )
     write_catalog_database(catalog, search_index, directory / "catalog.sqlite")
+    (directory / "selection.json").write_bytes(dump_published_json(build_selection_feed(catalog)) + b"\n")
 
     catalog_directory = directory / CATALOG_VERSION_DIRECTORY
     version_directory = catalog_directory / catalog_schema_directory(
@@ -113,7 +116,8 @@ def _write_catalog_version_index(
             )
         if not isinstance(updated_at, str):
             raise ValueError(f"Catalog {catalog_path} is missing updated_at")
-        for artifact_name in CATALOG_ARTIFACT_NAMES:
+        required_artifacts = CATALOG_ARTIFACT_NAMES if schema_version >= 17 else CATALOG_ARTIFACT_NAMES[:3]
+        for artifact_name in required_artifacts:
             artifact_path = version_directory / artifact_name
             if not artifact_path.is_file():
                 raise ValueError(f"Catalog schema artifact is missing: {artifact_path}")
@@ -124,6 +128,8 @@ def _write_catalog_version_index(
                 "catalog": f"{version_directory.name}/catalog.json",
                 "search_index": f"{version_directory.name}/search-index.json",
                 "database": f"{version_directory.name}/catalog.sqlite",
+                **({"selection": f"{version_directory.name}/selection.json"}
+                   if (version_directory / "selection.json").is_file() else {}),
             }
         )
 

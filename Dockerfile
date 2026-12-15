@@ -24,10 +24,12 @@ RUN mkdir -p packages/js/web/catalog \
       packages/js/web/dist/catalog \
       packages/js/web/dist/catalog.json \
       packages/js/web/dist/catalog.sqlite \
+      packages/js/web/dist/selection.json \
       packages/js/web/dist/search-index.json \
     && test ! -e packages/js/web/dist/catalog \
     && test ! -e packages/js/web/dist/catalog.json \
     && test ! -e packages/js/web/dist/catalog.sqlite \
+    && test ! -e packages/js/web/dist/selection.json \
     && test ! -e packages/js/web/dist/search-index.json
 
 FROM oven/bun:1.4.4-alpine
@@ -50,6 +52,7 @@ COPY --from=build --chown=bun:bun /workspace/packages/js/web/dist public
 RUN test ! -e public/catalog \
     && test ! -e public/catalog.json \
     && test ! -e public/catalog.sqlite \
+    && test ! -e public/selection.json \
     && test ! -e public/search-index.json
 
 USER bun

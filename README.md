@@ -259,9 +259,9 @@ options: [Node](packages/js/client/README.md) and
 Download the JSON catalog or the SQLite database directly:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/catalog.json \
+curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v17/catalog.json \
   -o catalog.json
-curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/catalog.sqlite \
+curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v17/catalog.sqlite \
   -o catalog.sqlite
 sqlite3 catalog.sqlite "SELECT id, name FROM models WHERE status = 'active' ORDER BY name"
 ```
@@ -286,7 +286,7 @@ Run the published static explorer image:
 docker run --rm -p 8080:8080 ghcr.io/reggie-db/dbx-model-catalog:latest
 ```
 
-Open <http://localhost:8080>. The browser fetches the schema-v16 catalog and
+Open <http://localhost:8080>. The browser fetches the schema-v17 catalog and
 search index from the repository's `main` branch at runtime. See
 [Catalog explorer and WebSocket server](#catalog-explorer-and-websocket-server)
 for the local server and container options.
@@ -307,9 +307,10 @@ flowchart LR
     arena["LM Arena dataset"]
     livebench["LiveBench"]
     latency["Latency benchmark"]
+    openrouter["OpenRouter metadata and optional Data API"]
   end
   public --> action["refresh-catalog.yml scheduled GitHub Action, no workspace credentials"]
-  action --> artifacts["Schema v16 catalog.json, search-index.json, and catalog.sqlite on main"]
+  action --> artifacts["Schema v17 catalog.json, search-index.json, and catalog.sqlite on main"]
   artifacts --> download["Client download: Node, Python, or explorer"]
   download --> baseline["Public catalog"]
   endpoints["Your workspace: GET /api/2.0/serving-endpoints"] -->|"optional modelServingClient"| overlay["Workspace overlay, cached per workspace and principal"]
@@ -327,9 +328,10 @@ latest publication.
 | Artifact                 | URL                                                                                                              |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | Schema registry          | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/index.json>           |
-| Schema v16 JSON          | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/catalog.json>     |
-| Schema v16 search index  | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/search-index.json> |
-| Schema v16 SQLite        | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/catalog.sqlite>   |
+| Schema v17 JSON          | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v17/catalog.json>     |
+| Schema v17 search index  | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v17/search-index.json> |
+| Schema v17 SQLite        | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v17/catalog.sqlite>   |
+| Schema v17 selection     | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v17/selection.json> |
 | Latest JSON alias        | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog.json>                 |
 
 Raw GitHub URLs don't require GitHub API authentication. The catalog has this
@@ -337,7 +339,7 @@ top-level shape:
 
 ```json
 {
-  "schema_version": 16,
+  "schema_version": 17,
   "updated_at": "2026-12-03T18:16:40Z",
   "models": {
     "databricks-model-id": {
@@ -495,7 +497,7 @@ client also caches the published catalog download for one hour.
 
 ## Effective catalog contract
 
-`catalog()` returns the merged schema-v16 `ModelCatalog`, keyed by invocable
+`catalog()` returns the merged schema-v17 `ModelCatalog`, keyed by invocable
 endpoint name for workspace records. `effectiveCatalog()` (Node) and
 `effective_catalog()` (Python) return the runtime envelope. These types are not
 part of the published artifacts.
@@ -611,7 +613,7 @@ can be started manually. Each run:
 
 1. Fetches every configured public source with `--refresh`.
 2. Normalizes and validates the complete catalog.
-3. Builds and validates the JSON catalog, search index, and SQLite database.
+3. Builds and validates the JSON catalog, selection feed, search index, and SQLite database.
 4. Publishes the latest aliases and the current `catalog/v<schema_version>/`
    directory, and updates `catalog/index.json` without deleting older schema
    directories.
@@ -627,7 +629,8 @@ avoids the anonymous shared-runner rate limit. It falls back to `GH_TOKEN`.
 `HF_TOKEN` is an optional Actions secret for authenticated Hugging Face
 requests. The workflow has no Databricks host, profile, or token and doesn't
 call the Serving Endpoints API. If a required source fails, the run stops before
-it commits anything.
+it commits anything. Optional OpenRouter source failures appear in selection
+source status and leave their evidence unavailable.
 
 Model discovery accepts both the older `h2`/paragraph layout and the current
 `h3`/list-item layout of the supported-models pages. It rejects empty cloud
@@ -645,6 +648,75 @@ bun run sync --refresh --output-directory packages/js/web
 
 `bun run catalog:publish` writes to the same directory but reuses cached source
 responses.
+
+### Model tiers and selection
+
+Schema v17 publishes overlapping **model tiers** and a versioned `selection.json`
+feed. Previous v15 and v16 artifacts remain available.
+
+`frontier`, `value`, `budget`, and `fast` describe intelligence, price, or speed.
+Workload tiers are `coding`, `agentic-coding`, `document-analysis`, `data-analysis`,
+and `reasoning`. Selection also includes active models without benchmarks, with
+capabilities and use cases, so incomplete coverage does not hide candidates.
+
+```ts
+import { createModelCatalogClient } from "@dbx-tools/dbx-model-catalog";
+
+await using client = await createModelCatalogClient();
+const feed = await client.selection({ tier: ["value"], cloud: "aws" });
+const codingFrontier = await client.list({ tier: ["coding", "frontier"] });
+```
+
+```python
+from dbx_model_catalog import create_model_catalog_client
+
+with create_model_catalog_client() as client:
+    feed = client.selection({"tier": ["value"], "cloud": "aws"})
+```
+
+```bash
+bun run dbx-model-catalog selection --tier value --cloud aws --url packages/js/web/catalog.json
+```
+
+`selection()` defaults to all active candidates without the list API's 50-model
+limit. Multiple tiers require every tier. A cloud filter requires active
+availability; tier memberships are global across cloud providers. Connected
+workspace clients annotate accessibility and matched public identities through
+the existing overlay.
+
+The feed publishes rules, comparison cohorts, thresholds, source status, and
+model evidence. Frontier uses the highest intelligence quartile among active,
+documented Databricks chat models. Budget uses the cheapest quartile of average
+reference costs.
+Value requires at least median intelligence, at most median cost, and no peer
+with equal-or-higher intelligence and equal-or-lower cost with a strict
+improvement on one dimension. Quartiles use inclusive linear interpolation;
+ties at the cutoff qualify. Small benchmark cohorts remain visible in the
+threshold sample counts.
+
+Reference cost uses 3,000 uncached input tokens and 1,000 output tokens with a
+complete pair of standard Databricks USD token rates, using short-context rates
+when applicable. It excludes partial, priority-only, and hourly pricing.
+Each model uses the arithmetic mean of complete reference costs across its active,
+documented clouds. Missing or incomplete prices do not count as zero. Original
+cloud rates and source links remain in the feed. OpenRouter prices never replace
+Databricks prices. Only eligible Databricks models influence thresholds.
+
+Workload evaluations retain source, publication date, and evaluated variant.
+Different evaluation releases are separate cohorts. Fast requires comparable
+exact-model observations within 90 days. Results predating a model's release or
+dated in the future cannot support membership. The current membership review is
+in [docs/tier-membership-review.md](docs/tier-membership-review.md).
+
+Public OpenRouter metadata is free and requires no API key. Set
+`OPENROUTER_API_KEY` locally or as an optional Actions secret to add authenticated
+benchmark datasets and daily token-usage observations. Usage measures popularity.
+The [Data API documentation](https://openrouter.ai/docs/cookbook/administration/data-api)
+lists 30 requests per minute and 500 per day, attribution under CC BY 4.0, and no
+separate dataset access charge. Authenticated access and billing have not been
+verified with a supplied key. Standard card credit purchases have a 5.5% fee with
+a $0.80 minimum; see [OpenRouter fees](https://openrouter.ai/docs/faq).
+Missing keys and failed optional datasets are explicit source statuses.
 
 ## Cross-language tests
 

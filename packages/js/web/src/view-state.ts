@@ -14,7 +14,7 @@ const columnFilterSchema = z.object({
   value: z.unknown(),
 });
 const decodedViewSchema = z.looseObject({});
-const modelViewSchema = z.enum(["details", "evaluations", "pricing", "json"]);
+const modelViewSchema = z.enum(["details", "tiers", "evaluations", "pricing", "json"]);
 
 export interface CatalogViewState {
   readonly version: 1;

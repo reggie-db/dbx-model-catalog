@@ -35,8 +35,8 @@ function catalogFetch() {
 }
 
 test('exports schema-scoped catalog URLs', () => {
-  expect(PUBLISHED_CATALOG_SCHEMA_VERSION).toBe(16);
-  expect(PUBLISHED_CATALOG_URL).toEndWith('/catalog/v16/catalog.json');
+  expect(PUBLISHED_CATALOG_SCHEMA_VERSION).toBe(catalog.schema_version);
+  expect(PUBLISHED_CATALOG_URL).toEndWith(`/catalog/v${catalog.schema_version}/catalog.json`);
   expect(PUBLISHED_CATALOG_INDEX_URL).toEndWith('/catalog/index.json');
 });
 

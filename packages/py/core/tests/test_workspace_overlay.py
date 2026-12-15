@@ -145,13 +145,13 @@ def queries(client: ModelCatalogClient, spec: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def test_public_schema_is_unchanged() -> None:
-    assert MODEL_CATALOG_SCHEMA_VERSION == 16
+def test_public_schema_excludes_workspace_state() -> None:
+    assert MODEL_CATALOG_SCHEMA_VERSION == 17
     assert "workspace" not in json.dumps(ModelCatalog.model_json_schema())
     assert set(CatalogModel.model_fields) == {
         "name", "description", "aliases", "type", "family", "publisher", "license",
         "open_weights", "status", "release_date", "last_updated", "knowledge_cutoff",
         "retirement", "modalities", "capabilities", "limits", "rate_limits", "latency",
         "tasks", "use_cases", "availability", "price", "average_price", "sources",
-        "notices", "rankings", "benchmarks",
+        "notices", "rankings", "benchmarks", "evidence", "tiers",
     }

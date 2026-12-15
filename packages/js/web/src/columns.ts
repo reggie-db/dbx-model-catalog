@@ -25,6 +25,7 @@ export const columnLabels = {
   servingModes: "Serving modes",
   status: "Status",
   tasks: "Tasks",
+  tiers: "Tiers",
   type: "Type",
   updated: "Updated",
   useCases: "Use cases",
@@ -45,6 +46,7 @@ export const catalogColumnIdSchema = z.string().refine(isCatalogColumnId, {
 });
 
 export const defaultColumnVisibility: VisibilityState = {
+  tiers: true,
   aliases: false,
   categoryRank: false,
   inputModalities: false,

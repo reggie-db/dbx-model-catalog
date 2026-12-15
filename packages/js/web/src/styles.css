@@ -135,6 +135,11 @@ main { display: grid; min-height: 0; max-width: 100%; grid-template-rows: minmax
 .availability-modes { color: var(--muted-foreground); }
 .availability-modes::before { margin-right: 8px; content: "·"; }
 .metric-detail { display: block; margin-top: 3px; color: var(--muted-foreground); line-height: 1.45; }
+.metric-list li { min-width: 0; overflow-wrap: anywhere; }
+.tier-rule { margin: 0 0 12px; color: var(--muted-foreground); font-size: 0.82rem; line-height: 1.45; }
+.tier-reason { margin: 4px 0; font-size: 0.82rem; line-height: 1.45; }
+.tier-memberships { gap: 18px; }
+.tier-evidence { margin-top: 10px; padding-left: 12px; border-left: 2px solid var(--border); }
 .price-tables, .price-group { min-width: 0; }
 .price-tables { display: grid; gap: 12px; }
 .price-unit { margin-bottom: 6px !important; color: var(--muted-foreground); font-size: 0.74rem !important; font-weight: 650; }

@@ -52,7 +52,7 @@ with (
 `close()` waits for a workspace refresh in progress; `with` calls it.
 
 The published catalog is
-<https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v16/catalog.json>.
+<https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v17/catalog.json>.
 `ModelCatalogClient.from_published()` caches the payload for one hour in the
 platform-native user cache directory. Pass `refresh=True` to replace the
 cached value or `cache_ttl` to change its lifetime. The package selects the
@@ -177,7 +177,7 @@ with create_model_catalog_client(
         print(name, endpoint.state, endpoint.match and endpoint.match.id, endpoint.fields)
 ```
 
-`catalog()` is the merged schema-v16 `ModelCatalog`, keyed by invocable
+`catalog()` is the merged schema-v17 `ModelCatalog`, keyed by invocable
 endpoint name, and `public_catalog` is the downloaded baseline.
 `effective_catalog()` is an `EffectiveModelCatalog` that adds:
 
@@ -264,3 +264,21 @@ with create_model_catalog_client(
 search result types, the connection forms, cache options, and the published
 URL and schema-version constants. Endpoint normalization, overlay
 construction, index building, and publishing helpers stay in their modules.
+
+## Model tiers
+
+`selection()` returns the versioned selection feed with overlapping tiers,
+capabilities, strengths, cloud prices, availability, evidence, and published
+thresholds. It defaults to all active models. For example:
+
+```py
+from dbx_model_catalog import create_model_catalog_client
+
+with create_model_catalog_client() as client:
+    feed = client.selection({"tier": ["value"], "cloud": "aws"})
+```
+
+`list()` accepts the same `tier` and `cloud` filters. Multiple tiers require
+every tier; cloud filters require active availability and use that cloud's
+price memberships. Workspace connections annotate endpoint accessibility.
+See the [tier rules and source documentation](../../../README.md#model-tiers-and-selection).
