@@ -22,8 +22,7 @@ export function filterCatalogRecords(
     && (filters.capability ?? []).every(capability => hasCapability(record, capability))
     && (!filters.cloud || record.availability[filters.cloud]?.status === "active")
     && (filters.tier ?? []).every(tier => (record.tiers ?? []).some(membership =>
-      membership.tier === tier
-      && (!filters.cloud || !membership.cloud || membership.cloud === filters.cloud),
+      membership.tier === tier,
     )),
   );
   const query = filters.query?.trim();

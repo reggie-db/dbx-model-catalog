@@ -24,16 +24,17 @@ catalog.schema_version = 17;
 catalog.models = Object.fromEntries([first, second, retired].map(id => [id, catalog.models[id]!]));
 catalog.selection = {
   policy_version: 1,
+  price_aggregation: "arithmetic_mean",
   reference_input_tokens: 3000,
   reference_output_tokens: 1000,
   maximum_speed_age_days: 90,
   definitions: [
     { id: "frontier", kind: "objective", rule: "At least the eligible intelligence upper quartile." },
-    { id: "value", kind: "objective", rule: "Cloud-specific median bounds and Pareto frontier." },
+    { id: "value", kind: "objective", rule: "Global median bounds and Pareto frontier using average prices." },
   ],
   thresholds: [
     { tier: "frontier", dataset: "artificial-analysis.intelligence", sample_count: 2, cohort: [first, second], values: { cutoff: 55 } },
-    { tier: "value", cloud: "aws", dataset: "intelligence-cost", sample_count: 2, cohort: [first, second], values: { median_cost_usd: 0.02 } },
+    { tier: "value", dataset: "intelligence-cost", sample_count: 2, cohort: [first, second], values: { median_cost_usd: 0.02 } },
   ],
   sources: [{ source: "openrouter-benchmarks", status: "disabled", url: "https://openrouter.ai/api/v1/benchmarks", detail: "No API key supplied." }],
 };
@@ -46,7 +47,7 @@ catalog.models[first]!.evidence = [{
 }];
 catalog.models[first]!.tiers = [
   { tier: "frontier", reason: "55 >= cutoff 55", evidence: ["intelligence-sol"] },
-  { tier: "value", cloud: "aws", reason: "Median bounds and nondominated", evidence: ["intelligence-sol"], reference_cost_usd: 0.016 },
+  { tier: "value", reason: "Median bounds and nondominated", evidence: ["intelligence-sol"], reference_cost_usd: 0.016 },
 ];
 catalog.models[first]!.availability = {
   aws: { status: "active", serving_modes: ["pay_per_token"], service_name: "system.ai.gpt-6-1-sol", requirements: ["Unity Gateway enabled"] },
@@ -54,7 +55,7 @@ catalog.models[first]!.availability = {
 };
 catalog.models[second]!.tiers = [
   { tier: "frontier", reason: "55 >= cutoff 55", evidence: [] },
-  { tier: "budget", cloud: "azure", reason: "At the Azure cost cutoff", evidence: [], reference_cost_usd: 0.004 },
+  { tier: "budget", reason: "At the average cost cutoff", evidence: [], reference_cost_usd: 0.004 },
 ];
 catalog.models[second]!.availability = {
   aws: { status: "active", serving_modes: ["pay_per_token"] },
@@ -128,12 +129,12 @@ duet(
       it("preserves tiers, cloud prices, evidence, and lifecycle filters", async () => {
         const result = await implementation.snapshot(catalog, searchIndex, filters, null, false);
         sameAcrossLanguages(language, "selection public", plain(result));
-        const [active, historical, frontier, value, wrongValueCloud, azureFrontier, retiredCloud] = result.feeds;
+        const [active, historical, frontier, value, azureValue, azureFrontier, retiredCloud] = result.feeds;
         assert.deepEqual(Object.keys(active!.models).sort(), [first, second].sort());
         assert.deepEqual(Object.keys(historical!.models), [retired]);
         assert.deepEqual(Object.keys(frontier!.models).sort(), [first, second].sort());
         assert.deepEqual(Object.keys(value!.models), [first]);
-        assert.deepEqual(Object.keys(wrongValueCloud!.models), []);
+        assert.deepEqual(Object.keys(azureValue!.models), [first]);
         assert.deepEqual(Object.keys(azureFrontier!.models), [first]);
         assert.deepEqual(Object.keys(retiredCloud!.models), []);
         assert.deepEqual(plain(active!.selection), plain(catalog.selection));

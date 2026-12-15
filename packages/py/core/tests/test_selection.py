@@ -29,7 +29,7 @@ def test_published_members_have_databricks_availability_and_resolvable_evidence(
         evidence = {item.id: item for item in model.evidence or []}
         for tier in model.tiers or []:
             assert model.status == 'active' and model.type == 'chat', identity
-            clouds = [model.availability[tier.cloud]] if tier.cloud else model.availability.values()
+            clouds = model.availability.values()
             assert any(cloud.status == 'active' and (cloud.endpoint_name or cloud.service_name) for cloud in clouds), identity
             assert any('supported-models' in source.url for source in model.sources['availability']), identity
             assert tier.evidence, (identity, tier.tier)
@@ -47,8 +47,8 @@ def test_sqlite_publication_preserves_memberships_evidence_and_policy():
         metadata = dict(database.execute('SELECT key,value FROM metadata'))
         assert json.loads(metadata['selection']) == catalog.selection.model_dump(mode='json')
         for identity, model in catalog.models.items():
-            tiers = [json.loads(row[0]) for row in database.execute('SELECT payload_json FROM tiers WHERE model_id=? ORDER BY tier,cloud', (identity,))]
-            expected = [item.model_dump(mode='json') for item in sorted(model.tiers or [], key=lambda item: (item.tier, item.cloud or ''))]
+            tiers = [json.loads(row[0]) for row in database.execute('SELECT payload_json FROM tiers WHERE model_id=? ORDER BY tier', (identity,))]
+            expected = [item.model_dump(mode='json') for item in sorted(model.tiers or [], key=lambda item: item.tier)]
             assert tiers == expected
             evidence = [json.loads(row[0]) for row in database.execute('SELECT payload_json FROM evidence WHERE model_id=? ORDER BY id', (identity,))]
             assert evidence == [item.model_dump(mode='json') for item in sorted(model.evidence or [], key=lambda item: item.id)]

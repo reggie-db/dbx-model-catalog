@@ -362,7 +362,7 @@ class ModelCatalogClient:
             (parsed.cloud is None or (
                 parsed.cloud in record.availability and record.availability[parsed.cloud].status == "active"
             )) and all(any(
-                item.tier == tier and (parsed.cloud is None or item.cloud is None or item.cloud == parsed.cloud)
+                item.tier == tier
                 for item in record.tiers or []
             ) for tier in parsed.tier)
         )]
