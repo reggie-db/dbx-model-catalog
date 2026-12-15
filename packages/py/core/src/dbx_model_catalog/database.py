@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from .models import ModelCatalog
 from .search import CatalogSearchIndexPayload
 
-CATALOG_DATABASE_SCHEMA_VERSION = 1
+CATALOG_DATABASE_SCHEMA_VERSION = 2
 _APPLICATION_ID = 0x4442584D
 
 
@@ -114,6 +114,27 @@ def _create_schema(connection: sqlite3.Connection) -> None:
         CREATE INDEX benchmarks_lookup
             ON benchmarks(name, rank, published_at);
 
+        CREATE TABLE evidence (
+            model_id TEXT NOT NULL REFERENCES models(id) ON DELETE CASCADE,
+            id TEXT NOT NULL,
+            dataset TEXT NOT NULL,
+            name TEXT NOT NULL,
+            usable INTEGER NOT NULL,
+            published_at TEXT,
+            fetched_at TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            PRIMARY KEY (model_id, id)
+        ) WITHOUT ROWID;
+
+        CREATE TABLE tiers (
+            model_id TEXT NOT NULL REFERENCES models(id) ON DELETE CASCADE,
+            tier TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            PRIMARY KEY (model_id, tier)
+        ) WITHOUT ROWID;
+
+        CREATE INDEX tiers_lookup ON tiers(tier);
+
         CREATE TABLE search_documents (
             model_id TEXT PRIMARY KEY REFERENCES models(id) ON DELETE CASCADE,
             exact_identities_json TEXT NOT NULL,
@@ -153,6 +174,8 @@ def _populate_database(
         "search_schema_version": str(search_index.schema_version),
         "updated_at": catalog.updated_at.isoformat(),
     }
+    if catalog.selection is not None:
+        metadata["selection"] = _json(catalog.selection)
     connection.executemany(
         "INSERT INTO metadata(key, value) VALUES (?, ?)",
         sorted(metadata.items()),
@@ -221,6 +244,18 @@ def _populate_database(
                 )
                 for ordinal, ranking in enumerate(model.rankings)
             ],
+        )
+        connection.executemany(
+            "INSERT INTO evidence VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [(
+                model_id, evidence.id, evidence.dataset, evidence.name,
+                evidence.usable, _date(evidence.published_at),
+                evidence.fetched_at.isoformat(), _json(evidence),
+            ) for evidence in model.evidence or []],
+        )
+        connection.executemany(
+            "INSERT INTO tiers VALUES (?, ?, ?)",
+            [(model_id, tier.tier, _json(tier)) for tier in model.tiers or []],
         )
         connection.executemany(
             """

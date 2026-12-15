@@ -29,6 +29,12 @@
         "get_search_index_response": {
           "$ref": "#/components/messages/get_search_index_response"
         },
+        "get_selection_request": {
+          "$ref": "#/components/messages/get_selection_request"
+        },
+        "get_selection_response": {
+          "$ref": "#/components/messages/get_selection_response"
+        },
         "list_models_request": {
           "$ref": "#/components/messages/list_models_request"
         },
@@ -93,6 +99,29 @@
         "messages": [
           {
             "$ref": "#/channels/models/messages/get_search_index_response"
+          }
+        ]
+      }
+    },
+    "get_selection": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/models"
+      },
+      "description": "",
+      "summary": "",
+      "messages": [
+        {
+          "$ref": "#/channels/models/messages/get_selection_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/models"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/models/messages/get_selection_response"
           }
         ]
       }
@@ -197,6 +226,22 @@
       "get_search_index_response": {
         "payload": {
           "$ref": "#/components/schemas/GetSearchIndexResponse"
+        },
+        "correlationId": {
+          "$ref": "#/components/correlationIds/ref"
+        }
+      },
+      "get_selection_request": {
+        "payload": {
+          "$ref": "#/components/schemas/GetSelectionRequest"
+        },
+        "correlationId": {
+          "$ref": "#/components/correlationIds/ref"
+        }
+      },
+      "get_selection_response": {
+        "payload": {
+          "$ref": "#/components/schemas/GetSelectionResponse"
         },
         "correlationId": {
           "$ref": "#/components/correlationIds/ref"
@@ -320,6 +365,45 @@
             ],
             "default": null,
             "title": "Details"
+          },
+          "service_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Service Name"
+          },
+          "endpoint_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Endpoint Name"
+          },
+          "requirements": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Requirements"
           }
         },
         "required": [
@@ -359,6 +443,18 @@
         "additionalProperties": false,
         "description": "Task-suite benchmark result.",
         "properties": {
+          "source_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source Model"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -615,6 +711,41 @@
             },
             "title": "Capability",
             "type": "array"
+          },
+          "tier": {
+            "items": {
+              "enum": [
+                "frontier",
+                "value",
+                "budget",
+                "fast",
+                "coding",
+                "agentic-coding",
+                "document-analysis",
+                "data-analysis",
+                "reasoning"
+              ],
+              "type": "string"
+            },
+            "title": "Tier",
+            "type": "array"
+          },
+          "cloud": {
+            "anyOf": [
+              {
+                "enum": [
+                  "aws",
+                  "azure",
+                  "gcp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cloud"
           },
           "limit": {
             "anyOf": [
@@ -900,6 +1031,36 @@
             },
             "title": "Benchmarks",
             "type": "array"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ModelEvidence"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Evidence"
+          },
+          "tiers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TierMembership"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tiers"
           }
         },
         "required": [
@@ -1188,6 +1349,36 @@
             },
             "title": "Benchmarks",
             "type": "array"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ModelEvidence"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Evidence"
+          },
+          "tiers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TierMembership"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tiers"
           },
           "id": {
             "minLength": 1,
@@ -1628,6 +1819,97 @@
         "title": "EffortEnum",
         "type": "string"
       },
+      "EvidenceSourceStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "current",
+              "disabled",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fetched At"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Detail"
+          },
+          "citation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Citation"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "License"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Metadata"
+          }
+        },
+        "required": [
+          "source",
+          "status",
+          "url"
+        ],
+        "title": "EvidenceSourceStatus",
+        "type": "object"
+      },
       "ExternalModel": {
         "description": "External model provider and name reported for a served entity.",
         "properties": {
@@ -1829,6 +2111,42 @@
           "payload"
         ],
         "title": "GetSearchIndexResponse",
+        "type": "object"
+      },
+      "GetSelectionRequest": {
+        "properties": {
+          "action": {
+            "const": "get_selection",
+            "default": "get_selection",
+            "title": "Action",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/CatalogFilters"
+          }
+        },
+        "required": [
+          "payload"
+        ],
+        "title": "GetSelectionRequest",
+        "type": "object"
+      },
+      "GetSelectionResponse": {
+        "properties": {
+          "action": {
+            "const": "selection",
+            "default": "selection",
+            "title": "Action",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SelectionFeed"
+          }
+        },
+        "required": [
+          "payload"
+        ],
+        "title": "GetSelectionResponse",
         "type": "object"
       },
       "IdentityCandidate": {
@@ -2121,7 +2439,10 @@
         "description": "Published Databricks model catalog with identity, capabilities, availability, pricing, lifecycle, rankings, and benchmarks.",
         "properties": {
           "schema_version": {
-            "const": 16,
+            "enum": [
+              16,
+              17
+            ],
             "title": "Schema Version",
             "type": "integer"
           },
@@ -2139,6 +2460,17 @@
             },
             "title": "Models",
             "type": "object"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionMetadata"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -2147,6 +2479,199 @@
           "models"
         ],
         "title": "ModelCatalog",
+        "type": "object"
+      },
+      "ModelEvidence": {
+        "additionalProperties": false,
+        "description": "Source-qualified observation, including unusable evidence and its reason.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "source_model": {
+            "title": "Source Model",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Score"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rank"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Unit"
+          },
+          "direction": {
+            "default": "higher",
+            "enum": [
+              "higher",
+              "lower"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Variant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Published At"
+          },
+          "fetched_at": {
+            "format": "date-time",
+            "title": "Fetched At",
+            "type": "string"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Period Start"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Period End"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceLink"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "usable": {
+            "default": true,
+            "title": "Usable",
+            "type": "boolean"
+          },
+          "issue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Issue"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Metadata"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "dataset",
+          "name",
+          "source_model",
+          "fetched_at",
+          "sources"
+        ],
+        "title": "ModelEvidence",
         "type": "object"
       },
       "Notice": {
@@ -2274,10 +2799,65 @@
         "title": "Price",
         "type": "object"
       },
+      "ProblemDetails": {
+        "description": "An RFC 9457 problem details object, the payload of an error frame. See https://python.chanx.dev/en/latest/protocol.html#protocol-errors",
+        "properties": {
+          "type": {
+            "description": "A URI reference that identifies the problem type.",
+            "format": "uri-reference",
+            "type": "string"
+          },
+          "title": {
+            "description": "A short, human-readable summary of the problem type.",
+            "type": "string"
+          },
+          "status": {
+            "description": "The HTTP status code generated by the origin server for this occurrence of the problem.",
+            "maximum": 599,
+            "minimum": 100,
+            "type": "integer"
+          },
+          "detail": {
+            "description": "A human-readable explanation specific to this occurrence of the problem.",
+            "type": "string"
+          },
+          "instance": {
+            "description": "A URI reference that identifies the specific occurrence of the problem. It may or may not yield further information if dereferenced.",
+            "format": "uri-reference",
+            "type": "string"
+          },
+          "errors": {
+            "description": "The validation failures, when type is validation-failed.",
+            "items": {
+              "$ref": "#/components/schemas/ValidationFailure"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "detail"
+        ],
+        "title": "ProblemDetails",
+        "type": "object"
+      },
       "Rankings": {
         "additionalProperties": false,
         "description": "Competitive ranking based on human preference ratings.",
         "properties": {
+          "source_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source Model"
+          },
           "domain": {
             "title": "Domain",
             "type": "string"
@@ -2371,6 +2951,18 @@
         "additionalProperties": false,
         "description": "Competitive ranking based on a scored evaluation.",
         "properties": {
+          "source_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source Model"
+          },
           "domain": {
             "title": "Domain",
             "type": "string"
@@ -2702,6 +3294,334 @@
           "dates"
         ],
         "title": "Schedule",
+        "type": "object"
+      },
+      "SelectionFeed": {
+        "additionalProperties": false,
+        "properties": {
+          "schema_version": {
+            "enum": [
+              16,
+              17
+            ],
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionMetadata"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "models": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SelectionModel"
+            },
+            "title": "Models",
+            "type": "object"
+          }
+        },
+        "required": [
+          "schema_version",
+          "updated_at",
+          "models"
+        ],
+        "title": "SelectionFeed",
+        "type": "object"
+      },
+      "SelectionMetadata": {
+        "additionalProperties": false,
+        "properties": {
+          "policy_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Policy Version",
+            "type": "integer"
+          },
+          "price_aggregation": {
+            "const": "arithmetic_mean",
+            "default": "arithmetic_mean",
+            "title": "Price Aggregation",
+            "type": "string"
+          },
+          "reference_input_tokens": {
+            "const": 3000,
+            "default": 3000,
+            "title": "Reference Input Tokens",
+            "type": "integer"
+          },
+          "reference_output_tokens": {
+            "const": 1000,
+            "default": 1000,
+            "title": "Reference Output Tokens",
+            "type": "integer"
+          },
+          "maximum_speed_age_days": {
+            "const": 90,
+            "default": 90,
+            "title": "Maximum Speed Age Days",
+            "type": "integer"
+          },
+          "definitions": {
+            "items": {
+              "$ref": "#/components/schemas/TierDefinition"
+            },
+            "title": "Definitions",
+            "type": "array"
+          },
+          "thresholds": {
+            "items": {
+              "$ref": "#/components/schemas/TierThreshold"
+            },
+            "title": "Thresholds",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceSourceStatus"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "title": "SelectionMetadata",
+        "type": "object"
+      },
+      "SelectionModel": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "type": {
+            "$ref": "#/components/schemas/Type"
+          },
+          "family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Family"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Publisher"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Release Date"
+          },
+          "last_updated": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Updated"
+          },
+          "tasks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "use_cases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Use Cases",
+            "type": "array"
+          },
+          "modalities": {
+            "$ref": "#/components/schemas/Modalities"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/Capabilities"
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Limits"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "availability": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Availability"
+            },
+            "propertyNames": {
+              "enum": [
+                "aws",
+                "azure",
+                "gcp"
+              ]
+            },
+            "title": "Availability",
+            "type": "object"
+          },
+          "price": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/Price"
+              },
+              "propertyNames": {
+                "enum": [
+                  "DBU",
+                  "USD"
+                ]
+              },
+              "type": "object"
+            },
+            "propertyNames": {
+              "enum": [
+                "aws",
+                "azure",
+                "gcp"
+              ]
+            },
+            "title": "Price",
+            "type": "object"
+          },
+          "sources": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/SourceLink"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "minLength": 1
+            },
+            "title": "Sources",
+            "type": "object"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ModelEvidence"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Evidence"
+          },
+          "tiers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TierMembership"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tiers"
+          },
+          "public_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Public Id"
+          },
+          "accessible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Accessible"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "aliases",
+          "type",
+          "status",
+          "tasks",
+          "use_cases",
+          "modalities",
+          "capabilities",
+          "availability",
+          "price",
+          "sources"
+        ],
+        "title": "SelectionModel",
         "type": "object"
       },
       "ServedEntity": {
@@ -3120,6 +4040,178 @@
         "title": "StreamModelsResponse",
         "type": "object"
       },
+      "TierDefinition": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "enum": [
+              "frontier",
+              "value",
+              "budget",
+              "fast",
+              "coding",
+              "agentic-coding",
+              "document-analysis",
+              "data-analysis",
+              "reasoning"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "objective",
+              "workload"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "rule"
+        ],
+        "title": "TierDefinition",
+        "type": "object"
+      },
+      "TierMembership": {
+        "additionalProperties": false,
+        "properties": {
+          "tier": {
+            "enum": [
+              "frontier",
+              "value",
+              "budget",
+              "fast",
+              "coding",
+              "agentic-coding",
+              "document-analysis",
+              "data-analysis",
+              "reasoning"
+            ],
+            "title": "Tier",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "reference_cost_usd": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reference Cost Usd"
+          }
+        },
+        "required": [
+          "tier",
+          "reason",
+          "evidence"
+        ],
+        "title": "TierMembership",
+        "type": "object"
+      },
+      "TierThreshold": {
+        "additionalProperties": false,
+        "properties": {
+          "tier": {
+            "enum": [
+              "frontier",
+              "value",
+              "budget",
+              "fast",
+              "coding",
+              "agentic-coding",
+              "document-analysis",
+              "data-analysis",
+              "reasoning"
+            ],
+            "title": "Tier",
+            "type": "string"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Published At"
+          },
+          "sample_count": {
+            "minimum": 1,
+            "title": "Sample Count",
+            "type": "integer"
+          },
+          "cohort": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cohort",
+            "type": "array"
+          },
+          "comparison_cohorts": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Comparison Cohorts"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "tier",
+          "dataset",
+          "sample_count",
+          "values"
+        ],
+        "title": "TierThreshold",
+        "type": "object"
+      },
       "Type": {
         "description": "Normalized model type.",
         "enum": [
@@ -3147,6 +4239,41 @@
         ],
         "title": "Unit",
         "type": "string"
+      },
+      "ValidationFailure": {
+        "description": "One validation failure, shaped like RFC 9457's validation example.",
+        "properties": {
+          "keyword": {
+            "description": "The JSON Schema keyword that failed, or custom.",
+            "type": "string"
+          },
+          "pointer": {
+            "description": "A JSON Pointer to the failing value in the frame; for required, the object lacking the member.",
+            "type": "string"
+          },
+          "detail": {
+            "description": "A human-readable message.",
+            "type": "string"
+          },
+          "property": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "description": "For required only: the missing member."
+          }
+        },
+        "required": [
+          "keyword",
+          "pointer",
+          "detail"
+        ],
+        "title": "ValidationFailure",
+        "type": "object"
       },
       "Variant": {
         "additionalProperties": false,

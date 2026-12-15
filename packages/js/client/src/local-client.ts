@@ -4,6 +4,7 @@ import type {
   CatalogSearchIndexPayload,
   EffectiveModelCatalog,
   ModelCatalog,
+  SelectionFeed,
   WorkspaceRefresh,
 } from "./_generated/schemas.js";
 import type { ModelCatalogClient, ModelCatalogSource } from "./types.js";
@@ -75,6 +76,14 @@ export function createCatalogClient(
 
     async list(filters: CatalogFilters = {}): Promise<CatalogModelRecord[]> {
       return (await current()).index.list(filters);
+    },
+
+    async selection(filters: CatalogFilters = {}): Promise<SelectionFeed> {
+      const { effective, index } = await current();
+      const accessible = effective.workspace.status === "disabled" ? undefined : new Map(
+        Object.entries(effective.endpoints).map(([id, endpoint]) => [id, endpoint.match?.id ?? null]),
+      );
+      return index.selection(filters, accessible);
     },
 
     async get(identity: string): Promise<CatalogModelRecord | undefined> {

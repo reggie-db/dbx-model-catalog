@@ -23,7 +23,7 @@ import {
 } from "@databricks/appkit-ui/react";
 import { BrandLogo, BrandProvider } from "@dbx-tools/ui/branding/react";
 import { JsonBlock } from "@dbx-tools/ui/react";
-import { DataTable, type DataTableHeaderFilter } from "@dbx-tools/ui/table/react";
+import { DataTable, dataTableBrowserStorage, readDataTableState, writeDataTableState, type DataTableHeaderFilter } from "@dbx-tools/ui/table/react";
 import {
   getUrlHashParamsFromHashString,
   setHashParamsInUrl,
@@ -78,6 +78,8 @@ import {
   type CatalogModelRecord,
   type ModelCatalog as CatalogPayload,
   type ModelCatalogClient,
+  type ModelEvidence,
+  type SelectionMetadata,
   type SourceLink,
   createModelCatalogClient,
 } from "@dbx-tools/dbx-model-catalog/browser";
@@ -89,6 +91,7 @@ import {
   type EvaluationVariant,
 } from "./evaluation.js";
 import { columnLabel, defaultColumnVisibility } from "./columns.js";
+import { tierChipLabels, tierLabel } from "./tiers.js";
 import { downloadExplorerCatalog } from "./transport.js";
 import {
   decodeCatalogViewState,
@@ -188,6 +191,7 @@ const cloudMeta: Record<Cloud, { Icon: CatalogIcon; label: string }> = {
 };
 
 const searchDebounceMs = 350;
+const tablePreferencesKey = "dbx-model-catalog.table-preferences.v1";
 
 const textFilter: FilterFn<CatalogRow> = (row, columnId, value) =>
   String(row.getValue(columnId) ?? "").toLocaleLowerCase().includes(String(value).trim().toLocaleLowerCase());
@@ -297,9 +301,9 @@ function formatNumber(value: number | null | undefined) {
   return typeof value === "number" ? new Intl.NumberFormat().format(value) : "—";
 }
 
-function formatPrice(value: number | undefined) {
+function formatPrice(value: number | undefined, maximumFractionDigits = 4) {
   return typeof value === "number"
-    ? new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 }).format(value)
+    ? new Intl.NumberFormat(undefined, { maximumFractionDigits }).format(value)
     : "—";
 }
 
@@ -475,17 +479,67 @@ function EvaluationVariantSummary({ variant }: { variant: EvaluationVariant | nu
   return labels.length ? <span className="metric-variant">{labels.join(" · ")}</span> : null;
 }
 
+function EvidenceDetails({ evidence }: { evidence: ModelEvidence }) {
+  const variant = evaluationVariantLabels(evidence.variant);
+  if (evidence.variant?.harness) variant.push(evidence.variant.harness);
+  if (evidence.variant?.context) variant.push(`${formatNumber(evidence.variant.context)} tokens`);
+  return <li>
+    <span className="metric-heading"><SourcedText sources={evidence.sources}><strong>{evidence.source} · {titleCase(evidence.name)}</strong></SourcedText></span>
+    <span className="metric-detail">
+      {evidence.score != null ? `${formatPrice(evidence.score, 8)}${evidence.unit ? ` ${evidence.unit}` : ""} · ` : null}
+      {evidence.rank != null ? `Rank #${evidence.rank} · ` : null}
+      {evidence.published_at ? `Published ${formatDate(evidence.published_at)}` : "Publication date not reported"}
+      {` · Retrieved ${formatDateTime(evidence.fetched_at)}`}
+    </span>
+    <span className="metric-detail">{evidence.source_model}{variant.length ? ` · ${variant.join(" · ")}` : ""}</span>
+    {evidence.period_start || evidence.period_end ? <span className="metric-detail">Period: {formatDate(evidence.period_start)} – {formatDate(evidence.period_end)}</span> : null}
+    {!evidence.usable ? <span className="metric-detail">Excluded: {evidence.issue ?? "Not eligible for tier computation."}</span> : null}
+  </li>;
+}
+
+function TierDetails({ model, selection }: { model: CatalogModel; selection: SelectionMetadata | null | undefined }) {
+  const memberships = model.tiers ?? [];
+  if (!memberships.length) return <p className="detail-empty">No tier membership published for this model.</p>;
+  return <div className="evaluation-sections">{[...new Set(memberships.map(membership => membership.tier))].map(tier => {
+    const definition = selection?.definitions?.find(definition => definition.id === tier);
+    return <section aria-label={`${tierLabel(tier)} tier`} key={tier}>
+      <div className="evaluation-heading"><h3>{tierLabel(tier)}</h3></div>
+      {definition ? <p className="tier-rule">{definition.rule}</p> : null}
+      <ul className="tier-memberships metric-list">{memberships.filter(membership => membership.tier === tier).map((membership, index) => {
+        const evidence = (model.evidence ?? []).filter(evidence => membership.evidence.includes(evidence.id));
+        const thresholds = selection?.thresholds?.filter(threshold => threshold.tier === tier
+          && evidence.some(item => threshold.dataset.split("+").some(dataset => dataset === `${item.dataset}/${item.name}` || dataset === item.dataset))) ?? [];
+        return <li key={index}>
+          <p className="tier-reason">{membership.reason}</p>
+          {membership.reference_cost_usd != null ? <span className="metric-detail">${formatPrice(membership.reference_cost_usd, 8)} average per reference request · {formatNumber(selection?.reference_input_tokens ?? 3000)} uncached input + {formatNumber(selection?.reference_output_tokens ?? 1000)} output tokens</span> : null}
+          {thresholds.map(threshold => <span className="metric-detail" key={`${threshold.dataset}-${threshold.published_at}`}>
+            Comparison: {threshold.sample_count} Databricks models · {threshold.dataset}{threshold.published_at ? ` · ${formatDate(threshold.published_at)}` : ""}
+            {` · ${Object.entries(threshold.values).map(([key, value]) => `${humanizeEnum(key)}: ${formatPrice(value, 8)}`).join(" · ")}`}
+          </span>)}
+          {evidence.length ? <ul className="metric-list tier-evidence" aria-label={`${tierLabel(tier)} evidence`}>{evidence.map(item => <EvidenceDetails evidence={item} key={item.id} />)}</ul> : null}
+        </li>;
+      })}</ul>
+    </section>;
+  })}</div>;
+}
+
 function EvaluationDetails({ model }: { model: CatalogModel }) {
   const rankings = [...model.rankings].sort((left, right) => left.rank - right.rank);
   const benchmarks = [...model.benchmarks].sort((left, right) => left.rank - right.rank);
   const rankingContext = evaluationVariantContext(rankings);
   const benchmarkContext = evaluationVariantContext(benchmarks);
+  const additional = (model.evidence ?? []).filter(evidence => !["arena", "livebench", "databricks-standard-price"].includes(evidence.dataset)
+    && (evidence.score != null || evidence.rank != null));
 
-  if (!rankings.length && !benchmarks.length) {
+  if (!rankings.length && !benchmarks.length && !additional.length) {
     return <p className="detail-empty">No rankings or benchmarks published for this model.</p>;
   }
 
   return <div className="evaluation-sections">
+    {additional.length ? <section aria-label="Additional evaluations">
+      <div className="evaluation-heading"><h3>Additional evaluations <span className="detail-count">{additional.length}</span></h3></div>
+      <ul className="metric-list">{additional.map(evidence => <EvidenceDetails evidence={evidence} key={evidence.id} />)}</ul>
+    </section> : null}
     {rankings.length ? <section aria-label="Rankings">
       <div className="evaluation-heading">
         <h3>Rankings <span className="detail-count">{rankings.length}</span></h3>
@@ -568,6 +622,9 @@ function AvailabilityDetails({ model }: { model: CatalogModel }) {
         {availability.serving_modes.length ? <span className="availability-modes">{availability.serving_modes.map(humanizeEnum).join(", ")}</span> : null}
       </span>
       {availability.details ? <span className="metric-detail">{availability.details}</span> : null}
+      {availability.service_name ? <span className="metric-detail">Service: <code>{availability.service_name}</code></span> : null}
+      {availability.endpoint_name ? <span className="metric-detail">Endpoint: <code>{availability.endpoint_name}</code></span> : null}
+      {availability.requirements?.map(requirement => <span className="metric-detail" key={requirement}>{requirement}</span>)}
     </li>
   ))}</ul>;
 }
@@ -733,12 +790,14 @@ function ModelDescription({
 
 function ModelDetails({
   model,
+  selection,
   view,
   descriptionExpanded,
   onDescriptionExpandedChange,
   onViewChange,
 }: {
   model: CatalogRow;
+  selection: SelectionMetadata | null | undefined;
   view: CatalogViewState["modelView"];
   descriptionExpanded: boolean;
   onDescriptionExpandedChange: (expanded: boolean) => void;
@@ -798,11 +857,12 @@ function ModelDetails({
           <JsonBlock className="model-json" json={rawJson} />
         </div>
       ) : <Tabs className="model-detail-tabs" value={view} onValueChange={next => {
-        const tab = next === "evaluations" || next === "pricing" ? next : "details";
+        const tab = next === "tiers" || next === "evaluations" || next === "pricing" ? next : "details";
         onViewChange(tab);
       }}>
         <TabsList className="model-detail-tab-list" aria-label="Model information">
           <TabsTrigger value="details">Overview</TabsTrigger>
+          <TabsTrigger value="tiers">Tiers</TabsTrigger>
           <TabsTrigger value="evaluations">Evaluations</TabsTrigger>
           <TabsTrigger value="pricing">Pricing</TabsTrigger>
         </TabsList>
@@ -812,6 +872,7 @@ function ModelDetails({
             expanded={descriptionExpanded}
             onExpandedChange={onDescriptionExpandedChange}
           />
+          {model.tiers?.length ? <DetailSection title="Tiers"><Chips values={tierChipLabels(model.tiers)} limit={model.tiers.length} /></DetailSection> : null}
           {model.notices.length ? <DetailSection title="Notices" wide>
             <ul className="metric-list">{model.notices.map((notice, index) => (
               <li key={`${notice.kind}-${index}`}>
@@ -852,6 +913,9 @@ function ModelDetails({
               </ul> : null}
             </DetailSection> : null}
           </div>
+        </TabsContent>
+        <TabsContent value="tiers" className="model-dialog-body">
+          <TierDetails model={model} selection={selection} />
         </TabsContent>
         <TabsContent value="evaluations" className="model-dialog-body">
           <EvaluationDetails model={model} />
@@ -1055,6 +1119,7 @@ function App() {
   }, [hasSearch, models, normalizedSearch, searchResult]);
 
   const headerFilterOptions = useMemo<Record<string, EnumOption[]>>(() => ({
+    tiers: (catalog?.selection?.definitions ?? []).map(definition => ({ label: tierLabel(definition.id), value: definition.id })),
     capabilities: makeEnumOptions(models.flatMap(activeCapabilities), value => value),
     clouds: makeEnumOptions(models.flatMap(activeClouds), value => cloudMeta[value as Cloud]?.label ?? humanizeEnum(value)),
     family: makeEnumOptions(models.map(model => model.family), value => value),
@@ -1069,7 +1134,7 @@ function App() {
     tasks: makeEnumOptions(models.flatMap(model => model.tasks), humanizeEnum),
     type: makeEnumOptions(models.map(model => model.type), humanizeEnum),
     useCases: makeEnumOptions(models.flatMap(model => model.use_cases), humanizeEnum),
-  }), [models]);
+  }), [models, catalog?.selection]);
 
   const columns = useMemo<ColumnDef<CatalogRow>[]>(() => [
     {
@@ -1098,6 +1163,16 @@ function App() {
           </button>
         </div>
       ),
+    },
+    {
+      id: "tiers",
+      accessorFn: row => (row.tiers ?? []).map(membership => membership.tier),
+      header: "Tiers",
+      enableSorting: false,
+      filterFn: enumFilter,
+      size: 240,
+      minSize: 170,
+      cell: ({ row }) => <Chips values={tierChipLabels(row.original.tiers ?? [])} limit={3} />,
     },
     { id: "status", accessorKey: "status", header: "Status", filterFn: enumFilter, cell: info => <StatusMark status={String(info.getValue())} /> },
     { id: "publisher", accessorKey: "publisher", header: "Publisher", filterFn: enumFilter, cell: ({ row }) => <PublisherMark publisher={row.original.publisher} /> },
@@ -1190,7 +1265,7 @@ function App() {
               columnVisibility: defaultColumnVisibility,
             }}
             persistence={{
-              key: "dbx-model-catalog.table-preferences.v1",
+              key: tablePreferencesKey,
               include: ["columnOrder", "columnSizing", "columnVisibility"],
             }}
             headerFilters={tableHeaderFilters}
@@ -1216,6 +1291,7 @@ function App() {
           <DialogContent className="model-dialog">{selected && (
             <ModelDetails
               model={selected}
+              selection={catalog?.selection}
               view={viewState.modelView}
               descriptionExpanded={viewState.descriptionExpanded}
               onDescriptionExpandedChange={descriptionExpanded => {
@@ -1234,4 +1310,18 @@ function App() {
 
 const root = document.querySelector("#root");
 if (!root) throw new Error("Missing #root element");
+// Introduce the new primary comparison column without resetting saved widths or visibility.
+const tableStorage = dataTableBrowserStorage("local");
+const savedTableState = readDataTableState(tableStorage, tablePreferencesKey);
+if (savedTableState.columnOrder?.length && !savedTableState.columnOrder.includes("tiers")) {
+  const columnOrder = [...savedTableState.columnOrder];
+  columnOrder.splice(Math.max(0, columnOrder.indexOf("model") + 1), 0, "tiers");
+  writeDataTableState(tableStorage, tablePreferencesKey, {
+    columnOrder,
+    columnSizing: savedTableState.columnSizing ?? {},
+    columnVisibility: savedTableState.columnVisibility ?? defaultColumnVisibility,
+    columnFilters: [],
+    sorting: [],
+  }, ["columnOrder", "columnSizing", "columnVisibility"]);
+}
 createRoot(root).render(<App />);

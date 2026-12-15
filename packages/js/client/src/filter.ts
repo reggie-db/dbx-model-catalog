@@ -19,7 +19,11 @@ export function filterCatalogRecords(
     && includes(filters.type, record.type)
     && includes(filters.publisher, record.publisher)
     && (filters.task ?? []).every(task => record.tasks.includes(task))
-    && (filters.capability ?? []).every(capability => hasCapability(record, capability)),
+    && (filters.capability ?? []).every(capability => hasCapability(record, capability))
+    && (!filters.cloud || record.availability[filters.cloud]?.status === "active")
+    && (filters.tier ?? []).every(tier => (record.tiers ?? []).some(membership =>
+      membership.tier === tier,
+    )),
   );
   const query = filters.query?.trim();
   if (query) return searchCatalogRecords(searchIndex, filtered, query, limit);

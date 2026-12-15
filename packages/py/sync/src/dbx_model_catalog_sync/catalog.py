@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, fields
 from datetime import UTC, date, datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -13,7 +14,11 @@ from dbx_model_catalog.models import (
     MODEL_CATALOG_SCHEMA_VERSION,
     EffortEnum,
     ModelCatalog,
+    SelectionMetadata,
 )
+from dbx_model_catalog.identity import normalize_model_identity
+from .openrouter import OpenRouterData, OpenRouterSyncClient, enrich_openrouter
+from .tiers import add_existing_evidence, classify_tiers
 from .clients import (
     DATABRICKS_RATE_LIMITS_URL,
     DATABRICKS_RESPONSES_URL,
@@ -84,6 +89,7 @@ LM_ARENA_USE_CASES = {
 }
 
 PUBLISHER_NAME_PREFIXES = (
+    ("amazon ", "Amazon"),
     ("openai ", "OpenAI"),
     ("anthropic ", "Anthropic"),
     ("google ", "Google"),
@@ -100,6 +106,7 @@ PUBLISHER_NAME_PREFIXES = (
 )
 
 PUBLISHER_NAMESPACES = {
+    "amazon": "Amazon",
     "alibaba": "Alibaba Cloud",
     "anthropic": "Anthropic",
     "deepseek": "DeepSeek",
@@ -111,6 +118,7 @@ PUBLISHER_NAMESPACES = {
     "openai": "OpenAI",
     "qwen": "Alibaba Cloud",
     "xai": "xAI",
+    "x-ai": "xAI",
     "z-ai": "Zhipu AI",
     "zhipuai": "Zhipu AI",
 }
@@ -126,6 +134,7 @@ class CatalogSyncSources:
     lm_arena: SyncResult[LMArenaCatalogData]
     live_bench: SyncResult[LiveBenchCatalogData]
     databricks: SyncResult[DatabricksCatalogData]
+    openrouter: OpenRouterData | None = None
 
 
 @dataclass(frozen=True)
@@ -143,6 +152,7 @@ class CatalogSync:
         lm_arena: LMArenaSyncClient | None = None,
         live_bench: LiveBenchSyncClient | None = None,
         databricks: DatabricksSyncClient | None = None,
+        openrouter: OpenRouterSyncClient | None = None,
         options: SyncClientOptions | None = None,
     ) -> None:
         self.options = options or SyncClientOptions()
@@ -151,6 +161,7 @@ class CatalogSync:
         self.lm_arena = lm_arena or LMArenaSyncClient()
         self.live_bench = live_bench or LiveBenchSyncClient()
         self.databricks = databricks or DatabricksSyncClient()
+        self.openrouter = openrouter or OpenRouterSyncClient(options=self.options)
 
     def read(self) -> ModelCatalog:
         return self.sync()
@@ -163,6 +174,7 @@ class CatalogSync:
                 self.lm_arena,
                 self.live_bench,
                 self.databricks,
+                self.openrouter,
             ):
                 _clear_source_cache(client)
         now = datetime.now(UTC)
@@ -172,6 +184,7 @@ class CatalogSync:
             lm_arena=SyncResult(source="lm-arena", fetchedAt=now, data=self.lm_arena.read()),
             live_bench=SyncResult(source="livebench", fetchedAt=now, data=self.live_bench.read()),
             databricks=SyncResult(source="databricks", fetchedAt=now, data=self.databricks.read()),
+            openrouter=self.openrouter.read(),
         )
 
     def sync(self, *, refresh: bool = False) -> ModelCatalog:
@@ -199,6 +212,7 @@ def serialize_sources(sources: CatalogSyncSources) -> dict[str, Any]:
             mode="json", by_alias=True
         )
         for field in fields(sources)
+        if getattr(sources, field.name) is not None
     }
 
 
@@ -261,9 +275,16 @@ def build_model_catalog(sources: CatalogSyncSources) -> ModelCatalog:
         sources.live_bench.fetched_at,
         sources.databricks.fetched_at,
     )
-    return ModelCatalog.model_validate(
+    if sources.openrouter:
+        updated_at = max([updated_at, *(s.fetched_at for s in sources.openrouter.sources if s.fetched_at)])
+    catalog = ModelCatalog.model_validate(
         {"schema_version": MODEL_CATALOG_SCHEMA_VERSION, "updated_at": updated_at, "models": models}
     )
+    add_existing_evidence(catalog)
+    if sources.openrouter:
+        enrich_openrouter(catalog, sources.openrouter, PUBLISHER_NAMESPACES)
+    classify_tiers(catalog, SelectionMetadata(sources=sources.openrouter.sources if sources.openrouter else []))
+    return catalog
 
 
 def _source_link(label: str, url: str) -> dict[str, str] | None:
@@ -378,6 +399,13 @@ def _add_pricing(
             cloud_prices[cloud] = currencies
         model["price"] = cloud_prices
         model["average_price"] = _average_prices(cloud_prices)
+        _add_field_sources(
+            model["sources"], ("price", "average_price"),
+            [_source_link("Databricks pricing", url) for url in dict.fromkeys([
+                *[entry["source_url"] for entry in matches if entry.get("source_url")],
+                *pricing.source_urls,
+            ])],
+        )
 
 
 def _pricing_match_score(
@@ -489,15 +517,6 @@ def _average_prices(
     return averages
 
 
-def normalize_model_identity(value: str) -> str:
-    normalized = value.strip().lower()
-    normalized = re.sub(r"^system\.ai[.-]", "", normalized)
-    normalized = re.sub(r"^databricks-", "", normalized)
-    normalized = re.sub(r"([a-z])(\d)", r"\1-\2", normalized)
-    normalized = re.sub(r"(\d)([a-z])", r"\1-\2", normalized)
-    return re.sub(r"[^a-z0-9]+", "-", normalized).strip("-")
-
-
 def _models_dev_records(data: ModelsDevData) -> list[tuple[ModelsDevProvider, ModelsDevModel]]:
     return [(provider, model) for provider in data.values() for model in provider.models.values()]
 
@@ -511,7 +530,8 @@ def _models_dev_match_index(
         if model.canonical_model_id:
             values.append(model.canonical_model_id.split("/")[-1])
         for value in values:
-            exact.setdefault(normalize_model_identity(value), []).append((provider, model))
+            for identity in _publisher_stripped(value):
+                exact.setdefault(identity, []).append((provider, model))
     return ModelsDevMatchIndex(records=records, exact=exact)
 
 
@@ -520,19 +540,28 @@ def _best_models_dev_match(
     records: list[tuple[ModelsDevProvider, ModelsDevModel]] | ModelsDevMatchIndex,
 ) -> tuple[ModelsDevProvider, ModelsDevModel] | None:
     identities = {
-        normalize_model_identity(value)
+        identity
         for value in (documented.name, documented.endpoint_name, documented.service_name)
         if value
+        for identity in _publisher_stripped(value)
     }
+    serving_identities = {normalize_model_identity(value) for value in (
+        documented.endpoint_name, documented.service_name,
+    ) if value}
     index = records if isinstance(records, ModelsDevMatchIndex) else _models_dev_match_index(records)
     exact_records = {
         (provider.id, model.id): (provider, model)
         for identity in identities
         for provider, model in index.exact.get(identity, ())
     }
-    candidates = list(exact_records.values()) or index.records
+    candidates = list(exact_records.values())
     matches: list[tuple[int, int, ModelsDevProvider, ModelsDevModel]] = []
     for provider, model in candidates:
+        expected_publisher = _model_publisher(documented, None)
+        namespace = (model.canonical_model_id or model.id).split("/", 1)[0]
+        candidate_publisher = PUBLISHER_NAMESPACES.get(namespace) or PUBLISHER_NAMESPACES.get(provider.id)
+        if expected_publisher and candidate_publisher and expected_publisher != candidate_publisher:
+            continue
         direct_candidates = {
             normalize_model_identity(model.id),
             normalize_model_identity(model.name),
@@ -543,9 +572,13 @@ def _best_models_dev_match(
             else set()
         )
         score = max(
-            _identity_match_score(identities, direct_candidates, exact=4, partial=2),
-            _identity_match_score(identities, canonical_candidates, exact=3, partial=1),
+            _identity_match_score(serving_identities, {normalize_model_identity(model.id)}, exact=8),
+            _identity_match_score(serving_identities, canonical_candidates, exact=7),
+            _identity_match_score(identities, direct_candidates, exact=4),
+            _identity_match_score(identities, canonical_candidates, exact=3),
         )
+        if any(re.search(r"(?:^|-)\d{8}(?:$|-)", identity) for identity in serving_identities) and score < 7:
+            continue
         if score:
             matches.append(
                 (score, _provider_priority(documented, provider), provider, model)
@@ -569,21 +602,10 @@ def _identity_match_score(
     candidates: set[str],
     *,
     exact: int,
-    partial: int,
 ) -> int:
-    if not candidates:
-        return 0
-    return max(
-        (
-            exact
-            if left == right
-            else partial
-            if left.endswith(right) or right.endswith(left)
-            else 0
-        )
-        for left in identities
-        for right in candidates
-    )
+    left = {identity for value in identities for identity in _publisher_stripped(value)}
+    right = {identity for value in candidates for identity in _publisher_stripped(value)}
+    return exact if left & right else 0
 
 
 def _provider_priority(
@@ -615,7 +637,7 @@ def _catalog_model(
     provider, source = match if match else (None, None)
     aliases = [value for value in (documented.service_name, source.canonical_model_id if source else None, source.id if source else None) if value and value != model_id]
     model_type = _model_type(documented, source)
-    status = "deprecated" if documented.deprecated else _status(documented.status or (source.status if source else None))
+    status = "deprecated" if documented.deprecated else _status(documented.status)
     modalities = {
         "input": [
             _modality(value)
@@ -714,13 +736,7 @@ def _catalog_model(
     _add_field_sources(
         field_sources,
         ("status",),
-        [
-            documentation_source
-            if documented.deprecated or documented.status
-            else models_dev_source
-            if source and source.status
-            else None
-        ],
+            [documentation_source],
     )
     _add_field_sources(
         field_sources,
@@ -772,7 +788,18 @@ def _catalog_model(
         [models_dev_source if source and source.knowledge else None],
     )
     rate_limits = _matched_public_value(identities, public_data.rate_limits)
-    latency = _matched_public_value(identities, public_data.latency, inherit=True)
+    latency = _matched_public_value(identities, public_data.latency)
+    if source:
+        release = source.release_date.date()
+        ranking_matches = [(domain, row) for domain, row in ranking_matches
+                           if not row.get("published_at") or row["published_at"] >= release]
+        benchmark_matches = [row for row in benchmark_matches
+                             if not row.get("published_at") or row["published_at"] >= release]
+        if latency and date.fromisoformat(str(latency["measurements"]["measured_at"])[:10]) < release:
+            latency = None
+    if model_type == "decision":
+        modalities["output"] = ["decision"]
+        capabilities = {"responses": False, "apply_patch": False, "web_search": False}
     _add_field_sources(
         field_sources,
         ("rate_limits",),
@@ -859,6 +886,10 @@ def _catalog_identities(
             for identity in tuple(identities)
             if identity.startswith(f"{prefix}-")
         )
+    snapshots = {match.group() for value in (documented.endpoint_name, documented.service_name)
+                 if value for match in re.finditer(r"\b\d{8}\b", value)}
+    if snapshots:
+        identities = {identity for identity in identities if any(snapshot in identity.split("-") for snapshot in snapshots)}
     return identities
 
 
@@ -937,20 +968,23 @@ def _catalog_limits(
     return limits, sources
 
 
-def _publisher_stripped(value: str) -> set[str]:
+@lru_cache(maxsize=16384)
+def _publisher_stripped(value: str) -> frozenset[str]:
     identity = normalize_model_identity(value)
     values = {identity}
     for publisher in PUBLISHER_NAMESPACES.values():
         prefix = f"{normalize_model_identity(publisher)}-"
         if identity.startswith(prefix):
             values.add(identity.removeprefix(prefix))
-    return values
+    return frozenset(values)
 
 
 def _model_type(
     documented: DatabricksSupportedModel,
     source: ModelsDevModel | None,
 ) -> str:
+    if "system one" in documented.description.casefold() and "probabilities" in documented.description.casefold():
+        return "decision"
     identity = normalize_model_identity(
         documented.endpoint_name or documented.service_name or documented.name
     )
@@ -1149,7 +1183,7 @@ def _evaluation_identities(value: str) -> set[str]:
     identities = {identity}
     parts = identity.split("-")
     while parts:
-        if re.fullmatch(r"\d{8}", parts[-1]) or re.fullmatch(r"\d+k", parts[-1]):
+        if re.fullmatch(r"\d+k", parts[-1]):
             parts.pop()
         elif parts[-1] in EVALUATION_SUFFIXES:
             parts.pop()
@@ -1186,13 +1220,13 @@ def _evaluation_variant(value: str) -> dict[str, Any] | None:
 def _lm_arena_results(
     data: LMArenaCatalogData,
 ) -> dict[str, list[tuple[str, dict[str, Any]]]]:
-    latest: dict[str, dict[tuple[str, str], tuple[str, dict[str, Any]]]] = {}
+    latest: dict[str, dict[tuple[str, str, str], tuple[str, dict[str, Any]]]] = {}
     for domain, configuration in data.configurations.items():
         for row in configuration.rows:
             ranking = _lm_arena_ranking(domain, row)
             if ranking:
                 for identity in _evaluation_identities(row.model_name):
-                    key = (domain, ranking["category"])
+                    key = (domain, ranking["category"], row.model_name)
                     current = latest.setdefault(identity, {}).get(key)
                     if current is None or _ranking_sort_key(ranking) > _ranking_sort_key(current[1]):
                         latest[identity][key] = (domain, ranking)
@@ -1201,13 +1235,11 @@ def _lm_arena_results(
         by_domain: dict[str, list[tuple[str, dict[str, Any]]]] = {}
         for domain, ranking in rankings.values():
             by_domain.setdefault(domain, []).append((domain, ranking))
-        results[identity] = [
-            next(
-                (item for item in domain_rankings if item[1]["category"] == "overall"),
-                min(domain_rankings, key=lambda item: item[1]["rank"]),
-            )
-            for domain_rankings in by_domain.values()
-        ]
+        results[identity] = [item for domain_rankings in by_domain.values()
+            for item in (
+                [item for item in domain_rankings if item[1]["category"] == "overall"]
+                or domain_rankings
+            )]
     return results
 
 
@@ -1220,10 +1252,10 @@ def _matched_rankings(
     results: dict[str, list[tuple[str, dict[str, Any]]]],
 ) -> list[tuple[str, dict[str, Any]]]:
     matches: list[tuple[str, dict[str, Any]]] = []
-    seen: set[tuple[str, str, int, str]] = set()
+    seen: set[tuple[str, str, int, str, str | None]] = set()
     for identity in identities:
         for domain, ranking in results.get(identity, []):
-            key = (domain, ranking["category"], ranking["rank"], ranking["metric"])
+            key = (domain, ranking["category"], ranking["rank"], ranking["metric"], ranking.get("source_model"))
             if key not in seen:
                 matches.append((domain, ranking))
                 seen.add(key)
@@ -1237,6 +1269,7 @@ def _lm_arena_ranking(
     if row.rank is None:
         return None
     common: dict[str, Any] = {
+        "source_model": row.model_name,
         "domain": domain,
         "category": row.category or "overall",
         "rank": row.rank,
@@ -1289,11 +1322,12 @@ def _live_bench_results(data: LiveBenchCatalogData) -> dict[str, list[dict[str, 
         tasks = data.categories[category]
         for rank, (row, score) in enumerate(ranked, start=1):
             benchmark: dict[str, Any] = {
+                "source_model": row.model,
                 "name": category,
                 "rank": rank,
                 "score": round(score, 3),
                 "task_count": len(tasks),
-                "published_at": data.release,
+                "published_at": date.fromisoformat(data.release),
                 "sources": _dedupe_sources(
                     [_source_link("LiveBench", row.source_url or "")]
                 ),
@@ -1310,10 +1344,10 @@ def _matched_benchmarks(
     results: dict[str, list[dict[str, Any]]],
 ) -> list[dict[str, Any]]:
     matches: list[dict[str, Any]] = []
-    seen: set[tuple[str, int, float]] = set()
+    seen: set[tuple[str, int, float, str | None]] = set()
     for identity in identities:
         for benchmark in results.get(identity, []):
-            key = (benchmark["name"], benchmark["rank"], benchmark["score"])
+            key = (benchmark["name"], benchmark["rank"], benchmark["score"], benchmark.get("source_model"))
             if key not in seen:
                 matches.append(benchmark)
                 seen.add(key)
@@ -1404,9 +1438,26 @@ def _add_availability(
     documentation_url: str,
 ) -> None:
     status = _status(documented.status) if documented.status else model["status"]
+    modes = ["pay_per_token"]
+    for sentence in re.split(r"(?<=[.!?])\s+", documented.description):
+        if re.search(r"\bnot supported\b|\bdoes not support\b", sentence, re.I):
+            continue
+        if re.search(r"supports?|available|including", sentence, re.I):
+            for label, mode in (("priority", "priority_pay_per_token"), ("provisioned throughput", "provisioned_throughput"), ("batch inference", "batch")):
+                if label in sentence.casefold() and mode not in modes:
+                    modes.append(mode)
     model["availability"][cloud] = {
         "status": status,
-        "serving_modes": ["pay_per_token"],
+        "serving_modes": modes,
+        **({"service_name": documented.service_name} if documented.service_name else {}),
+        **({"endpoint_name": documented.endpoint_name} if documented.endpoint_name else {}),
+        "requirements": list(dict.fromkeys([
+            *[notice.text for notice in documented.notices],
+            *[paragraph for paragraph in documented.paragraphs if re.search(
+                r"Unity Gateway|Responses API|System One|ADI Service|provider.hosted|cannot be disabled|requires? ",
+                paragraph, re.I,
+            )],
+        ])),
     }
     _add_field_sources(
         model["sources"],

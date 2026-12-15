@@ -124,8 +124,8 @@ def test_reads_brotli_and_injected_fetch(catalog: dict[str, object]) -> None:
 
 
 def test_published_catalog_url_targets_compatible_schema() -> None:
-    assert PUBLISHED_CATALOG_SCHEMA_VERSION == MODEL_CATALOG_SCHEMA_VERSION == 16
-    assert PUBLISHED_CATALOG_URL.endswith("/catalog/v16/catalog.json")
+    assert PUBLISHED_CATALOG_SCHEMA_VERSION == MODEL_CATALOG_SCHEMA_VERSION == 17
+    assert PUBLISHED_CATALOG_URL.endswith(f"/catalog/v{MODEL_CATALOG_SCHEMA_VERSION}/catalog.json")
 
 
 def test_accepts_injected_decoder(catalog: dict[str, object]) -> None:
@@ -204,6 +204,7 @@ def test_writes_normalized_catalog_artifact(
                 "catalog": f"v{parsed.schema_version}/catalog.json",
                 "search_index": f"v{parsed.schema_version}/search-index.json",
                 "database": f"v{parsed.schema_version}/catalog.sqlite",
+                "selection": f"v{parsed.schema_version}/selection.json",
             }
         ],
     }

@@ -38,7 +38,7 @@ done
 curl --fail --silent "http://127.0.0.1:$port/healthz" | grep --fixed-strings 'ok' >/dev/null
 curl --fail --silent "http://127.0.0.1:$port/" | grep --fixed-strings "$marker" >/dev/null
 
-for path in /app/public/catalog /app/public/catalog.json /app/public/catalog.sqlite /app/public/search-index.json; do
+for path in /app/public/catalog /app/public/catalog.json /app/public/catalog.sqlite /app/public/search-index.json /app/public/selection.json; do
   if docker exec "$name" test -e "$path"; then
     echo "Unexpected catalog payload in image: $path" >&2
     exit 1

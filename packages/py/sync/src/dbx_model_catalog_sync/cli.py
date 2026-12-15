@@ -14,7 +14,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--output-directory",
         default="packages/js/web",
-        help="Directory that receives catalog.json, search-index.json, and catalog.sqlite.",
+        help="Directory that receives catalog.json, selection.json, search-index.json, and catalog.sqlite.",
     )
     parser.add_argument(
         "--refresh",

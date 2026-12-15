@@ -2,10 +2,12 @@ import { z } from "zod";
 import {
   CATALOG_SEARCH_INDEX_JSON_SCHEMA,
   MODEL_CATALOG_JSON_SCHEMA,
+  SELECTION_FEED_JSON_SCHEMA,
 } from "./_generated/json-schema.js";
 import type {
   AveragePrice,
   Capabilities,
+  CatalogFilters,
   CatalogModel,
   CatalogModelRecord,
   CatalogSearchIndexPayload,
@@ -16,6 +18,8 @@ import type {
   Rankings,
   Rankings1,
   RateLimits,
+  SelectionFeed,
+  SelectionModel,
   ServingEndpoint,
   ServingEndpointsResponse,
   Status,
@@ -32,6 +36,9 @@ function modelCatalogDefinitionSchema<T>(definition: ModelCatalogDefinition): z.
   } as unknown as JsonSchemaInput) as z.ZodType<T>;
 }
 
+/** Runtime schema for catalog query options used by the CLI. */
+export const CatalogFiltersSchema = modelCatalogDefinitionSchema<CatalogFilters>("CatalogFilters");
+
 /** Runtime schema for the complete published model catalog. */
 export const ModelCatalogSchema = z.fromJSONSchema(
   MODEL_CATALOG_JSON_SCHEMA as unknown as JsonSchemaInput,
@@ -41,6 +48,14 @@ export const ModelCatalogSchema = z.fromJSONSchema(
 export const CatalogSearchIndexSchema = z.fromJSONSchema(
   CATALOG_SEARCH_INDEX_JSON_SCHEMA as unknown as JsonSchemaInput,
 ) as z.ZodType<CatalogSearchIndexPayload>;
+
+/** Runtime schema for the published selection feed. */
+export const SelectionFeedSchema = z.fromJSONSchema(
+  SELECTION_FEED_JSON_SCHEMA as unknown as JsonSchemaInput,
+) as z.ZodType<SelectionFeed>;
+
+/** Runtime schema for the catalog-owned selection projection. */
+export const SelectionModelSchema = modelCatalogDefinitionSchema<SelectionModel>("SelectionModel");
 
 /** Runtime schema for one catalog model without its map key. */
 export const CatalogModelSchema = modelCatalogDefinitionSchema<CatalogModel>("CatalogModel");
@@ -104,6 +119,11 @@ export function parseModelCatalog(value: unknown): ModelCatalog {
 /** Validate an untrusted search-index payload against the Python-owned contract. */
 export function parseCatalogSearchIndex(value: unknown): CatalogSearchIndexPayload {
   return CatalogSearchIndexSchema.parse(value);
+}
+
+/** Validate a selection feed against the Python-owned contract. */
+export function parseSelectionFeed(value: unknown): SelectionFeed {
+  return SelectionFeedSchema.parse(value);
 }
 
 /** Validate one untrusted catalog model record. */
