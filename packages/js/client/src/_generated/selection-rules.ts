@@ -1,103 +1,30 @@
 // Generated from the Python-owned selection rules. Do not edit.
 export const SELECTION_RULES = {
-  "policy_version": 1,
+  "policy_version": 2,
   "definitions": [
     {
       "id": "frontier",
       "kind": "objective",
+      "description": "Highest capability for difficult architecture, diagnosis and critical review. Prioritize quality over speed and cost. This group does not prescribe a reasoning effort.",
       "rule": "Top quartile of Artificial Analysis intelligence scores among eligible Databricks models."
     },
     {
-      "id": "value",
+      "id": "advanced",
       "kind": "objective",
-      "rule": "At least median intelligence and at most median reference cost, with no dominating intelligence/cost peer. Reference cost is the arithmetic mean across active clouds with complete standard Databricks token prices."
-    },
-    {
-      "id": "budget",
-      "kind": "objective",
-      "rule": "Lowest quartile of average standard Databricks reference costs across eligible models. Each model uses the arithmetic mean across active clouds with complete token prices."
+      "description": "Strong general capability for substantial everyday work, including implementation, analysis and documents.",
+      "rule": "At or above the median Artificial Analysis intelligence score among eligible Databricks models. Includes Frontier models; prices do not restrict capability membership."
     },
     {
       "id": "fast",
       "kind": "objective",
-      "rule": "Fastest quartile of comparable exact-model latency measurements collected within 90 days."
+      "description": "Quick responses for focused questions, lookups, explanations and small changes. Inspect evidence freshness when latency matters.",
+      "rule": "Fastest quartile of comparable exact-model latency measurements collected within 90 days. If none are recent, use the latest valid historical measurements."
     },
     {
-      "id": "coding",
-      "kind": "workload",
-      "rule": "Top quartile within a coding evaluation among eligible Databricks models."
-    },
-    {
-      "id": "agentic-coding",
-      "kind": "workload",
-      "rule": "Top quartile within an agentic coding evaluation among eligible Databricks models."
-    },
-    {
-      "id": "document-analysis",
-      "kind": "workload",
-      "rule": "Top quartile within a document evaluation among eligible Databricks models."
-    },
-    {
-      "id": "data-analysis",
-      "kind": "workload",
-      "rule": "Top quartile within a data analysis evaluation among eligible Databricks models."
-    },
-    {
-      "id": "reasoning",
-      "kind": "workload",
-      "rule": "Top quartile within a reasoning evaluation among eligible Databricks models."
-    }
-  ],
-  "workloads": [
-    {
-      "dataset": "arena",
-      "name": "webdev/overall",
-      "tier": "coding"
-    },
-    {
-      "dataset": "arena",
-      "name": "document/overall",
-      "tier": "document-analysis"
-    },
-    {
-      "dataset": "livebench",
-      "name": "Coding",
-      "tier": "coding"
-    },
-    {
-      "dataset": "livebench",
-      "name": "Agentic Coding",
-      "tier": "agentic-coding"
-    },
-    {
-      "dataset": "livebench",
-      "name": "Reasoning",
-      "tier": "reasoning"
-    },
-    {
-      "dataset": "livebench",
-      "name": "Data Analysis",
-      "tier": "data-analysis"
-    },
-    {
-      "dataset": "design-arena",
-      "name": "models/codecategories",
-      "tier": "coding"
-    },
-    {
-      "dataset": "design-arena",
-      "name": "agents/fullstack",
-      "tier": "agentic-coding"
-    },
-    {
-      "dataset": "design-arena",
-      "name": "agents/spreadsheet",
-      "tier": "data-analysis"
-    },
-    {
-      "dataset": "openrouter-benchmarks",
-      "name": "gpqa_diamond",
-      "tier": "reasoning"
+      "id": "economy",
+      "kind": "objective",
+      "description": "Low cost for routine, bounded work such as extraction, formatting and short summaries.",
+      "rule": "Lowest quartile of average standard Databricks reference costs across eligible models. Each model uses the arithmetic mean across active clouds with complete token prices."
     }
   ],
   "stale_latency_issue": "Latency measurement is older than the speed tier's freshness window.",
@@ -109,44 +36,29 @@ export const SELECTION_RULES = {
       "reason": "No matched intelligence measurements are available; using all eligible candidates."
     },
     {
-      "tier": "budget",
+      "tier": "advanced",
       "source": "frontier",
-      "reason": "No comparable standard token prices are available; using general-purpose candidates."
+      "reason": "No supporting intelligence measurements are available; using the Frontier candidates."
     },
     {
-      "tier": "value",
-      "source": "budget",
-      "reason": "No candidates meet the measured intelligence and cost rules; using the budget candidates."
+      "tier": "economy",
+      "source": "advanced",
+      "reason": "No comparable standard token prices are available; using the Advanced candidates."
     },
     {
       "tier": "fast",
-      "source": "frontier",
-      "reason": "No supporting fast measurements are available; using general-purpose candidates."
+      "source": "economy",
+      "reason": "No supporting latency measurements are available; using the Economy candidates."
+    }
+  ],
+  "intelligence": [
+    {
+      "tier": "frontier",
+      "quartile": 3
     },
     {
-      "tier": "coding",
-      "source": "frontier",
-      "reason": "No supporting coding measurements are available; using general-purpose candidates."
-    },
-    {
-      "tier": "agentic-coding",
-      "source": "frontier",
-      "reason": "No supporting agentic-coding measurements are available; using general-purpose candidates."
-    },
-    {
-      "tier": "document-analysis",
-      "source": "frontier",
-      "reason": "No supporting document-analysis measurements are available; using general-purpose candidates."
-    },
-    {
-      "tier": "data-analysis",
-      "source": "frontier",
-      "reason": "No supporting data-analysis measurements are available; using general-purpose candidates."
-    },
-    {
-      "tier": "reasoning",
-      "source": "frontier",
-      "reason": "No supporting reasoning measurements are available; using general-purpose candidates."
+      "tier": "advanced",
+      "quartile": 2
     }
   ]
 } as const;

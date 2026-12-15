@@ -89,7 +89,7 @@ def test_only_active_documented_databricks_models_affect_thresholds() -> None:
     assert all(not augmented.models[key].tiers for key in set(augmented.models) - set(baseline.models))
 
 
-def test_frontier_includes_ties_and_value_uses_pareto_dominance() -> None:
+def test_frontier_and_advanced_use_quality_cutoffs_independent_of_price() -> None:
     value = catalog({
         "databricks-low": model("low", 10, cost=1),
         "databricks-mid": model("mid", 30, cost=2),
@@ -100,8 +100,8 @@ def test_frontier_includes_ties_and_value_uses_pareto_dominance() -> None:
     classify_tiers(value, SelectionMetadata())
 
     assert memberships(value, "frontier") == {"databricks-top-a", "databricks-top-b"}
-    assert memberships(value, "value") == {"databricks-mid"}
-    assert memberships(value, "budget") == {"databricks-low", "databricks-mid"}
+    assert memberships(value, "advanced") == {"databricks-mid", "databricks-dominated", "databricks-top-a", "databricks-top-b"}
+    assert memberships(value, "economy") == {"databricks-low", "databricks-mid"}
 
 
 def test_documentation_url_without_a_documented_serving_identity_is_ineligible() -> None:
@@ -135,7 +135,7 @@ def test_price_membership_requires_identity_on_the_priced_cloud() -> None:
     value = catalog({"only-azure-has-identity": item})
     classify_tiers(value, SelectionMetadata())
     assert memberships(value, "frontier") == {"only-azure-has-identity"}
-    assert memberships(value, "budget") == {"only-azure-has-identity"}
+    assert memberships(value, "economy") == {"only-azure-has-identity"}
     price = next(item for item in item.evidence if item.dataset == "databricks-standard-price")
     assert price.metadata["priced_cloud_count"] == 1
     assert "aws_reference_cost_usd" not in price.metadata
@@ -154,12 +154,12 @@ def test_price_tiers_use_arithmetic_means_and_exclude_retired_cloud_prices() -> 
     value = catalog(dict(zip(("a", "b", "c", "d"), (a, b, c, d), strict=True)))
     classify_tiers(value, SelectionMetadata())
 
-    assert memberships(value, "budget") == {"a"}
+    assert memberships(value, "economy") == {"a"}
     averages = {key: next(e.score for e in item.evidence if e.dataset == "databricks-standard-price") for key, item in value.models.items()}
     assert averages == pytest.approx({"a": 0.004, "b": 0.084, "c": 0.008, "d": 0.016})
     assert all("cloud" not in entry.model_dump() for item in value.models.values() for entry in item.tiers)
-    assert len([entry for entry in value.selection.thresholds if entry.tier == "budget"]) == 1
-    assert len([entry for entry in value.selection.thresholds if entry.tier == "value"]) == 1
+    assert len([entry for entry in value.selection.thresholds if entry.tier == "economy"]) == 1
+    assert len([entry for entry in value.selection.thresholds if entry.tier == "advanced"]) == 1
     assert value.selection.price_aggregation == "arithmetic_mean"
 
 
@@ -180,10 +180,10 @@ def test_incomplete_or_incomparable_prices_are_not_ranked(rates, unit) -> None:
     assert _reference_cost(item, "aws", SelectionMetadata()) is None
     value = catalog({"partial": item})
     classify_tiers(value, SelectionMetadata())
-    membership = next(t for t in item.tiers if t.tier == 'budget')
+    membership = next(t for t in item.tiers if t.tier == 'economy')
     assert membership.basis == 'fallback' and membership.reference_cost_usd is None
-    assert not any(t.tier == 'budget' for t in value.selection.thresholds)
-    assert next(t for t in item.tiers if t.tier == 'value').basis == 'fallback'
+    assert not any(t.tier == 'economy' for t in value.selection.thresholds)
+    assert next(t for t in item.tiers if t.tier == 'advanced').basis == 'measured'
 
 
 def test_reference_request_uses_uncached_applicable_context_rates() -> None:
@@ -204,9 +204,9 @@ def test_missing_price_does_not_create_a_free_budget_membership() -> None:
     value = catalog({"no-price": item})
     classify_tiers(value, SelectionMetadata())
     assert memberships(value, "frontier") == {"no-price"}
-    membership = next(t for t in item.tiers if t.tier == 'budget')
+    membership = next(t for t in item.tiers if t.tier == 'economy')
     assert membership.basis == 'fallback' and membership.reference_cost_usd is None
-    assert next(t for t in item.tiers if t.tier == 'value').basis == 'fallback'
+    assert next(t for t in item.tiers if t.tier == 'advanced').basis == 'measured'
 
 
 def test_incomplete_cloud_price_is_not_averaged_as_zero() -> None:
@@ -269,10 +269,11 @@ def test_workload_results_remain_source_specific_and_reject_pre_release_scores()
     value = catalog(models)
     classify_tiers(value, SelectionMetadata())
 
-    assert memberships(value, "coding") == {"a"}
+    assert not memberships(value, "coding")
+    assert all(t.tier in {"frontier", "advanced", "fast", "economy"} for m in models.values() for t in m.tiers)
     assert models["a"].evidence[0].variant.reasoning_effort == "high"
     assert not models["pre-release"].evidence[0].usable
-    assert all(t.basis == 'fallback' for m in models.values() for t in m.tiers if t.tier == 'reasoning')
+    assert not any(t.tier == 'reasoning' for m in models.values() for t in m.tiers)
 
 
 def test_existing_rankings_and_benchmarks_preserve_evaluated_variants() -> None:

@@ -146,7 +146,7 @@ def queries(client: ModelCatalogClient, spec: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_public_schema_excludes_workspace_state() -> None:
-    assert MODEL_CATALOG_SCHEMA_VERSION == 17
+    assert MODEL_CATALOG_SCHEMA_VERSION == 18
     assert "workspace" not in json.dumps(ModelCatalog.model_json_schema())
     assert set(CatalogModel.model_fields) == {
         "name", "description", "aliases", "type", "family", "publisher", "license",

@@ -17,10 +17,6 @@ type Cohort = {
   evidence: Map<string, ModelEvidence>;
 };
 
-const workloadTiers = new Map(SELECTION_RULES.workloads.map(rule => [
-  JSON.stringify([rule.dataset, rule.name]), rule.tier as TierId,
-]));
-
 /** Python-owned policy applied to a caller-owned copy of one eligible catalog snapshot. */
 export function classifyTiers(catalog: ModelCatalog, metadata: SelectionMetadata): void {
   metadata.definitions = SELECTION_RULES.definitions.map(definition => ({
@@ -46,8 +42,7 @@ export function classifyTiers(catalog: ModelCatalog, metadata: SelectionMetadata
       if (evidence.dataset === "artificial-analysis" && evidence.name === "intelligence_index" && evidence.score != null) {
         intelligence.set(id, evidence);
       }
-      const workload = workloadTiers.has(JSON.stringify([evidence.dataset, evidence.name]));
-      if ((evidence.rank != null || evidence.score != null) && (workload || evidence.dataset === "latency")) {
+      if ((evidence.rank != null || evidence.score != null) && evidence.dataset === "latency") {
         const publishedAt = evidence.dataset === "latency" ? null : evidence.published_at ?? null;
         const direction = evidence.direction ?? "higher";
         const key = JSON.stringify([evidence.dataset, evidence.name, publishedAt, evidence.unit ?? null, direction]);
@@ -63,19 +58,22 @@ export function classifyTiers(catalog: ModelCatalog, metadata: SelectionMetadata
   }
 
   if (intelligence.size) {
-    const cutoff = quartile([...intelligence.values()].map(evidence => evidence.score!), 3);
-    metadata.thresholds.push({
-      tier: "frontier", dataset: "artificial-analysis/intelligence_index",
-      sample_count: intelligence.size, cohort: [...intelligence.keys()].sort(), values: { minimum_intelligence: cutoff },
-    });
-    for (const [id, evidence] of intelligence) {
-      if (evidence.score! >= cutoff) join(eligible.get(id)!, "frontier", evidence,
-        `Intelligence index ${general(evidence.score!)} meets the Databricks cohort cutoff ${general(cutoff)}.`);
+    for (const rule of SELECTION_RULES.intelligence) {
+      const tier = rule.tier;
+      const cutoff = quartile([...intelligence.values()].map(evidence => evidence.score!), rule.quartile);
+      metadata.thresholds.push({
+        tier, dataset: "artificial-analysis/intelligence_index",
+        sample_count: intelligence.size, cohort: [...intelligence.keys()].sort(), values: { minimum_intelligence: cutoff },
+      });
+      for (const [id, evidence] of intelligence) {
+        if (evidence.score! >= cutoff) join(eligible.get(id)!, tier, evidence,
+          `Intelligence index ${general(evidence.score!)} meets the Databricks cohort cutoff ${general(cutoff)}.`);
+      }
     }
   }
 
   for (const cohort of [...cohorts.values()].sort(compareCohorts)) {
-    const tier = cohort.dataset === "latency" ? "fast" : workloadTiers.get(JSON.stringify([cohort.dataset, cohort.name]))!;
+    const tier = "fast";
     const ranks = [...cohort.evidence.values()].every(evidence => evidence.rank != null);
     const lower = ranks || cohort.direction === "lower";
     const values = new Map([...cohort.evidence].map(([id, evidence]) => [id, (ranks ? evidence.rank : evidence.score)!]));
@@ -123,34 +121,13 @@ export function classifyTiers(catalog: ModelCatalog, metadata: SelectionMetadata
     const costLe = (left: number, right: number) => left <= right
       || Math.abs(left - right) <= tolerance * Math.max(Math.abs(left), Math.abs(right));
     const budget = quartile([...costs.values()], 1);
-    metadata.thresholds.push({ tier: "budget", dataset: "databricks-standard-price", sample_count: costs.size,
+    metadata.thresholds.push({ tier: "economy", dataset: "databricks-standard-price", sample_count: costs.size,
       cohort: [...costs.keys()].sort(), values: { maximum_reference_cost_usd: budget } });
     for (const [id, cost] of costs) {
       if (costLe(cost, budget)) eligible.get(id)!.tiers!.push({
-        tier: "budget", basis: "measured", reference_cost_usd: cost, evidence: [`databricks-price:${id}:average`],
+        tier: "economy", basis: "measured", reference_cost_usd: cost, evidence: [`databricks-price:${id}:average`],
         reason: `Average standard reference request costs $${general(cost)}, within the least expensive quartile ($${general(budget)}).`,
       });
-    }
-    if (intelligence.size) {
-      const quality = quartile([...intelligence.values()].map(evidence => evidence.score!), 2);
-      const medianCost = quartile([...costs.values()], 2);
-      metadata.thresholds.push({
-        tier: "value", dataset: "artificial-analysis/intelligence_index+databricks-standard-price",
-        sample_count: intelligence.size, cohort: [...intelligence.keys()].sort(),
-        comparison_cohorts: { intelligence: [...intelligence.keys()].sort(), reference_cost: [...costs.keys()].sort() },
-        values: { minimum_intelligence: quality, maximum_reference_cost_usd: medianCost },
-      });
-      for (const [id, evidence] of intelligence) {
-        const cost = costs.get(id);
-        if (cost == null || evidence.score! < quality || !costLe(cost, medianCost)) continue;
-        const dominated = [...intelligence].some(([other, peer]) => other !== id && costs.has(other)
-          && peer.score! >= evidence.score! && costLe(costs.get(other)!, cost)
-          && (peer.score! > evidence.score! || !costLe(cost, costs.get(other)!)));
-        if (!dominated) eligible.get(id)!.tiers!.push({
-          tier: "value", basis: "measured", reference_cost_usd: cost, evidence: [evidence.id, `databricks-price:${id}:average`],
-          reason: `Intelligence ${general(evidence.score!)} and $${general(cost)} average reference cost meet the medians and have no dominating peer.`,
-        });
-      }
     }
   }
   fillEmptyTiers(eligible);

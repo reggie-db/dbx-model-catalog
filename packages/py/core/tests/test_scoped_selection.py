@@ -26,7 +26,7 @@ def catalog():
             "average_price": {}, "sources": {"availability": [{"label": "Supported", "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models"}]},
             "evidence": [{"id": f"aa:{n}", "source": "Artificial Analysis", "dataset": "artificial-analysis", "name": "intelligence_index", "source_model": f"model-{n}", "score": n * 10, "fetched_at": NOW, "sources": []}],
         })
-    return ModelCatalog(schema_version=17, updated_at=NOW, models={f"databricks-model-{n}": model(n) for n in range(1, 5)})
+    return ModelCatalog(schema_version=18, updated_at=NOW, models={f"databricks-model-{n}": model(n) for n in range(1, 5)})
 
 
 def workspace(catalog, endpoints):
@@ -68,7 +68,7 @@ def test_duplicate_routes_count_underlying_model_once(catalog):
         assert set(feed.models) == {"one", "another-one", "two"}
         assert feed.selection.candidate_ids == ["databricks-model-1", "databricks-model-2"]
         assert members(feed, "frontier") == {"two"}
-        assert members(feed, "budget") == {"one", "another-one"}
+        assert members(feed, "economy") == {"one", "another-one"}
         selected = client.selection({"id": ["system.ai.model-1"]})
         assert set(selected.models) == {"one", "another-one"}
         assert members(selected, "frontier") == set(selected.models)
@@ -124,8 +124,8 @@ def test_equal_costs_do_not_split_at_float_boundary(catalog):
         catalog.models[key].price['aws']['USD'].rates = {'input': cost, 'output': cost}
         catalog.models[key].evidence[0].score = 50
     feed = ModelCatalogClient(catalog).selection({'id': [first, second]})
-    assert members(feed, 'budget') == {first, second}
-    assert members(feed, 'value') == {first, second}
+    assert members(feed, 'economy') == {first, second}
+    assert members(feed, 'advanced') == {first, second}
 
 
 def test_all_tiers_remain_available_without_measurements(catalog):

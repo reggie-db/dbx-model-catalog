@@ -1,4 +1,4 @@
-"""Compute overlapping tiers from evidence for active Databricks models."""
+"""Compute four overlapping model groups from active Databricks evidence."""
 
 from __future__ import annotations
 
@@ -17,7 +17,6 @@ from .models import (
 # Python owns this data table; the generator exports the same table for TypeScript.
 _RULES = json.loads(files(__package__).joinpath("schema", "selection-rules.json").read_text())
 TIER_RULES = {item["id"]: item["rule"] for item in _RULES["definitions"]}
-WORKLOAD_DATASETS = {(item["dataset"], item["name"]): item["tier"] for item in _RULES["workloads"]}
 
 
 def classify_tiers(catalog: ModelCatalog, metadata: SelectionMetadata) -> None:
@@ -44,9 +43,8 @@ def classify_tiers(catalog: ModelCatalog, metadata: SelectionMetadata) -> None:
                 continue
             if evidence.dataset == "artificial-analysis" and evidence.name == "intelligence_index" and evidence.score is not None:
                 intelligence[key] = evidence
-            workload = (evidence.dataset, evidence.name) in WORKLOAD_DATASETS
             measured = evidence.rank is not None or evidence.score is not None
-            if measured and (workload or evidence.dataset == "latency"):
+            if measured and evidence.dataset == "latency":
                 # Different releases, units and measurement directions are separate evaluations.
                 publication = None if evidence.dataset == "latency" else evidence.published_at
                 cohort = cohorts[(evidence.dataset, evidence.name, publication, evidence.unit, evidence.direction)]
@@ -55,17 +53,19 @@ def classify_tiers(catalog: ModelCatalog, metadata: SelectionMetadata) -> None:
                     cohort[key] = evidence
 
     if intelligence:
-        cutoff = _quartile([e.score for e in intelligence.values()], 3)
-        metadata.thresholds.append(TierThreshold(
-            tier="frontier", dataset="artificial-analysis/intelligence_index",
-            sample_count=len(intelligence), cohort=sorted(intelligence), values={"minimum_intelligence": cutoff},
-        ))
-        for key, evidence in intelligence.items():
-            if evidence.score >= cutoff:
-                _join(eligible[key], "frontier", evidence, f"Intelligence index {evidence.score:g} meets the Databricks cohort cutoff {cutoff:g}.")
+        for rule in _RULES['intelligence']:
+            tier = rule['tier']
+            cutoff = _quartile([e.score for e in intelligence.values()], rule['quartile'])
+            metadata.thresholds.append(TierThreshold(
+                tier=tier, dataset="artificial-analysis/intelligence_index",
+                sample_count=len(intelligence), cohort=sorted(intelligence), values={"minimum_intelligence": cutoff},
+            ))
+            for key, evidence in intelligence.items():
+                if evidence.score >= cutoff:
+                    _join(eligible[key], tier, evidence, f"Intelligence index {evidence.score:g} meets the Databricks cohort cutoff {cutoff:g}.")
 
     for (dataset, name, published_at, unit, direction), cohort in sorted(cohorts.items(), key=lambda pair: tuple(str(value or "") for value in pair[0])):
-        tier = "fast" if dataset == "latency" else WORKLOAD_DATASETS[(dataset, name)]
+        tier = "fast"
         ranks = all(e.rank is not None for e in cohort.values())
         lower = ranks or next(iter(cohort.values())).direction == "lower"
         values = {key: e.rank if ranks else e.score for key, e in cohort.items()}
@@ -99,38 +99,15 @@ def classify_tiers(catalog: ModelCatalog, metadata: SelectionMetadata) -> None:
 
         budget = _quartile(list(costs.values()), 1)
         metadata.thresholds.append(TierThreshold(
-            tier="budget", dataset="databricks-standard-price",
+            tier="economy", dataset="databricks-standard-price",
             sample_count=len(costs), cohort=sorted(costs), values={"maximum_reference_cost_usd": budget},
         ))
         for key, cost in costs.items():
             if cost_le(cost, budget):
                 eligible[key].tiers.append(TierMembership(
-                    tier="budget", basis='measured', reference_cost_usd=cost, evidence=[f"databricks-price:{key}:average"],
+                    tier="economy", basis='measured', reference_cost_usd=cost, evidence=[f"databricks-price:{key}:average"],
                     reason=f"Average standard reference request costs ${cost:g}, within the least expensive quartile (${budget:g}).",
                 ))
-        if intelligence:
-            quality = _quartile([e.score for e in intelligence.values()], 2)
-            median_cost = _quartile(list(costs.values()), 2)
-            metadata.thresholds.append(TierThreshold(
-                tier="value", dataset="artificial-analysis/intelligence_index+databricks-standard-price",
-                sample_count=len(intelligence), cohort=sorted(intelligence),
-                comparison_cohorts={"intelligence": sorted(intelligence), "reference_cost": sorted(costs)},
-                values={"minimum_intelligence": quality, "maximum_reference_cost_usd": median_cost},
-            ))
-            for key, evidence in intelligence.items():
-                if key not in costs or evidence.score < quality or not cost_le(costs[key], median_cost):
-                    continue
-                dominated = any(
-                    other != key and other in costs
-                    and peer.score >= evidence.score and cost_le(costs[other], costs[key])
-                    and (peer.score > evidence.score or not cost_le(costs[key], costs[other]))
-                    for other, peer in intelligence.items()
-                )
-                if not dominated:
-                    eligible[key].tiers.append(TierMembership(
-                        tier="value", basis='measured', reference_cost_usd=costs[key], evidence=[evidence.id, f"databricks-price:{key}:average"],
-                        reason=f"Intelligence {evidence.score:g} and ${costs[key]:g} average reference cost meet the medians and have no dominating peer.",
-                    ))
     for fallback in _RULES['fallbacks']:
         tier = fallback['tier']
         if any(any(item.tier == tier for item in model.tiers) for model in eligible.values()):

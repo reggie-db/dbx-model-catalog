@@ -64,3 +64,20 @@ def test_system_one_records_publish_decision_type_without_chat_tiers():
         assert model.modalities.output == ['decision']
         assert not model.tiers
         assert model.capabilities.tools is None
+
+
+def test_model_group_schema_contains_task_guidance_and_only_four_objectives():
+    from pydantic import TypeAdapter, ValidationError
+    from dbx_model_catalog import ModelGroup
+    import pytest
+
+    adapter = TypeAdapter(ModelGroup)
+    schema = adapter.json_schema()
+    assert schema['enum'] == ['frontier', 'advanced', 'fast', 'economy']
+    assert 'Reasoning effort is a separate' in schema['description']
+    for group in ModelGroup:
+        assert adapter.validate_python(group.value) is group
+        assert schema['x-enumDescriptions'][group.value] in schema['description']
+    for invalid in ['max', 'value', 'budget', 'coding', 'agentic-coding', 'document-analysis', 'economy-azure']:
+        with pytest.raises(ValidationError):
+            adapter.validate_python(invalid)

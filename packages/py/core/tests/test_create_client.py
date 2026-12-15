@@ -138,6 +138,7 @@ def test_public_names_are_deliberate() -> None:
         "ModelCatalogSourceInput",
         "ModelCatalogSourceKind",
         "ModelEvidence",
+        "ModelGroup",
         "ModelIdentity",
         "ModelServingClientOption",
         "ModelServingConnection",

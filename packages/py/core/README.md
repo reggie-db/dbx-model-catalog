@@ -52,7 +52,7 @@ with (
 `close()` waits for a workspace refresh in progress; `with` calls it.
 
 The published catalog is
-<https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v17/catalog.json>.
+<https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v18/catalog.json>.
 `ModelCatalogClient.from_published()` caches the payload for one hour in the
 platform-native user cache directory. Pass `refresh=True` to replace the
 cached value or `cache_ttl` to change its lifetime. The package selects the
@@ -177,7 +177,7 @@ with create_model_catalog_client(
         print(name, endpoint.state, endpoint.match and endpoint.match.id, endpoint.fields)
 ```
 
-`catalog()` is the merged schema-v17 `ModelCatalog`, keyed by invocable
+`catalog()` is the merged schema-v18 `ModelCatalog`, keyed by invocable
 endpoint name, and `public_catalog` is the downloaded baseline.
 `effective_catalog()` is an `EffectiveModelCatalog` that adds:
 
@@ -265,9 +265,9 @@ search result types, the connection forms, cache options, and the published
 URL and schema-version constants. Endpoint normalization, overlay
 construction, index building, and publishing helpers stay in their modules.
 
-## Model tiers
+## Model groups
 
-`selection()` returns the versioned selection feed with overlapping tiers,
+`selection()` returns the versioned selection feed with four overlapping groups,
 capabilities, strengths, cloud prices, availability, evidence, and published
 thresholds. It defaults to all active models. For example:
 
@@ -275,10 +275,10 @@ thresholds. It defaults to all active models. For example:
 from dbx_model_catalog import create_model_catalog_client
 
 with create_model_catalog_client() as client:
-    feed = client.selection({"tier": ["value"], "cloud": "aws"})
+    feed = client.selection({"tier": ["advanced"], "cloud": "aws"})
 ```
 
-`selection()` recomputes every tier after live access and candidate restrictions
+`selection()` recomputes every group after live access and candidate restrictions
 (`id`, `family`, `publisher`, capability, or cloud). `tier` and `limit` filter the
 result afterward. Duplicate routes count one underlying model. Empty workspace
 discovery never falls back to public candidates. Unknown custom routes remain
@@ -287,6 +287,6 @@ records the cohort, thresholds, and inventory timestamp. Prices use cross-cloud
 arithmetic averages.
 
 `list()` accepts the same filters and retains effective catalog memberships.
-Multiple tiers require every tier. Unrestricted public `selection()` preserves
+Multiple groups require every group. Unrestricted public `selection()` preserves
 the published feed.
-See the [tier rules and source documentation](../../../README.md#model-tiers-and-selection).
+See the [group rules and source documentation](../../../README.md#model-groups-and-selection).

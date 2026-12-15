@@ -21,22 +21,22 @@ const privateEndpoint = "team-private-model";
 const identities = [first, "system.ai.gpt-6-1-sol", "openai/gpt-6.1-sol", workspaceAlias, privateEndpoint];
 
 const catalog = fixture("public-catalog.json") as ModelCatalog;
-catalog.schema_version = 17;
+catalog.schema_version = 18;
 catalog.models = Object.fromEntries([first, second, retired].map(id => [id, catalog.models[id]!]));
 catalog.selection = {
   ...SelectionMetadataSchema.parse({}),
-  policy_version: 1,
+  policy_version: 2,
   price_aggregation: "arithmetic_mean",
   reference_input_tokens: 3000,
   reference_output_tokens: 1000,
   maximum_speed_age_days: 90,
   definitions: [
-    { id: "frontier", kind: "objective", rule: "At least the eligible intelligence upper quartile." },
-    { id: "value", kind: "objective", rule: "Global median bounds and Pareto frontier using average prices." },
+    { id: "frontier", description: "Highest capability", kind: "objective", rule: "At least the eligible intelligence upper quartile." },
+    { id: "advanced", description: "Strong everyday capability", kind: "objective", rule: "Global median bounds and Pareto frontier using average prices." },
   ],
   thresholds: [
     { tier: "frontier", dataset: "artificial-analysis.intelligence", sample_count: 2, cohort: [first, second], values: { cutoff: 55 } },
-    { tier: "value", dataset: "intelligence-cost", sample_count: 2, cohort: [first, second], values: { median_cost_usd: 0.02 } },
+    { tier: "advanced", dataset: "intelligence-cost", sample_count: 2, cohort: [first, second], values: { median_cost_usd: 0.02 } },
   ],
   sources: [{ source: "openrouter-benchmarks", status: "disabled", url: "https://openrouter.ai/api/v1/benchmarks", detail: "No API key supplied." }],
 };
@@ -49,7 +49,7 @@ catalog.models[first]!.evidence = [{
 }];
 catalog.models[first]!.tiers = [
   { tier: "frontier", reason: "55 >= cutoff 55", evidence: ["intelligence-sol"] },
-  { tier: "value", reason: "Median bounds and nondominated", evidence: ["intelligence-sol"], reference_cost_usd: 0.016 },
+  { tier: "advanced", reason: "Median bounds and nondominated", evidence: ["intelligence-sol"], reference_cost_usd: 0.016 },
 ];
 catalog.models[first]!.availability = {
   aws: { status: "active", serving_modes: ["pay_per_token"], service_name: "system.ai.gpt-6-1-sol", requirements: ["Unity Gateway enabled"] },
@@ -57,7 +57,7 @@ catalog.models[first]!.availability = {
 };
 catalog.models[second]!.tiers = [
   { tier: "frontier", reason: "55 >= cutoff 55", evidence: [] },
-  { tier: "budget", reason: "At the average cost cutoff", evidence: [], reference_cost_usd: 0.004 },
+  { tier: "economy", reason: "At the average cost cutoff", evidence: [], reference_cost_usd: 0.004 },
 ];
 catalog.models[second]!.availability = {
   aws: { status: "active", serving_modes: ["pay_per_token"], endpoint_name: second },
@@ -78,10 +78,10 @@ const filters = [
   {},
   { status: ["retired"] },
   { tier: ["frontier"] },
-  { tier: ["frontier", "value"], cloud: "aws", limit: null },
-  { tier: ["value"], cloud: "azure" },
+  { tier: ["frontier", "advanced"], cloud: "aws", limit: null },
+  { tier: ["advanced"], cloud: "azure" },
   { tier: ["frontier"], cloud: "azure" },
-  { tier: ["budget"], cloud: "azure" },
+  { tier: ["economy"], cloud: "azure" },
   { tier: ["frontier"], limit: 1 },
 ] satisfies CatalogFilters[];
 

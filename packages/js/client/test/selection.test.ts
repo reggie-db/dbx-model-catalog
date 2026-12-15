@@ -25,7 +25,7 @@ function tierCatalog(): ModelCatalog {
   catalog.models = Object.fromEntries([first, retired, second].map(id => [id, catalog.models[id]!]));
   catalog.selection = {
     ...SelectionMetadataSchema.parse({}),
-    policy_version: 1,
+    policy_version: 2,
     price_aggregation: "arithmetic_mean",
     reference_input_tokens: 3000,
     reference_output_tokens: 1000,
@@ -36,11 +36,11 @@ function tierCatalog(): ModelCatalog {
   };
   catalog.models[first]!.tiers = [
     { tier: "frontier", reason: "score cutoff", evidence: [] },
-    { tier: "value", reason: "Pareto frontier", evidence: [], reference_cost_usd: 0.016 },
+    { tier: "advanced", reason: "Pareto frontier", evidence: [], reference_cost_usd: 0.016 },
   ];
   catalog.models[second]!.tiers = [
     { tier: "frontier", reason: "score cutoff", evidence: [] },
-    { tier: "budget", reason: "average cutoff", evidence: [], reference_cost_usd: 0.003 },
+    { tier: "economy", reason: "average cutoff", evidence: [], reference_cost_usd: 0.003 },
   ];
   catalog.models[first]!.availability = {
     aws: { status: "active", serving_modes: ["pay_per_token"], service_name: "system.ai.gpt-6-1-sol" },
@@ -72,9 +72,9 @@ test("global tier filters overlap and cloud filters only constrain availability"
   const index = createModelCatalogIndex(tierCatalog(), searchIndex);
   expect(index.list({ tier: ["frontier"], limit: null }).map(model => model.id).sort())
     .toEqual([first, second].sort());
-  expect(index.list({ tier: ["frontier", "value"], cloud: "aws" }).map(model => model.id)).toEqual([first]);
-  expect(index.list({ tier: ["value"], cloud: "azure" }).map(model => model.id)).toEqual([first]);
-  expect(index.list({ tier: ["budget"], cloud: "azure" })).toEqual([]);
+  expect(index.list({ tier: ["frontier", "advanced"], cloud: "aws" }).map(model => model.id)).toEqual([first]);
+  expect(index.list({ tier: ["advanced"], cloud: "azure" }).map(model => model.id)).toEqual([first]);
+  expect(index.list({ tier: ["economy"], cloud: "azure" })).toEqual([]);
   expect(index.list({ tier: ["frontier"], cloud: "azure" }).map(model => model.id)).toEqual([first]);
 });
 
@@ -93,7 +93,7 @@ test("Node and browser clients expose identical selection filters and explicit l
   for (const createClient of [createNodeClient, createBrowserClient]) {
     await using client = await createClient(tierCatalog(), { searchIndex });
     expect(Object.keys((await client.selection()).models).sort()).toEqual([first, second].sort());
-    expect(Object.keys((await client.selection({ tier: ["value"], cloud: "aws" })).models)).toEqual([first]);
+    expect(Object.keys((await client.selection({ tier: ["advanced"], cloud: "aws" })).models)).toEqual([first]);
     expect(Object.keys((await client.selection({ status: ["retired"] })).models)).toEqual([retired]);
     expect(Object.keys((await client.selection({ limit: 1 })).models)).toHaveLength(1);
   }
@@ -129,7 +129,7 @@ test("workspace selection recomputes tiers for accessible endpoint identities", 
   expect(feed.models[endpoint.name]?.public_id).toBe(first);
   expect(feed.models[endpoint.name]?.accessible).toBe(true);
   expect(feed.models).not.toHaveProperty(first);
-  expect(feed.models[endpoint.name]?.tiers?.filter(member => member.basis !== "fallback").map(member => member.tier)).toEqual(["frontier", "budget", "value"]);
+  expect(feed.models[endpoint.name]?.tiers?.filter(member => member.basis !== "fallback").map(member => member.tier)).toEqual(["frontier", "advanced", "economy"]);
 });
 
 test("candidate restrictions recalculate every bucket before tier and limit output filters", () => {
@@ -142,11 +142,11 @@ test("candidate restrictions recalculate every bucket before tier and limit outp
   expect(limited.selection).toEqual(full.selection);
   expect(tier.selection).toEqual(full.selection);
   expect(Object.keys(tier.models)).toEqual([first]);
-  expect(full.models[first]!.tiers?.find(member => member.tier === "budget")?.reference_cost_usd).toBe(0.006);
+  expect(full.models[first]!.tiers?.find(member => member.tier === "economy")?.reference_cost_usd).toBe(0.006);
   const anthropic = index.selection({ family: [catalog.models[second]!.family!] });
   expect(Object.keys(anthropic.models)).toEqual([second]);
   expect(anthropic.selection?.candidate_ids).toEqual([second]);
-  expect(anthropic.models[second]!.tiers?.filter(member => member.basis !== "fallback").map(member => member.tier)).toEqual(["frontier", "budget", "value"]);
+  expect(anthropic.models[second]!.tiers?.filter(member => member.basis !== "fallback").map(member => member.tier)).toEqual(["frontier", "advanced", "economy"]);
   expect(catalog).toEqual(before);
 });
 
@@ -189,7 +189,7 @@ test("live scoring uses public evidence even when the route replaces the public 
   const feed = createModelCatalogIndex(effective, searchIndex).selection(
     {}, new Map([[first, first]]), undefined, catalog,
   );
-  expect(feed.models[first]!.tiers?.filter(member => member.basis !== "fallback").map(member => member.tier)).toEqual(["frontier", "budget", "value"]);
+  expect(feed.models[first]!.tiers?.filter(member => member.basis !== "fallback").map(member => member.tier)).toEqual(["frontier", "advanced", "economy"]);
   expect(feed.models[first]!.capabilities.tools).toBe(false);
   expect(feed.models[first]!.availability).toEqual({});
   expect(effective.models[first]!.evidence).toEqual([]);
@@ -259,14 +259,14 @@ test("all defined tiers have explicitly unverified fallback candidates when elig
   expect(feed.models).not.toHaveProperty(retired);
 });
 
-test("missing workload evidence inherits frontier candidates without claiming measured strength", () => {
+test("missing latency evidence inherits Economy candidates with an explicit fallback", () => {
   const feed = createModelCatalogIndex(tierCatalog(), searchIndex).selection({ publisher: ["OpenAI", "Anthropic"] });
-  const frontier = Object.entries(feed.models).filter(([, model]) => model.tiers?.some(member => member.tier === "frontier")).map(([id]) => id);
-  const coding = Object.entries(feed.models).filter(([, model]) => model.tiers?.some(member => member.tier === "coding")).map(([id]) => id);
-  expect(coding).toEqual(frontier);
-  expect(feed.models[first]!.tiers?.find(member => member.tier === "coding")?.basis).toBe("fallback");
-  expect(feed.models[first]!.tiers?.find(member => member.tier === "frontier")?.basis).toBe("measured");
-  expect(feed.selection?.thresholds?.some(threshold => threshold.tier === "coding")).toBe(false);
+  const economy = Object.entries(feed.models).filter(([, model]) => model.tiers?.some(member => member.tier === "economy")).map(([id]) => id);
+  const fast = Object.entries(feed.models).filter(([, model]) => model.tiers?.some(member => member.tier === "fast")).map(([id]) => id);
+  expect(fast).toEqual(economy);
+  expect(feed.models[first]!.tiers?.find(member => member.tier === "fast")?.basis).toBe("fallback");
+  expect(feed.models[first]!.tiers?.find(member => member.tier === "economy")?.basis).toBe("measured");
+  expect(feed.selection?.thresholds?.some(threshold => threshold.tier === "fast")).toBe(false);
 });
 
 test("historical speed uses the latest valid row per metric only when the pool has no recent measurement", () => {
@@ -297,17 +297,17 @@ test("historical speed uses the latest valid row per metric only when the pool h
   expect(freshPool.models[second]!.tiers?.find(membership => membership.tier === "fast")?.basis).toBe("measured");
 });
 
-test("value uses labeled budget fallback when measured intelligence and costs have no qualifying intersection", () => {
+test("Advanced remains a capability group when strong models cost more", () => {
   const catalog = tierCatalog();
   catalog.models[first]!.price = { aws: { USD: { unit: "per_million_tokens", rates: { input: 10, output: 30 } } } };
   catalog.models[second]!.price = { aws: { USD: { unit: "per_million_tokens", rates: { input: 0.1, output: 0.3 } } } };
   const feed = createModelCatalogIndex(catalog, searchIndex).selection({ publisher: ["OpenAI", "Anthropic"] });
-  expect(feed.models[first]!.tiers?.some(member => member.tier === "value")).toBe(false);
-  expect(feed.models[second]!.tiers?.find(member => member.tier === "value")?.basis).toBe("fallback");
-  expect(feed.models[second]!.tiers?.find(member => member.tier === "budget")?.basis).toBe("measured");
+  expect(feed.models[first]!.tiers?.find(member => member.tier === "advanced")?.basis).toBe("measured");
+  expect(feed.models[second]!.tiers?.some(member => member.tier === "advanced")).toBe(false);
+  expect(feed.models[second]!.tiers?.find(member => member.tier === "economy")?.basis).toBe("measured");
 });
 
-test("scoped workload cutoffs include only allowed candidates and retain ties", () => {
+test("workload evidence stays available without adding workload groups", () => {
   const catalog = tierCatalog();
   for (const id of [first, second]) catalog.models[id]!.evidence!.push({
     id: `coding:${id}`, source: "LiveBench", dataset: "livebench", name: "Coding",
@@ -315,10 +315,11 @@ test("scoped workload cutoffs include only allowed candidates and retain ties", 
     fetched_at: catalog.updated_at, sources: [],
   });
   const index = createModelCatalogIndex(catalog, searchIndex);
-  const all = index.selection({ publisher: ["OpenAI", "Anthropic"], tier: ["coding"] });
+  const all = index.selection({ publisher: ["OpenAI", "Anthropic"] });
   expect(Object.keys(all.models).sort()).toEqual([first, second].sort());
-  const one = index.selection({ id: [second], tier: ["coding"] });
-  expect(one.selection?.thresholds?.find(threshold => threshold.tier === "coding")?.cohort).toEqual([second]);
+  expect(all.models[first]!.evidence?.some(evidence => evidence.id === `coding:${first}`)).toBe(true);
+  expect(all.selection?.definitions?.map(definition => definition.id)).toEqual(["frontier", "advanced", "fast", "economy"]);
+  expect(all.selection?.thresholds?.some(threshold => threshold.dataset.startsWith("livebench/"))).toBe(false);
 });
 
 test("CLI selection outputs filtered JSON", async () => {
@@ -331,7 +332,7 @@ test("CLI selection outputs filtered JSON", async () => {
     ]);
     const child = Bun.spawn([
       process.execPath, fileURLToPath(new URL("../src/cli.ts", import.meta.url)),
-      "selection", "--tier", "value", "--cloud", "aws", "--url", catalogPath,
+      "selection", "--tier", "advanced", "--cloud", "aws", "--url", catalogPath,
     ], { stdout: "pipe", stderr: "pipe" });
     const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
     expect(await child.exited).toBe(0);
