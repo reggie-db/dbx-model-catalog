@@ -78,9 +78,13 @@ def test_model_group_schema_contains_task_guidance_and_only_four_objectives():
     for group in ModelGroup:
         assert adapter.validate_python(group.value) is group
         assert schema['x-enumDescriptions'][group.value] in schema['description']
+    from dbx_model_catalog.models import _GROUP_RULES
+
     catalog = ModelCatalog.model_validate_json((ROOT / 'catalog.json').read_bytes())
+    rules = {item['id']: item for item in _GROUP_RULES['definitions']}
     for definition in catalog.selection.definitions:
-        assert len(definition.use_cases) == 3
+        assert definition.use_cases and definition.use_cases == rules[definition.id]['use_cases']
+        assert definition.description == rules[definition.id]['description']
         assert all(use_case in schema['description'] for use_case in definition.use_cases)
     for invalid in ['max', 'value', 'budget', 'coding', 'agentic-coding', 'document-analysis', 'economy-azure']:
         with pytest.raises(ValidationError):

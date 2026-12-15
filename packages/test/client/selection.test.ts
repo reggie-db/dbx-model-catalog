@@ -155,7 +155,7 @@ duet(
         assert.ok(thresholds);
         assert.deepEqual(plain(definitions), plain(current.selection!.definitions));
         for (const definition of definitions) {
-          assert.equal(definition.use_cases?.length, 3);
+          assert.ok(definition.use_cases?.length, definition.id);
           assert.ok(Object.values(feed.models).some(model => model.tiers?.some(tier => tier.tier === definition.id)), definition.id);
         }
         const ids = new Set(Object.keys(feed.models));
