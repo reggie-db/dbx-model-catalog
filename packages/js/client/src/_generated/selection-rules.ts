@@ -75,11 +75,14 @@ export const SELECTION_RULES = {
   "intelligence": [
     {
       "tier": "frontier",
-      "quartile": 3
+      "quartile": 3,
+      "capability_level": 2
     },
     {
       "tier": "advanced",
-      "quartile": 2
+      "quartile": 2,
+      "capability_level": 1
     }
-  ]
+  ],
+  "capability_revision": 1
 } as const;

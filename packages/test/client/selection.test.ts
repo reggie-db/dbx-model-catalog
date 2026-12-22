@@ -139,6 +139,33 @@ duet(
   { javascript: selectionContract, python: pythonContract("selection_contract.py"), runtime: pythonRuntime },
   (implementation, language) => {
     describe(`selection feed (${language})`, () => {
+      it("keeps measured public floors independent of available groups and order", async () => {
+        const current = parseModelCatalog(published("catalog.json"));
+        const nano = "system.ai.gpt-5-4-nano", astra = "system.ai.gpt-6-3-astra";
+        const level = (feed: SelectionFeed, id: string) => feed.models[id]?.evidence?.find(
+          item => item.usable !== false && item.metadata?.capability_revision === 1,
+        )?.metadata?.capability_level;
+        current.selection!.definitions!.reverse();
+        const low = Object.keys(current.models).find(id => current.models[id]!.evidence?.some(
+          item => item.metadata?.capability_level === 0,
+        ))!;
+        assert.ok(low);
+        const { feeds } = await implementation.snapshot(current, published("search-index.json"), [
+          {}, { id: [nano] }, { id: [astra, nano, astra] }, { id: [nano, astra] },
+          { id: [low] }, { id: ["absent-model-id"] },
+        ], null, false);
+        sameAcrossLanguages(language, "public and scoped capability", plain(feeds));
+        assert.equal(level(feeds[0]!, astra), 2);
+        assert.equal(level(feeds[1]!, nano), undefined);
+        assert.ok(feeds[1]!.models[nano]!.tiers?.some(item => item.basis === "fallback"));
+        assert.ok(feeds[1]!.models[nano]!.tiers?.some(item => item.basis === "stale"));
+        assert.equal(level(feeds[2]!, nano), undefined);
+        assert.equal(level(feeds[2]!, astra), 2);
+        assert.deepEqual(feeds[2], feeds[3]);
+        assert.equal(level(feeds[4]!, low), 0);
+        assert.deepEqual(feeds[5]!.selection!.candidate_ids, []);
+      });
+
       it("keeps every tier populated with Google and OpenAI excluded", async () => {
         const current = parseModelCatalog(published("catalog.json"));
         const publisher = [...new Set(Object.values(current.models).flatMap(model =>

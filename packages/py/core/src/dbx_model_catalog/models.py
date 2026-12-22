@@ -824,7 +824,9 @@ class ModelEvidence(BaseModel):
     sources: list[SourceLink]
     usable: bool = True
     issue: str | None = None
-    metadata: dict[str, str | int | float | bool | None] | None = None
+    metadata: dict[str, str | int | float | bool | None] | None = Field(
+        default=None, description="On usable intelligence evidence, capability_level is the strongest measured public floor (0 below all floors); capability_revision identifies the scale. Missing means unknown.",
+    )
 
 
 class TierMembership(BaseModel):
@@ -867,7 +869,7 @@ class TierThreshold(BaseModel):
     sample_count: int = Field(ge=1)
     cohort: list[str] = Field(default_factory=list)
     comparison_cohorts: dict[str, list[str]] | None = None
-    values: dict[str, float]
+    values: dict[str, float] = Field(description="Numeric cutoffs. Only ordered intelligence floors carry capability_level. Scoped cutoffs determine filter membership, not public strength.")
 
 
 class EvidenceSourceStatus(BaseModel):
