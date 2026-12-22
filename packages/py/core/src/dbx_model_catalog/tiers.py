@@ -26,8 +26,9 @@ def classify_tiers(catalog: ModelCatalog, metadata: SelectionMetadata) -> None:
     }) for item in _RULES["definitions"]]
     metadata.thresholds = []
     eligible = {key: model for key, model in catalog.models.items() if _eligible(model)}
-    if metadata.scope is not None:
-        metadata.candidate_ids = sorted(eligible)
+    if metadata.scope is None:
+        metadata.scope = "global"
+    metadata.candidate_ids = sorted(eligible)
     evaluation_time = metadata.evaluated_at or catalog.updated_at
     for model in catalog.models.values():
         model.tiers = []
@@ -52,16 +53,28 @@ def classify_tiers(catalog: ModelCatalog, metadata: SelectionMetadata) -> None:
                 if prior is None or _better(evidence, prior):
                     cohort[key] = evidence
 
+    # Availability changes group filters, never the comparable public measurement.
+    if metadata.scope == "global":
+        for model in catalog.models.values():
+            for item in model.evidence or []:
+                if item.metadata:
+                    for field in ("capability_level", "capability_revision"):
+                        item.metadata.pop(field, None)
+        for item in intelligence.values():
+            item.metadata = {**(item.metadata or {}), "capability_level": 0,
+                             "capability_revision": _RULES["capability_revision"]}
     if intelligence:
         for rule in _RULES['intelligence']:
             tier = rule['tier']
             cutoff = _quartile([e.score for e in intelligence.values()], rule['quartile'])
             metadata.thresholds.append(TierThreshold(
                 tier=tier, dataset="artificial-analysis/intelligence_index",
-                sample_count=len(intelligence), cohort=sorted(intelligence), values={"minimum_intelligence": cutoff},
+                sample_count=len(intelligence), cohort=sorted(intelligence), values={"minimum_intelligence": cutoff, "capability_level": rule["capability_level"]},
             ))
             for key, evidence in intelligence.items():
                 if evidence.score >= cutoff:
+                    if metadata.scope == "global":
+                        evidence.metadata["capability_level"] = max(evidence.metadata["capability_level"], rule["capability_level"])
                     _join(eligible[key], tier, evidence, f"Intelligence index {evidence.score:g} meets the Databricks cohort cutoff {cutoff:g}.")
 
     for (dataset, name, published_at, unit, direction), cohort in sorted(cohorts.items(), key=lambda pair: tuple(str(value or "") for value in pair[0])):

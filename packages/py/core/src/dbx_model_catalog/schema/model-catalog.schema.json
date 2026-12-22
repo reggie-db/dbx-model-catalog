@@ -1114,6 +1114,7 @@
             }
           ],
           "default": null,
+          "description": "On usable intelligence evidence, capability_level is the strongest measured public floor (0 below all floors); capability_revision identifies the scale. Missing means unknown.",
           "title": "Metadata"
         }
       },
@@ -2031,6 +2032,7 @@
           "additionalProperties": {
             "type": "number"
           },
+          "description": "Numeric cutoffs. Only ordered intelligence floors carry capability_level. Scoped cutoffs determine filter membership, not public strength.",
           "title": "Values",
           "type": "object"
         }

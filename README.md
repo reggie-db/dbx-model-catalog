@@ -670,6 +670,26 @@ agentic coding, documents, design and reasoning benchmarks remain source-qualifi
 evidence; they do not create extra groups or imply document-creation quality.
 Reasoning effort is a separate supported model setting, not a group.
 
+#### Comparing capability (schema 19, policy 2, capability revision 1)
+
+Only intelligence thresholds carry `values.capability_level`. Larger levels are
+stronger. A usable, scored intelligence observation carries the highest public
+floor it meets in `metadata.capability_level`, or 0 for a measured score below
+all floors. Compare levels only within the same `capability_revision`. A tie is
+not an upgrade. Missing, unusable or unversioned evidence (including earlier
+feeds) is unknown, not 0. These optional numeric keys use the existing metadata
+maps so schema 19 readers can still parse the feed. No picker IDs changed.
+
+For OpenCode, combine allowed routes by canonical public ID once, then run
+selection on that inventory. `scope`, `candidate_ids`, `evaluated_at`, threshold
+cohorts and `policy_version` describe the filter calculation. Restricted groups
+can change, but the public level on evidence does not. Compare strictly (`>`)
+to upgrade and inclusively (`>=`) to enforce a floor on every fallback. Never
+infer access from a public score. For example, GPT-5.4 Nano alone can receive
+fallback Frontier and Advanced, stale Fast and measured Economy, but has no
+measured capability in the December 19 snapshot. Adding GPT-6.3 Astra (level 2)
+does not make Nano comparable. Explicit group filters still work in both pools.
+
 Each `selection.definitions` entry has a concise `description` and a `use_cases`
 array of representative task patterns. These describe scope, ambiguity and
 verification needs rather than broad domains such as "coding". For example,

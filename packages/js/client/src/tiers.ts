@@ -27,7 +27,8 @@ export function classifyTiers(catalog: ModelCatalog, metadata: SelectionMetadata
   metadata.thresholds = [];
   const evaluatedAt = metadata.evaluated_at ?? catalog.updated_at;
   const eligible = new Map(Object.entries(catalog.models).filter(([, model]) => tierEligible(model)));
-  if (metadata.scope != null) metadata.candidate_ids = [...eligible.keys()].sort();
+  metadata.scope ??= "global";
+  metadata.candidate_ids = [...eligible.keys()].sort();
   for (const model of Object.values(catalog.models)) {
     model.tiers = [];
     model.evidence = (model.evidence ?? []).filter(evidence => evidence.dataset !== "databricks-standard-price");
@@ -58,16 +59,32 @@ export function classifyTiers(catalog: ModelCatalog, metadata: SelectionMetadata
     }
   }
 
+  // Public measurements survive restricted inventories, including a singleton.
+  if (metadata.scope === "global") {
+    for (const model of Object.values(catalog.models)) {
+      for (const item of model.evidence ?? []) {
+        delete item.metadata?.capability_level;
+        delete item.metadata?.capability_revision;
+      }
+    }
+    for (const item of intelligence.values()) {
+      item.metadata = { ...item.metadata, capability_level: 0, capability_revision: SELECTION_RULES.capability_revision };
+    }
+  }
   if (intelligence.size) {
     for (const rule of SELECTION_RULES.intelligence) {
       const tier = rule.tier;
       const cutoff = quartile([...intelligence.values()].map(evidence => evidence.score!), rule.quartile);
       metadata.thresholds.push({
         tier, dataset: "artificial-analysis/intelligence_index",
-        sample_count: intelligence.size, cohort: [...intelligence.keys()].sort(), values: { minimum_intelligence: cutoff },
+        sample_count: intelligence.size, cohort: [...intelligence.keys()].sort(), values: { minimum_intelligence: cutoff, capability_level: rule.capability_level },
       });
       for (const [id, evidence] of intelligence) {
-        if (evidence.score! >= cutoff) join(eligible.get(id)!, tier, evidence,
+        if (evidence.score! < cutoff) continue;
+        if (metadata.scope === "global") {
+          evidence.metadata!.capability_level = Math.max(Number(evidence.metadata!.capability_level), rule.capability_level);
+        }
+        join(eligible.get(id)!, tier, evidence,
           `Intelligence index ${general(evidence.score!)} meets the Databricks cohort cutoff ${general(cutoff)}.`);
       }
     }

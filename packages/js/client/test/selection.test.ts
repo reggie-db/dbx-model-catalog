@@ -7,6 +7,7 @@ import { createModelCatalogClient as createNodeClient } from "../src/index.js";
 import { createModelCatalogClient as createBrowserClient } from "../src/browser.js";
 import { createModelCatalogIndex } from "../src/catalog-index.js";
 import { buildEffectiveCatalog } from "../src/effective.js";
+import { classifyTiers } from "../src/tiers.js";
 import { buildSelectionFeed } from "../src/selection.js";
 import { createMemoryWorkspaceCacheStore } from "../src/workspace-cache.js";
 import { parseCatalogSearchIndex, parseModelCatalog, parseSelectionFeed, SelectionMetadataSchema } from "../src/validation.js";
@@ -362,4 +363,23 @@ test("CLI selection outputs filtered JSON", async () => {
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+
+test("public level assignment agrees with Python and ties never create a promotion", async () => {
+  const published = parseModelCatalog(await Bun.file(new URL("../../web/catalog.json", import.meta.url)).json());
+  const levels = (catalog: ModelCatalog) => Object.entries(catalog.models).flatMap(([id, model]) =>
+    (model.evidence ?? []).filter(e => e.metadata?.capability_revision === 1).map(e => [id, e.metadata?.capability_level]),
+  );
+  const expected = levels(published);
+  expect(expected.length).toBeGreaterThan(0);
+  classifyTiers(published, published.selection!);
+  expect(levels(published)).toEqual(expected);
+  const tied = tierCatalog();
+  tied.models[second]!.evidence![0]!.score = tied.models[first]!.evidence![0]!.score!;
+  classifyTiers(tied, tied.selection!);
+  expect(levels(tied)).toEqual([[first, 2], [second, 2]]);
+  tied.models[first]!.evidence![0]!.usable = false;
+  classifyTiers(tied, tied.selection!);
+  expect(levels(tied)).toEqual([[second, 2]]);
 });

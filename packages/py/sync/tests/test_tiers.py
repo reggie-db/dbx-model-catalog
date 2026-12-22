@@ -301,3 +301,17 @@ def test_existing_rankings_and_benchmarks_preserve_evaluated_variants() -> None:
     assert len(item.evidence) == 2
     assert all(entry.variant.reasoning_effort == "high" for entry in item.evidence)
     assert all(entry.published_at.isoformat() == "2026-11-01" for entry in item.evidence)
+
+
+def test_public_levels_ignore_order_ties_unusable_and_missing_scores() -> None:
+    value = catalog({key: model(key, score) for key, score in (
+        ("z", 70), ("a", 70), ("b", 10), ("c", 30), ("missing", None), ("invalid", 90),
+    )})
+    value.models["invalid"].evidence[0].usable = False
+    classify_tiers(value, SelectionMetadata())
+    levels = {name: e.metadata["capability_level"] for name, item in value.models.items()
+              for e in item.evidence if e.metadata and "capability_level" in e.metadata}
+    assert levels == {"z": 2, "a": 2, "b": 0, "c": 0}
+    assert value.selection.scope == "global"
+    assert {t.tier: t.values["capability_level"] for t in value.selection.thresholds
+            if "capability_level" in t.values} == {"frontier": 2, "advanced": 1}
