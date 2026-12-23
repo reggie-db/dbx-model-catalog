@@ -42,6 +42,7 @@
   "scripts": {
     "generate": "bun packages/js/client/scripts/generate.ts",
     "release": "bun scripts/release.ts",
+    "release:local": "bun scripts/local-publish.ts",
     "typecheck": "bun run typecheck:client && bun run typecheck:web && bun run typecheck:static-server && bun run typecheck:test",
     "typecheck:client": "bun run tsc --noEmit -p packages/js/client/tsconfig.json",
     "typecheck:static-server": "bun run tsc --noEmit -p packages/js/static-server/tsconfig.json",

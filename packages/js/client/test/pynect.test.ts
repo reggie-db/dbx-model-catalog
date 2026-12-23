@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
 import { createModelCatalogClient } from "../src/index.js";
 
+// `uv run` first builds the server environment in a fresh checkout.
+const SERVER_START_TIMEOUT_MS = 120_000;
 const workspaceRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const catalogPath = fileURLToPath(new URL("../../web/catalog.json", import.meta.url));
 const unpublished = await Bun.file(
@@ -68,11 +70,12 @@ test("a ws:// source pulls the catalog from the Python server into the local cli
     server.kill("SIGTERM");
     await server.exited;
   }
-}, 30_000);
+}, SERVER_START_TIMEOUT_MS + 30_000);
 
 async function waitForHealth(port: number, server: ReturnType<typeof Bun.spawn>): Promise<void> {
   const healthUrl = `http://127.0.0.1:${port}/health`;
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+  const deadline = Date.now() + SERVER_START_TIMEOUT_MS;
+  while (Date.now() < deadline) {
     if (server.exitCode !== null) throw new Error(`Python server exited with ${server.exitCode}`);
     try {
       const response = await fetch(healthUrl);
