@@ -4,12 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dbx-model-catalog-server"
-version = "0.5.2"
+version = "0.6.0"
 description = "Chanx server for dbx-model-catalog"
 requires-python = ">=3.12"
 dependencies = [
   "chanx[fast_channels]>=2.13,<3",
-  "dbx-model-catalog==0.5.2",
+  "dbx-model-catalog==0.6.0",
   "fastapi>=0.120,<1",
   "pynect>=1.0.0,<2",
   "uvicorn[standard]>=0.40,<1",
