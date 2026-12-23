@@ -33,13 +33,13 @@ OpenCode needs a reliable answer to “is this model stronger?” for escalation
 - [x] #2 Measured, stale, fallback, tied and unknown evidence have explicit semantics. Missing evidence is not the lowest tier; fallback-only memberships never prove a promotion. A singleton or sparse cohort cannot manufacture a stronger model. Display and reasoning effort remain independent.
 - [x] #3 Scoped results identify the comparison cohort and policy revision, distinguish relative availability from comparable capability, and support one deduplicated canonical pool across allowed profile inventories. Aliases or profile order never change rank; no workspace access is inferred from public membership.
 - [x] #4 Python and TypeScript agree on exact results for public, restricted, duplicate, empty, singleton, tied, no-score, stale-only and reordered or extended definition fixtures, including GPT-5.4 Nano alone and with GPT-6.3 Astra. Thresholds, reasons, sources and freshness remain reproducible.
-- [x] #5 Versioned schemas, generated SDKs, published feed and documented examples agree; compatibility tests cover prior feeds and consumers. Existing group filters and stable IDs retain their documented semantics or have an explicit migration. Include an example for dbx-tools TASK-122.
+- [x] #5 Versioned schemas, generated SDKs, published feed and documented examples agree; compatibility tests cover prior feeds and consumers. Existing tier filters and stable IDs retain their documented semantics or have an explicit migration. Include an example for dbx-tools TASK-122.
 <!-- AC:END -->
 
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Publish machine-readable capability ordering distinct from latency and price, retaining stable group filters. 2. Separate comparable evidence from scoped fallbacks and preserve policy/cohort provenance across deduplicated inventories. 3. Regenerate schemas and feed from the current snapshot. Test Python/TypeScript parity, prior feeds and the OpenCode consumer.
+1. Publish machine-readable capability ordering distinct from latency and price, retaining stable tier filters. 2. Separate comparable evidence from scoped fallbacks and preserve policy/cohort provenance across deduplicated inventories. 3. Regenerate schemas and feed from the current snapshot. Test Python/TypeScript parity, prior feeds and the OpenCode consumer.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes

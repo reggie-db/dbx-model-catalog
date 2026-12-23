@@ -44,7 +44,7 @@ export type {
   BrowserWebSocketCatalogPayload,
   BrowserWebSocketCatalogTransport,
 } from "./sources.js";
-export type { ModelCatalogClient, ModelCatalogSource, ModelCatalogSourceKind, TierId } from "./types.js";
+export type { ModelCatalogClient, ModelCatalogSource, ModelCatalogSourceKind } from "./types.js";
 export type {
   Availability,
   AveragePrice,
@@ -67,7 +67,7 @@ export type {
   Modalities,
   ModelCatalog,
   ModelEvidence,
-  ModelGroup,
+  Tier,
   Notice,
   Price,
   Rankings,
@@ -136,9 +136,9 @@ export {
   CatalogStatusSchema,
   EffectiveModelCatalogSchema,
   ModelCatalogSchema,
-  ModelGroupSchema,
-  ModelGroupDefinitionSchema,
-  ModelGroupMembershipSchema,
+  TierSchema,
+  TierDefinitionSchema,
+  TierMembershipSchema,
   SelectionFeedSchema,
   WorkspaceRefreshSchema,
   parseCatalogModelRecord,

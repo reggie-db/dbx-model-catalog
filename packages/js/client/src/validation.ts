@@ -14,7 +14,7 @@ import type {
   EffectiveModelCatalog,
   Latency,
   ModelCatalog,
-  ModelGroup,
+  Tier,
   TierDefinition,
   TierMembership,
   Price,
@@ -53,14 +53,14 @@ export const CatalogSearchIndexSchema = z.fromJSONSchema(
   CATALOG_SEARCH_INDEX_JSON_SCHEMA as unknown as JsonSchemaInput,
 ) as z.ZodType<CatalogSearchIndexPayload>;
 
-/** Task objectives with per-group descriptions and use cases from the Python-owned contract. */
-export const ModelGroupSchema = modelCatalogDefinitionSchema<ModelGroup>("ModelGroup");
+/** Task objectives with per-tier descriptions and use cases from the Python-owned contract. */
+export const TierSchema = modelCatalogDefinitionSchema<Tier>("Tier");
 
-/** A group's purpose, task patterns, reproducible rule, and missing-evidence fallback. */
-export const ModelGroupDefinitionSchema = modelCatalogDefinitionSchema<TierDefinition>("TierDefinition");
+/** A tier's purpose, task patterns, reproducible rule, and missing-evidence fallback. */
+export const TierDefinitionSchema = modelCatalogDefinitionSchema<TierDefinition>("TierDefinition");
 
 /** Membership reason and supporting evidence; inspect measured, stale, or fallback basis. */
-export const ModelGroupMembershipSchema = modelCatalogDefinitionSchema<TierMembership>("TierMembership");
+export const TierMembershipSchema = modelCatalogDefinitionSchema<TierMembership>("TierMembership");
 
 /** Runtime schema for the published selection feed. */
 export const SelectionFeedSchema = z.fromJSONSchema(

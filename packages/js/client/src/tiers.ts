@@ -3,11 +3,11 @@ import type {
   ModelCatalog,
   ModelEvidence,
   SelectionMetadata,
+  Tier,
   TierMembership,
 } from "./_generated/schemas.js";
 import { SELECTION_RULES } from "./_generated/selection-rules.js";
 
-type TierId = TierMembership["tier"];
 type Cohort = {
   dataset: string;
   name: string;
@@ -240,7 +240,7 @@ function better(candidate: ModelEvidence, current: ModelEvidence): boolean {
   return false;
 }
 
-function join(model: CatalogModel, tier: TierId, evidence: ModelEvidence, reason: string, basis: TierMembership["basis"] = "measured"): void {
+function join(model: CatalogModel, tier: Tier, evidence: ModelEvidence, reason: string, basis: TierMembership["basis"] = "measured"): void {
   const existing = model.tiers!.find(item => item.tier === tier);
   if (existing) { existing.evidence.push(evidence.id); existing.reason += ` ${reason}`; }
   else model.tiers!.push({ tier, basis, evidence: [evidence.id], reason });

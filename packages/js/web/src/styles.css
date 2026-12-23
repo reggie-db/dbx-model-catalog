@@ -120,12 +120,15 @@ main { display: grid; min-height: 0; max-width: 100%; grid-template-rows: minmax
 .evaluation-heading p { margin: 0; color: var(--muted-foreground); font-size: 0.76rem; }
 .detail-count { margin-left: 4px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; font-size: 0.78rem; font-weight: 500; }
 .evaluation-table { table-layout: auto; }
+.evaluation-sections [data-slot="table-container"] { border: 1px solid var(--border); border-radius: 8px; }
+.evaluation-table thead { background: var(--muted); }
 .evaluation-table [data-slot="table-head"] { height: 34px; padding: 6px 12px; color: var(--muted-foreground); font-size: 0.72rem; }
 .evaluation-table [data-slot="table-cell"] { padding: 10px 12px; white-space: normal; line-height: 1.4; vertical-align: top; }
 .evaluation-table [data-slot="table-row"] { transition: none; }
 .evaluation-table .evaluation-rank { width: 76px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .evaluation-table .evaluation-date { width: 132px; color: var(--muted-foreground); white-space: nowrap; }
 .evaluation-table .evaluation-score { width: 100px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.evaluation-table .evaluation-standing { width: 38%; }
 .evaluation-table .evaluation-reasoning { width: 120px; color: var(--muted-foreground); }
 .evaluation-date-mobile { display: none; }
 .detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; margin: 4px 0 18px; padding-block: 12px; }
@@ -162,10 +165,32 @@ main { display: grid; min-height: 0; max-width: 100%; grid-template-rows: minmax
 .availability-modes::before { margin-right: 8px; content: "·"; }
 .metric-detail { display: block; margin-top: 3px; color: var(--muted-foreground); line-height: 1.45; }
 .metric-list li { min-width: 0; overflow-wrap: anywhere; }
-.tier-rule { margin: 0 0 12px; color: var(--muted-foreground); font-size: 0.82rem; line-height: 1.45; }
-.tier-reason { margin: 4px 0; font-size: 0.82rem; line-height: 1.45; }
-.tier-memberships { gap: 18px; }
-.tier-evidence { margin-top: 10px; padding-left: 12px; border-left: 2px solid var(--border); }
+.tier-chip, .tier-card { --tier-color: var(--muted-foreground); }
+.tier-chip-frontier, .tier-card-frontier { --tier-color: #7c5cc4; }
+.tier-chip-advanced, .tier-card-advanced { --tier-color: #2f74c0; }
+.tier-chip-fast, .tier-card-fast { --tier-color: #c07a12; }
+.tier-chip-economy, .tier-card-economy { --tier-color: #2b8a5f; }
+/* Separate rules: the CSS build keeps only one color-mix() fallback per rule. */
+.tier-chip { border-color: color-mix(in srgb, var(--tier-color) 32%, transparent); }
+.tier-chip { background-color: color-mix(in srgb, var(--tier-color) 12%, var(--background)); }
+.tier-chip svg { color: var(--tier-color); }
+.tier-cards { display: grid; gap: 14px; }
+.tier-card { display: grid; gap: 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.82rem; line-height: 1.5; }
+.tier-card header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: -14px -16px 0; padding: 10px 16px; border-bottom: 1px solid var(--border); border-radius: 7px 7px 0 0; background: color-mix(in srgb, var(--tier-color) 7%, var(--background)); }
+.tier-card h3, .tier-card h4, .tier-card p { margin: 0; line-height: inherit; }
+.tier-card h4 { margin-bottom: 4px; font-size: 0.76rem; font-weight: 650; }
+.tier-qualification { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.tier-qualification strong { color: var(--foreground); font-size: 1rem; }
+.tier-note { color: var(--muted-foreground); }
+.tier-use-cases { display: grid; gap: 3px; margin: 0; padding-left: 18px; list-style: disc; }
+.tier-basis { display: grid; gap: 4px; color: var(--muted-foreground); }
+.tier-basis h4 { margin: 0; color: var(--foreground); }
+.named-sources { display: inline-flex; flex-wrap: wrap; gap: 2px 12px; }
+.evaluation-provenance { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 8px 0 0; color: var(--muted-foreground); font-size: 0.72rem; line-height: 1.5; overflow-wrap: anywhere; }
+.standing { display: grid; grid-template-columns: minmax(40px, 1fr) 68px; align-items: center; gap: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.standing strong { color: var(--foreground); }
+.standing-track { height: 6px; overflow: hidden; border-radius: 3px; background: var(--muted); }
+.standing-track > span { display: block; height: 100%; border-radius: inherit; background: var(--brand-color-accent); }
 .price-tables, .price-group { min-width: 0; }
 .price-tables { display: grid; gap: 12px; }
 .price-unit { margin-bottom: 6px !important; color: var(--muted-foreground); font-size: 0.74rem !important; font-weight: 650; }
@@ -211,6 +236,10 @@ main { display: grid; min-height: 0; max-width: 100%; grid-template-rows: minmax
   .model-json { padding: 16px 18px 20px; }
   .evaluation-table [data-slot="table-head"], .evaluation-table [data-slot="table-cell"] { padding-inline: 8px; }
   .evaluation-table .evaluation-rank { width: 54px; }
+  .evaluation-table .evaluation-score { width: 64px; }
+  .evaluation-table .evaluation-standing { width: 76px; }
+  .standing { grid-template-columns: 1fr; }
+  .standing-track { display: none; }
   .evaluation-table .evaluation-reasoning { width: 78px; }
   .price-table { min-width: 480px; }
   .price-table th, .price-table td { padding-inline: 8px; }

@@ -9,3 +9,4 @@
 - [2026-12-14] status | active -> settled; production terminology intentionally unchanged pending user choice.
 - [2026-12-14] lint | Project-docs lint passed; source links, source-note coverage, independence groups and counterexamples reviewed.
 - [2026-12-14] query | User requested a simple human selector and asked about writing/design. Added feasibility and evidence gaps; no memberships invented from document-analysis scores or provider preference.
+- [2026-12-23] decision | User chose Tier across the product, SDK and docs, replacing the Groups wording.

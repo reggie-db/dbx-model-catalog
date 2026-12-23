@@ -1,4 +1,4 @@
-"""Compute four overlapping model groups from active Databricks evidence."""
+"""Compute four overlapping model tiers from active Databricks evidence."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def classify_tiers(catalog: ModelCatalog, metadata: SelectionMetadata) -> None:
                 if prior is None or _better(evidence, prior):
                     cohort[key] = evidence
 
-    # Availability changes group filters, never the comparable public measurement.
+    # Availability changes tier filters, never the comparable public measurement.
     if metadata.scope == "global":
         for model in catalog.models.values():
             for item in model.evidence or []:

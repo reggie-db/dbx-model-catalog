@@ -67,7 +67,7 @@ describe("catalog view hash state", () => {
     }
   });
 
-  test("shares group and cloud filters with membership evidence open", () => {
+  test("shares tier and cloud filters with membership evidence open", () => {
     const state = decodeCatalogViewState({
       "filter.tiers": encodeURIComponent(JSON.stringify(["frontier", "advanced"])),
       "filter.clouds": encodeURIComponent(JSON.stringify(["azure"])),

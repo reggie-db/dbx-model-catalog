@@ -770,10 +770,10 @@ class Benchmark(BaseModel):
     """
 
 
-_GROUP_RULES = json.loads(files(__package__).joinpath("schema", "selection-rules.json").read_text())
+_TIER_RULES = json.loads(files(__package__).joinpath("schema", "selection-rules.json").read_text())
 
 
-class ModelGroup(StrEnum):
+class Tier(StrEnum):
     """Selection objective over the currently eligible Databricks models."""
 
     frontier = 'frontier'
@@ -784,11 +784,11 @@ class ModelGroup(StrEnum):
     @classmethod
     def __get_pydantic_json_schema__(cls, core_schema, handler):
         schema = handler(core_schema)
-        definitions = _GROUP_RULES['definitions']
+        definitions = _TIER_RULES['definitions']
         if set(cls) != {item['id'] for item in definitions}:
-            raise ValueError('ModelGroup and the selection policy definitions must match')
+            raise ValueError('Tier and the selection policy definitions must match')
         schema['description'] = (
-            'Choose a model group by task objective. Groups overlap and are recomputed from available Databricks models. '
+            'Choose a model tier by task objective. Tiers overlap and are recomputed from available Databricks models. '
             'Reasoning effort is a separate supported model setting. '
             + ' '.join(
                 f"{item['id']}: {item['description']} Use cases: {'; '.join(item['use_cases'])}."
@@ -797,10 +797,6 @@ class ModelGroup(StrEnum):
         )
         schema['x-enumDescriptions'] = {item['id']: item['description'] for item in definitions}
         return schema
-
-
-# Preserve the existing filter and membership field names for SDK consumers.
-TierId = ModelGroup
 
 
 class ModelEvidence(BaseModel):
@@ -830,10 +826,10 @@ class ModelEvidence(BaseModel):
 
 
 class TierMembership(BaseModel):
-    """Model group membership with a reproducible reason and supporting evidence."""
+    """Model tier membership with a reproducible reason and supporting evidence."""
 
     model_config = ConfigDict(extra='forbid')
-    tier: TierId
+    tier: Tier
     reason: str
     evidence: list[str]
     basis: Literal['measured', 'stale', 'fallback'] | None = Field(
@@ -843,11 +839,11 @@ class TierMembership(BaseModel):
 
 
 class TierDefinition(BaseModel):
-    """Model group purpose, task patterns, computation rule and missing-evidence fallback."""
+    """Model tier purpose, task patterns, computation rule and missing-evidence fallback."""
 
     model_config = ConfigDict(extra='forbid')
-    id: TierId
-    description: str = Field(description='Task-oriented guidance for choosing this model group; reasoning effort remains separate.')
+    id: Tier
+    description: str = Field(description='Task-oriented guidance for choosing this model tier; reasoning effort remains separate.')
     use_cases: list[constr(min_length=1, pattern=r'\S')] = Field(
         default=[],
         description=(
@@ -863,7 +859,7 @@ class TierDefinition(BaseModel):
 
 class TierThreshold(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    tier: TierId
+    tier: Tier
     dataset: str
     published_at: date | None = None
     sample_count: int = Field(ge=1)
@@ -1017,7 +1013,7 @@ class CatalogModel(BaseModel):
     Task-suite benchmark results matched to the model.
     """
     evidence: list[ModelEvidence] | None = None
-    tiers: list[TierMembership] | None = Field(default=None, description='Overlapping model groups: Frontier, Advanced, Fast and Economy. Memberships include reasons and measured, stale or fallback evidence.')
+    tiers: list[TierMembership] | None = Field(default=None, description='Overlapping model tiers: Frontier, Advanced, Fast and Economy. Memberships include reasons and measured, stale or fallback evidence.')
 
 
 class ModelCatalog(BaseModel):
