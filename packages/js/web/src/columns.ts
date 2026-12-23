@@ -25,7 +25,7 @@ export const columnLabels = {
   servingModes: "Serving modes",
   status: "Status",
   tasks: "Tasks",
-  tiers: "Groups",
+  tiers: "Tiers",
   type: "Type",
   updated: "Updated",
   useCases: "Use cases",

@@ -56,4 +56,4 @@ Human-friendly proposed labels are Most capable, Best value, Lowest cost, Coding
 
 ## Promotion
 
-Intentionally retained as research pending the user's terminology choice. No production taxonomy, enum or membership rule was changed for this research. The separately requested cloud-detail cleanup and service-identity preference do not approve a terminology migration.
+Decided on 2026-12-23: the user chose **Tier** for the product, SDK and documentation. This overrides the Categories recommendation above. Frontier and Advanced are ordered by capability; Fast and Economy measure latency and cost, and memberships still overlap. The decision changed names only, not membership rules.

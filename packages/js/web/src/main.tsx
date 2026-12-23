@@ -23,7 +23,7 @@ import {
 } from "@databricks/appkit-ui/react";
 import { BrandLogo, BrandProvider } from "@dbx-tools/ui/branding/react";
 import { JsonBlock } from "@dbx-tools/ui/react";
-import { DataTable, dataTableBrowserStorage, readDataTableState, writeDataTableState, type DataTableHeaderFilter } from "@dbx-tools/ui/table/react";
+import { DataTable, type DataTableHeaderFilter } from "@dbx-tools/ui/table/react";
 import {
   getUrlHashParamsFromHashString,
   setHashParamsInUrl,
@@ -56,6 +56,7 @@ import {
   AudioLines,
   Brain,
   Braces,
+  Coins,
   Database,
   Download,
   FileText,
@@ -65,10 +66,13 @@ import {
   MessageCircle,
   Paperclip,
   Search,
+  Sparkles,
   Table2,
+  TrendingUp,
   Type as TextIcon,
   Video,
   Wrench,
+  Zap,
 } from "lucide-react";
 import { type ComponentType, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -82,18 +86,26 @@ import {
   type ModelEvidence,
   type SelectionMetadata,
   type SourceLink,
+  type TierMembership,
   createModelCatalogClient,
 } from "@dbx-tools/dbx-model-catalog/browser";
 import {
   evaluationVariantLabels,
   evaluationVariantContext,
+  evaluationName,
+  evaluationScore,
+  evaluationScores,
+  evaluationSections,
+  evaluationStanding,
   reasoningBudgetLabel,
   reasoningControlLabels,
+  type EvaluationScores,
+  type EvaluationSection,
   type EvaluationVariant,
 } from "./evaluation.js";
 import { columnLabel, defaultColumnVisibility } from "./columns.js";
 import { availabilitySummary } from "./availability.js";
-import { tierChipLabels, tierLabel } from "./tiers.js";
+import { membershipTiers, tierLabel, tierQualification } from "./tiers.js";
 import { downloadExplorerCatalog } from "./transport.js";
 import {
   decodeCatalogViewState,
@@ -193,7 +205,7 @@ const cloudMeta: Record<Cloud, { Icon: CatalogIcon; label: string }> = {
 };
 
 const searchDebounceMs = 350;
-const tablePreferencesKey = "dbx-model-catalog.table-preferences.v1";
+const tablePreferencesKey = "dbx-model-catalog.table-preferences.v2";
 
 const textFilter: FilterFn<CatalogRow> = (row, columnId, value) =>
   String(row.getValue(columnId) ?? "").toLocaleLowerCase().includes(String(value).trim().toLocaleLowerCase());
@@ -481,54 +493,110 @@ function EvaluationVariantSummary({ variant }: { variant: EvaluationVariant | nu
   return labels.length ? <span className="metric-variant">{labels.join(" · ")}</span> : null;
 }
 
-function EvidenceDetails({ evidence }: { evidence: ModelEvidence }) {
-  const variant = evaluationVariantLabels(evidence.variant);
-  if (evidence.variant?.harness) variant.push(evidence.variant.harness);
-  if (evidence.variant?.context) variant.push(`${formatNumber(evidence.variant.context)} tokens`);
-  return <li>
-    <span className="metric-heading"><SourcedText sources={evidence.sources}><strong>{evidence.source} · {titleCase(evidence.name)}</strong></SourcedText></span>
-    <span className="metric-detail">
-      {evidence.score != null ? `${formatPrice(evidence.score, 8)}${evidence.unit ? ` ${evidence.unit}` : ""} · ` : null}
-      {evidence.rank != null ? `Rank #${evidence.rank} · ` : null}
-      {evidence.published_at ? `Published ${formatDate(evidence.published_at)}` : "Publication date not reported"}
-      {` · Retrieved ${formatDateTime(evidence.fetched_at)}`}
-    </span>
-    <span className="metric-detail">{evidence.source_model}{variant.length ? ` · ${variant.join(" · ")}` : ""}</span>
-    {evidence.period_start || evidence.period_end ? <span className="metric-detail">Period: {formatDate(evidence.period_start)} – {formatDate(evidence.period_end)}</span> : null}
-    {!evidence.usable ? <span className="metric-detail">Excluded: {evidence.issue ?? "Not eligible for group computation."}</span> : null}
-    {evidence.usable && evidence.issue ? <span className="metric-detail">{evidence.issue}</span> : null}
-  </li>;
+const tierIcons: Record<TierMembership["tier"], CatalogIcon> = {
+  frontier: Sparkles,
+  advanced: TrendingUp,
+  fast: Zap,
+  economy: Coins,
+};
+
+function TierChip({ tier }: { tier: TierMembership["tier"] }) {
+  const Icon = tierIcons[tier];
+  return <Badge className={`enum-chip tier-chip tier-chip-${tier}`}><Icon aria-hidden /><span>{tierLabel(tier)}</span></Badge>;
+}
+
+function TierChips({ memberships }: { memberships: readonly TierMembership[] }) {
+  if (!memberships.length) return <span className="muted">—</span>;
+  return <div className="chip-list">{membershipTiers(memberships).map(tier => <TierChip key={tier} tier={tier} />)}</div>;
+}
+
+function NamedSources({ evidence }: { evidence: readonly ModelEvidence[] }) {
+  const sources = evidence.flatMap(item => item.sources)
+    .filter((source, index, all) => all.findIndex(item => item.label === source.label) === index);
+  if (!sources.length) return null;
+  return <span className="named-sources">{sources.map(source => (
+    <a className="table-source-link" href={source.url} key={source.url} target="_blank" rel="noreferrer">{source.label}</a>
+  ))}</span>;
 }
 
 function TierDetails({ model, selection }: { model: CatalogModel; selection: SelectionMetadata | null | undefined }) {
   const memberships = model.tiers ?? [];
-  if (!memberships.length) return <p className="detail-empty">No group membership published for this model.</p>;
-  return <div className="evaluation-sections">{[...new Set(memberships.map(membership => membership.tier))].map(tier => {
+  if (!memberships.length) return <p className="detail-empty">This model is not in a tier.</p>;
+  return <div className="tier-cards">{memberships.map((membership, index) => {
+    const { tier } = membership;
     const definition = selection?.definitions?.find(definition => definition.id === tier);
-    return <section aria-label={`${tierLabel(tier)} group`} key={tier}>
-      <div className="evaluation-heading"><h3>{tierLabel(tier)}</h3></div>
-      {definition?.description ? <p>{definition.description}</p> : null}
-      {definition ? <p className="tier-rule">{definition.rule}</p> : null}
-      <ul className="tier-memberships metric-list">{memberships.filter(membership => membership.tier === tier).map((membership, index) => {
-        const evidence = (model.evidence ?? []).filter(evidence => membership.evidence.includes(evidence.id));
-        const thresholds = selection?.thresholds?.filter(threshold => threshold.tier === tier
-          && evidence.some(item => threshold.dataset.split("+").some(dataset => dataset === `${item.dataset}/${item.name}` || dataset === item.dataset))) ?? [];
-        return <li key={index}>
-          <p className="tier-reason">{membership.reason}</p>
-          {membership.basis && membership.basis !== "measured" ? <span className="metric-detail">Evidence: {humanizeEnum(membership.basis)}</span> : null}
-          {membership.reference_cost_usd != null ? <span className="metric-detail">${formatPrice(membership.reference_cost_usd, 8)} average per reference request · {formatNumber(selection?.reference_input_tokens ?? 3000)} uncached input + {formatNumber(selection?.reference_output_tokens ?? 1000)} output tokens</span> : null}
-          {thresholds.map(threshold => <span className="metric-detail" key={`${threshold.dataset}-${threshold.published_at}`}>
-            Comparison: {threshold.sample_count} Databricks models · {threshold.dataset}{threshold.published_at ? ` · ${formatDate(threshold.published_at)}` : ""}
-            {` · ${Object.entries(threshold.values).map(([key, value]) => `${humanizeEnum(key)}: ${formatPrice(value, 8)}`).join(" · ")}`}
-          </span>)}
-          {evidence.length ? <ul className="metric-list tier-evidence" aria-label={`${tierLabel(tier)} evidence`}>{evidence.map(item => <EvidenceDetails evidence={item} key={item.id} />)}</ul> : null}
-        </li>;
-      })}</ul>
+    const evidence = (model.evidence ?? []).filter(evidence => membership.evidence.includes(evidence.id));
+    const qualification = tierQualification(membership, evidence, selection?.thresholds ?? []);
+    const published = evidence.find(item => item.published_at)?.published_at;
+    return <section className={`tier-card tier-card-${tier}`} aria-label={`${tierLabel(tier)} tier`} key={`${tier}-${index}`}>
+      <header>
+        <h3><TierChip tier={tier} /></h3>
+        {qualification ? <p className="tier-qualification">
+          <span>{qualification.label}</span> <strong>{qualification.value}</strong>
+          {qualification.cutoff ? <span>Cutoff: {qualification.cutoff}</span> : null}
+        </p> : null}
+      </header>
+      {!qualification ? <p>{membership.reason}</p> : null}
+      {membership.basis === "stale" ? <p className="tier-note">No recent measurement is available{published ? `; this one is from ${formatDate(published)}` : ""}.</p> : null}
+      {definition?.use_cases?.length ? <div><h4>Use for</h4><ul className="tier-use-cases">{definition.use_cases.map(useCase => <li key={useCase}>{useCase}</li>)}</ul></div>
+        : definition?.description ? <p>{definition.description}</p> : null}
+      {definition ? <div className="tier-basis">
+        <h4>How models qualify</h4>
+        <p>{definition.rule}</p>
+        {membership.reference_cost_usd != null ? <p>A reference request is {formatNumber(selection?.reference_input_tokens ?? 3000)} uncached input and {formatNumber(selection?.reference_output_tokens ?? 1000)} output tokens.</p> : null}
+        <NamedSources evidence={evidence} />
+      </div> : null}
     </section>;
   })}</div>;
 }
 
-function EvaluationDetails({ model }: { model: CatalogModel }) {
+function EvidenceSection({ section, scores }: { section: EvaluationSection; scores: EvaluationScores }) {
+  const rows = section.evidence.map(evidence => ({ evidence, standing: evaluationStanding(evidence, scores) }))
+    .sort((left, right) => Number(right.evidence.name === "intelligence_index") - Number(left.evidence.name === "intelligence_index")
+      || (left.standing ? left.standing.place / left.standing.total : 2) - (right.standing ? right.standing.place / right.standing.total : 2));
+  const hasRank = rows.some(({ evidence }) => evidence.rank != null);
+  const units = [...new Set(section.evidence.map(evidence => evidence.unit))];
+  const scoreLabel = units.length === 1 && units[0] === "elo" ? "Elo" : units.length === 1 && units[0] === "milliseconds" ? "Time" : "Score";
+  const sourceModels = [...new Set(section.evidence.map(evidence => evidence.source_model))];
+  const published = [...new Set(section.evidence.map(evidence => evidence.published_at).filter(Boolean))];
+  const fetched = section.evidence.map(evidence => evidence.fetched_at).sort().at(-1);
+  return <section aria-label={section.title}>
+    <div className="evaluation-heading"><h3>{section.title} <span className="detail-count">{rows.length}</span></h3></div>
+    <Table className="evaluation-table" aria-label={section.title}>
+      <TableHeader><TableRow>
+        <TableHead scope="col">Evaluation</TableHead>
+        <TableHead scope="col" className="evaluation-score">{scoreLabel}</TableHead>
+        <TableHead scope="col" className="evaluation-standing">In this catalog</TableHead>
+        {hasRank ? <TableHead scope="col" className="evaluation-rank">Source rank</TableHead> : null}
+      </TableRow></TableHeader>
+      <TableBody>{rows.map(({ evidence, standing }) => {
+        const notes = evaluationVariantLabels(evidence.variant);
+        if (evidence.variant?.harness) notes.push(evidence.variant.harness);
+        if (evidence.variant?.context) notes.push(`${formatNumber(evidence.variant.context)} tokens`);
+        if (evidence.period_start || evidence.period_end) notes.push(`${formatDate(evidence.period_start)} – ${formatDate(evidence.period_end)}`);
+        if (evidence.usable === false) notes.push(`Not used for tiers: ${evidence.issue ?? "not eligible"}`);
+        else if (evidence.issue) notes.push(evidence.issue);
+        return <TableRow key={evidence.id}>
+          <TableCell>{evaluationName(evidence)}{notes.length ? <span className="metric-detail">{notes.join(" · ")}</span> : null}</TableCell>
+          <TableCell className="evaluation-score"><strong>{evaluationScore(evidence)}</strong></TableCell>
+          <TableCell className="evaluation-standing">{standing ? <span className="standing">
+            <span className="standing-track" aria-hidden><span style={{ width: `${100 * (standing.total - standing.place + 1) / standing.total}%` }} /></span>
+            <span><strong>#{standing.place}</strong> of {standing.total}</span>
+          </span> : <span className="muted">—</span>}</TableCell>
+          {hasRank ? <TableCell className="evaluation-rank">{evidence.rank != null ? `#${evidence.rank}` : "—"}</TableCell> : null}
+        </TableRow>;
+      })}</TableBody>
+    </Table>
+    <p className="evaluation-provenance">
+      <NamedSources evidence={section.evidence} />
+      <span>Evaluated as {sourceModels.join(", ")}</span>
+      {published.length ? <span>Published {published.map(formatDate).join(", ")}</span> : null}
+      {fetched ? <span>Retrieved {formatDate(fetched.slice(0, 10))}</span> : null}
+    </p>
+  </section>;
+}
+
+function EvaluationDetails({ model, scores }: { model: CatalogModel; scores: EvaluationScores }) {
   const rankings = [...model.rankings].sort((left, right) => left.rank - right.rank);
   const benchmarks = [...model.benchmarks].sort((left, right) => left.rank - right.rank);
   const rankingContext = evaluationVariantContext(rankings);
@@ -541,10 +609,7 @@ function EvaluationDetails({ model }: { model: CatalogModel }) {
   }
 
   return <div className="evaluation-sections">
-    {additional.length ? <section aria-label="Additional evaluations">
-      <div className="evaluation-heading"><h3>Additional evaluations <span className="detail-count">{additional.length}</span></h3></div>
-      <ul className="metric-list">{additional.map(evidence => <EvidenceDetails evidence={evidence} key={evidence.id} />)}</ul>
-    </section> : null}
+    {evaluationSections(additional).map(section => <EvidenceSection key={section.title} section={section} scores={scores} />)}
     {rankings.length ? <section aria-label="Rankings">
       <div className="evaluation-heading">
         <h3>Rankings <span className="detail-count">{rankings.length}</span></h3>
@@ -800,6 +865,7 @@ function ModelDescription({
 function ModelDetails({
   model,
   selection,
+  scores,
   view,
   descriptionExpanded,
   onDescriptionExpandedChange,
@@ -807,6 +873,7 @@ function ModelDetails({
 }: {
   model: CatalogRow;
   selection: SelectionMetadata | null | undefined;
+  scores: EvaluationScores;
   view: CatalogViewState["modelView"];
   descriptionExpanded: boolean;
   onDescriptionExpandedChange: (expanded: boolean) => void;
@@ -871,7 +938,7 @@ function ModelDetails({
       }}>
         <TabsList className="model-detail-tab-list" aria-label="Model information">
           <TabsTrigger value="details">Overview</TabsTrigger>
-          <TabsTrigger value="tiers">Groups</TabsTrigger>
+          <TabsTrigger value="tiers">Tiers</TabsTrigger>
           <TabsTrigger value="evaluations">Evaluations</TabsTrigger>
           <TabsTrigger value="pricing">Pricing</TabsTrigger>
         </TabsList>
@@ -881,7 +948,7 @@ function ModelDetails({
             expanded={descriptionExpanded}
             onExpandedChange={onDescriptionExpandedChange}
           />
-          {model.tiers?.length ? <DetailSection title="Groups"><Chips values={tierChipLabels(model.tiers)} limit={model.tiers.length} /></DetailSection> : null}
+          {model.tiers?.length ? <DetailSection title="Tiers"><TierChips memberships={model.tiers} /></DetailSection> : null}
           {model.notices.length ? <DetailSection title="Notices" wide>
             <ul className="metric-list">{model.notices.map((notice, index) => (
               <li key={`${notice.kind}-${index}`}>
@@ -927,7 +994,7 @@ function ModelDetails({
           <TierDetails model={model} selection={selection} />
         </TabsContent>
         <TabsContent value="evaluations" className="model-dialog-body">
-          <EvaluationDetails model={model} />
+          <EvaluationDetails model={model} scores={scores} />
         </TabsContent>
         <TabsContent value="pricing" className="model-dialog-body">
           {hasPrice ? <DetailSection title="Average price" sources={fieldSources(model, "average_price")} wide><PriceDetails model={model} /></DetailSection> : <p className="detail-empty">No normalized price published for this model.</p>}
@@ -1066,6 +1133,7 @@ function App() {
       searchRank: Number.MAX_SAFE_INTEGER,
     })),
   [catalog]);
+  const scores = useMemo(() => evaluationScores(models), [models]);
   const modelIdentities = useMemo(() => new CatalogIdentityIndex(models), [models]);
   const selectedId = viewState.model ? modelIdentities.resolve(viewState.model)?.record.id : undefined;
   const selected = selectedId ? models.find(model => model.id === selectedId) ?? null : null;
@@ -1173,16 +1241,6 @@ function App() {
         </div>
       ),
     },
-    {
-      id: "tiers",
-      accessorFn: row => (row.tiers ?? []).map(membership => membership.tier),
-      header: "Groups",
-      enableSorting: false,
-      filterFn: enumFilter,
-      size: 240,
-      minSize: 170,
-      cell: ({ row }) => <Chips values={tierChipLabels(row.original.tiers ?? [])} limit={3} />,
-    },
     { id: "status", accessorKey: "status", header: "Status", filterFn: enumFilter, cell: info => <StatusMark status={String(info.getValue())} /> },
     { id: "publisher", accessorKey: "publisher", header: "Publisher", filterFn: enumFilter, cell: ({ row }) => <PublisherMark publisher={row.original.publisher} /> },
     { id: "family", accessorKey: "family", header: "Family", filterFn: enumFilter, cell: info => String(info.getValue() ?? "—") },
@@ -1194,7 +1252,17 @@ function App() {
     { id: "clouds", accessorFn: row => activeClouds(row), header: "Clouds", filterFn: enumFilter, cell: ({ row }) => <CloudChips clouds={activeClouds(row.original)} /> },
     { id: "servingModes", accessorFn: row => servingModes(row), header: "Serving modes", filterFn: enumFilter, cell: ({ row }) => <Chips values={servingModes(row.original)} humanize limit={3} /> },
     { id: "capabilities", accessorFn: row => activeCapabilities(row), header: "Capabilities", filterFn: enumFilter, cell: ({ row }) => <Chips values={activeCapabilities(row.original)} kind="capability" limit={3} /> },
-    { id: "reasoningControls", accessorFn: row => modelReasoningLabels(row), header: "Reasoning controls", filterFn: enumFilter, cell: ({ row }) => <Chips values={modelReasoningLabels(row.original)} kind="capability" limit={5} /> },
+    { id: "reasoningControls", accessorFn: row => modelReasoningLabels(row), header: "Reasoning controls", size: 220, filterFn: enumFilter, cell: ({ row }) => <Chips values={modelReasoningLabels(row.original)} kind="capability" limit={5} /> },
+    {
+      id: "tiers",
+      accessorFn: row => (row.tiers ?? []).map(membership => membership.tier),
+      header: "Tiers",
+      enableSorting: false,
+      filterFn: enumFilter,
+      size: 240,
+      minSize: 170,
+      cell: ({ row }) => <TierChips memberships={row.original.tiers ?? []} />,
+    },
     { id: "inputModalities", accessorFn: row => row.modalities.input, header: "Input modalities", filterFn: enumFilter, cell: ({ row }) => <Chips values={row.original.modalities.input} kind="modality" /> },
     { id: "outputModalities", accessorFn: row => row.modalities.output, header: "Output modalities", filterFn: enumFilter, cell: ({ row }) => <Chips values={row.original.modalities.output} kind="modality" /> },
     { id: "tasks", accessorFn: row => row.tasks, header: "Tasks", filterFn: enumFilter, cell: ({ row }) => <Chips values={row.original.tasks} humanize /> },
@@ -1301,6 +1369,7 @@ function App() {
             <ModelDetails
               model={selected}
               selection={catalog?.selection}
+              scores={scores}
               view={viewState.modelView}
               descriptionExpanded={viewState.descriptionExpanded}
               onDescriptionExpandedChange={descriptionExpanded => {
@@ -1319,18 +1388,4 @@ function App() {
 
 const root = document.querySelector("#root");
 if (!root) throw new Error("Missing #root element");
-// Introduce the new primary comparison column without resetting saved widths or visibility.
-const tableStorage = dataTableBrowserStorage("local");
-const savedTableState = readDataTableState(tableStorage, tablePreferencesKey);
-if (savedTableState.columnOrder?.length && !savedTableState.columnOrder.includes("tiers")) {
-  const columnOrder = [...savedTableState.columnOrder];
-  columnOrder.splice(Math.max(0, columnOrder.indexOf("model") + 1), 0, "tiers");
-  writeDataTableState(tableStorage, tablePreferencesKey, {
-    columnOrder,
-    columnSizing: savedTableState.columnSizing ?? {},
-    columnVisibility: savedTableState.columnVisibility ?? defaultColumnVisibility,
-    columnFilters: [],
-    sorting: [],
-  }, ["columnOrder", "columnSizing", "columnVisibility"]);
-}
 createRoot(root).render(<App />);

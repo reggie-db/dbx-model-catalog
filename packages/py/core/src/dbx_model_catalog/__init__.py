@@ -36,8 +36,8 @@ from .effective import (
 from .filters import CapabilityName, CatalogFilters
 from .identity import CatalogIdentityMatch, ModelIdentity
 from .models import (
-    CatalogModel, CatalogModelRecord, ModelCatalog, ModelEvidence, ModelGroup, SelectionFeed,
-    SelectionMetadata, SelectionModel, TierDefinition, TierId, TierMembership, TierThreshold,
+    CatalogModel, CatalogModelRecord, ModelCatalog, ModelEvidence, SelectionFeed,
+    SelectionMetadata, SelectionModel, Tier, TierDefinition, TierMembership, TierThreshold,
 )
 from .query import CatalogQuery, CatalogQueryOptions
 from .search import (
@@ -93,12 +93,11 @@ __all__ = [
     "ModelCatalog",
     "ModelCatalogClient",
     "ModelEvidence",
-    "ModelGroup",
     "SelectionFeed",
     "SelectionMetadata",
     "SelectionModel",
+    "Tier",
     "TierDefinition",
-    "TierId",
     "TierMembership",
     "TierThreshold",
     "ModelCatalogSource",

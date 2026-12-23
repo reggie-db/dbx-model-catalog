@@ -298,7 +298,7 @@ test("historical speed uses the latest valid row per metric only when the pool h
   expect(freshPool.models[second]!.tiers?.find(membership => membership.tier === "fast")?.basis).toBe("measured");
 });
 
-test("Advanced remains a capability group when strong models cost more", () => {
+test("Advanced remains a capability tier when strong models cost more", () => {
   const catalog = tierCatalog();
   catalog.models[first]!.price = { aws: { USD: { unit: "per_million_tokens", rates: { input: 10, output: 30 } } } };
   catalog.models[second]!.price = { aws: { USD: { unit: "per_million_tokens", rates: { input: 0.1, output: 0.3 } } } };
@@ -308,7 +308,7 @@ test("Advanced remains a capability group when strong models cost more", () => {
   expect(feed.models[second]!.tiers?.find(member => member.tier === "economy")?.basis).toBe("measured");
 });
 
-test("workload evidence stays available without adding workload groups", () => {
+test("workload evidence stays available without adding workload tiers", () => {
   const catalog = tierCatalog();
   for (const id of [first, second]) catalog.models[id]!.evidence!.push({
     id: `coding:${id}`, source: "LiveBench", dataset: "livebench", name: "Coding",
@@ -323,7 +323,7 @@ test("workload evidence stays available without adding workload groups", () => {
   expect(all.selection?.thresholds?.some(threshold => threshold.dataset.startsWith("livebench/"))).toBe(false);
 });
 
-test("Node and browser clients retain published and scoped group use cases", async () => {
+test("Node and browser clients retain published and scoped tier use cases", async () => {
   const catalog = parseModelCatalog(await Bun.file(new URL("../../web/catalog.json", import.meta.url)).json());
   const publishedIndex = parseCatalogSearchIndex(await Bun.file(new URL("../../web/search-index.json", import.meta.url)).json());
   const expected = structuredClone(catalog.selection!.definitions);
@@ -338,7 +338,7 @@ test("Node and browser clients retain published and scoped group use cases", asy
   }
 });
 
-test("older v18 catalogs default group use cases", async () => {
+test("older v18 catalogs default tier use cases", async () => {
   const older = parseModelCatalog(await Bun.file(new URL("../../web/catalog/v18/catalog.json", import.meta.url)).json());
   expect(older.selection?.definitions).toHaveLength(4);
   expect(older.selection?.definitions?.every(definition => definition.use_cases?.length === 0)).toBe(true);

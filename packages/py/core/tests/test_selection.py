@@ -66,22 +66,22 @@ def test_system_one_records_publish_decision_type_without_chat_tiers():
         assert model.capabilities.tools is None
 
 
-def test_model_group_schema_contains_task_guidance_and_only_four_objectives():
+def test_tier_schema_contains_task_guidance_and_only_four_objectives():
     from pydantic import TypeAdapter, ValidationError
-    from dbx_model_catalog import ModelGroup
+    from dbx_model_catalog import Tier
     import pytest
 
-    adapter = TypeAdapter(ModelGroup)
+    adapter = TypeAdapter(Tier)
     schema = adapter.json_schema()
     assert schema['enum'] == ['frontier', 'advanced', 'fast', 'economy']
     assert 'Reasoning effort is a separate' in schema['description']
-    for group in ModelGroup:
-        assert adapter.validate_python(group.value) is group
-        assert schema['x-enumDescriptions'][group.value] in schema['description']
-    from dbx_model_catalog.models import _GROUP_RULES
+    for tier in Tier:
+        assert adapter.validate_python(tier.value) is tier
+        assert schema['x-enumDescriptions'][tier.value] in schema['description']
+    from dbx_model_catalog.models import _TIER_RULES
 
     catalog = ModelCatalog.model_validate_json((ROOT / 'catalog.json').read_bytes())
-    rules = {item['id']: item for item in _GROUP_RULES['definitions']}
+    rules = {item['id']: item for item in _TIER_RULES['definitions']}
     for definition in catalog.selection.definitions:
         assert definition.use_cases and definition.use_cases == rules[definition.id]['use_cases']
         assert definition.description == rules[definition.id]['description']
@@ -91,7 +91,7 @@ def test_model_group_schema_contains_task_guidance_and_only_four_objectives():
             adapter.validate_python(invalid)
 
 
-def test_group_use_cases_validate_and_default_independently_for_older_definitions():
+def test_tier_use_cases_validate_and_default_independently_for_older_definitions():
     from dbx_model_catalog import TierDefinition
     from pydantic import ValidationError
     import pytest
@@ -111,7 +111,7 @@ def test_group_use_cases_validate_and_default_independently_for_older_definition
             TierDefinition.model_validate({**definition, 'use_cases': invalid})
 
 
-def test_new_and_older_catalog_lanes_preserve_group_guidance():
+def test_new_and_older_catalog_lanes_preserve_tier_guidance():
     current = ModelCatalog.model_validate_json((ROOT / 'catalog.json').read_bytes())
     older = ModelCatalog.model_validate_json((ROOT / 'catalog/v18/catalog.json').read_bytes())
     assert all(not definition.use_cases for definition in older.selection.definitions)

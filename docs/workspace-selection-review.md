@@ -4,9 +4,9 @@ Verified 2026-12-15 against snapshot 2026-12-15T03:13:51.745503Z, schema v18, po
 
 ## Availability and reproducibility
 
-Selection applies candidate restrictions before computing all four groups. Repeated routes count one underlying public model. Group filters and limits apply afterward. Unknown or ambiguous custom routes remain discoverable without inherited scores; `NOT_READY` routes are excluded. Cloud filters constrain availability while prices retain their arithmetic means across active documented clouds.
+Selection applies candidate restrictions before computing all four tiers. Repeated routes count one underlying public model. Tier filters and limits apply afterward. Unknown or ambiguous custom routes remain discoverable without inherited scores; `NOT_READY` routes are excluded. Cloud filters constrain availability while prices retain their arithmetic means across active documented clouds.
 
-FEVM and E2 inventories were captured earlier in this task through the existing optional workspace connection. The final four-group scorer was replayed against those saved inventories locally; this replay made no new workspace or inference requests. No account-specific exclusion code was added. The generic publisher scenario excludes Google and OpenAI.
+FEVM and E2 inventories were captured earlier in this task through the existing optional workspace connection. The final four-tier scorer was replayed against those saved inventories locally; this replay made no new workspace or inference requests. No account-specific exclusion code was added. The generic publisher scenario excludes Google and OpenAI.
 
 ## Independent audit and SDK parity
 
@@ -17,9 +17,9 @@ FEVM and E2 inventories were captured earlier in this task through the existing 
 | fevm | 52 | 45 | 6 | 10 | 3 | 13 |
 | e2 | 111 | 51 | 6 | 11 | 4 | 13 |
 
-All four groups have members in every scenario. Independently computed source quartiles, prices and memberships pass, and the complete Python and TypeScript feeds match, including reasons, thresholds, costs, evidence and route identities. Adding an external-only extreme-score, zero-price model leaves thresholds and eligible memberships unchanged. Empty and missing-evidence cases have permanent deterministic regression tests.
+All four tiers have members in every scenario. Independently computed source quartiles, prices and memberships pass, and the complete Python and TypeScript feeds match, including reasons, thresholds, costs, evidence and route identities. Adding an external-only extreme-score, zero-price model leaves thresholds and eligible memberships unchanged. Empty and missing-evidence cases have permanent deterministic regression tests.
 
-The E2 replay uses the current captured inventory with 51 eligible unique chat models. Earlier review counts used an older snapshot; the four-group results above use the same raw inventory in both languages.
+The E2 replay uses the current captured inventory with 51 eligible unique chat models. Earlier review counts used an older snapshot; the four-tier results above use the same raw inventory in both languages.
 
 ## Excluded-publisher examples
 
@@ -34,12 +34,12 @@ Fast selects GLM 5.2 using historical latency evidence and labels the membership
 
 Reasoning effort remains a separate supported model configuration. Frontier and Advanced describe relative capability; neither implies a literal maximum effort value. Artificial Analysis intelligence observations currently omit effort settings, so the feed cannot claim performance at a specific effort. Workload benchmarks retain source-specific evaluated settings in evidence, including cases with API-specific compatibility restrictions.
 
-Consumers can compose the described Python `ModelGroup` enum into Pydantic models, or use `ModelGroupSchema` in Node/browser Zod tool schemas. Supported reasoning controls should be selected and validated separately against the model and API. The catalog does not predict effort-dependent token usage or latency.
+Consumers can compose the described Python `Tier` enum into Pydantic models, or use `TierSchema` in Node/browser Zod tool schemas. Supported reasoning controls should be selected and validated separately against the model and API. The catalog does not predict effort-dependent token usage or latency.
 
 Sources: [Databricks reasoning controls](https://docs.databricks.com/aws/en/machine-learning/model-serving/query-reason-models) · [Anthropic effort](https://platform.claude.com/docs/en/build-with-claude/effort).
 
 ## UI and release verification
 
-The default Groups column precedes Clouds and benchmark columns. Details use the same four contract definitions and preserve original source evidence. Canonical services use documented `system.ai.*` identities, with `databricks-*` aliases retained. Shared cloud details remain deduplicated. Table and document overscroll containment is preserved.
+The default Tiers column follows Reasoning controls and precedes the ranking and benchmark columns. Details use the same four contract definitions and preserve original source evidence. Canonical services use documented `system.ai.*` identities, with `databricks-*` aliases retained. Shared cloud details remain deduplicated. Table and document overscroll containment is preserved.
 
 Desktop and mobile browser validation and release verification are recorded in the task results. Native iOS compositor behavior still requires device confirmation; Chromium cannot reproduce that behavior exactly.

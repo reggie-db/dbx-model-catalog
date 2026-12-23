@@ -5,14 +5,10 @@ import type {
   EffectiveModelCatalog,
   ModelCatalog,
   SelectionFeed,
-  TierMembership,
   WorkspaceRefresh,
 } from "./_generated/schemas.js";
 import type { CatalogIdentityMatch } from "./catalog-index.js";
 import type { CatalogSearchMatch } from "./search.js";
-
-/** Published overlapping model tier identifier. */
-export type TierId = TierMembership["tier"];
 
 /** Where a client's public catalog came from. */
 export type ModelCatalogSourceKind = "published" | "url" | "websocket" | "file" | "memory";

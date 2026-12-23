@@ -5,9 +5,9 @@ import { modelIdentities } from "../src/identity.js";
 import { SELECTION_RULES } from "../src/_generated/selection-rules.js";
 import {
   CatalogCapabilitiesSchema,
-  ModelGroupSchema,
-  ModelGroupDefinitionSchema,
-  ModelGroupMembershipSchema,
+  TierSchema,
+  TierDefinitionSchema,
+  TierMembershipSchema,
   CatalogModelRecordSchema,
   CatalogStatusSchema,
   parseCatalogSearchIndex,
@@ -68,16 +68,16 @@ test("exports composable runtime schemas for catalog-owned contracts", () => {
 });
 
 
-test("described model group schemas compose into LLM tool arguments", () => {
-  const request = z.object({ group: ModelGroupSchema });
+test("described tier schemas compose into LLM tool arguments", () => {
+  const request = z.object({ tier: TierSchema });
   const schema = z.toJSONSchema(request);
-  const groupSchema = schema.properties?.group;
-  if (!groupSchema || typeof groupSchema === "boolean") throw new Error("Missing group argument schema");
-  expect(groupSchema.enum).toEqual(["frontier", "advanced", "fast", "economy"]);
-  const description = groupSchema.description ?? "";
+  const tierSchema = schema.properties?.tier;
+  if (!tierSchema || typeof tierSchema === "boolean") throw new Error("Missing tier argument schema");
+  expect(tierSchema.enum).toEqual(["frontier", "advanced", "fast", "economy"]);
+  const description = tierSchema.description ?? "";
   for (const definition of catalog.selection!.definitions!) {
     expect(description).toContain(definition.description);
-    expect(ModelGroupDefinitionSchema.parse(definition)).toEqual(definition);
+    expect(TierDefinitionSchema.parse(definition)).toEqual(definition);
     const rule = SELECTION_RULES.definitions.find(({ id }) => id === definition.id);
     expect(definition.description).toBe(rule?.description as string);
     expect(definition.use_cases).toEqual([...(rule?.use_cases ?? [])]);
@@ -85,25 +85,25 @@ test("described model group schemas compose into LLM tool arguments", () => {
     for (const useCase of definition.use_cases ?? []) expect(description).toContain(useCase);
   }
   expect(description).toContain("Reasoning effort is a separate");
-  for (const group of ["frontier", "advanced", "fast", "economy"]) expect(request.safeParse({ group }).success).toBe(true);
-  for (const group of ["max", "value", "coding", "budget", "fast-azure"]) expect(request.safeParse({ group }).success).toBe(false);
+  for (const tier of ["frontier", "advanced", "fast", "economy"]) expect(request.safeParse({ tier }).success).toBe(true);
+  for (const tier of ["max", "value", "coding", "budget", "fast-azure"]) expect(request.safeParse({ tier }).success).toBe(false);
   const member = Object.values(catalog.models).flatMap(model => model.tiers ?? [])[0]!;
-  expect(ModelGroupMembershipSchema.parse(member)).toEqual(member);
+  expect(TierMembershipSchema.parse(member)).toEqual(member);
 });
 
-test("group use cases reject invalid task patterns and default independently for older definitions", () => {
+test("tier use cases reject invalid task patterns and default independently for older definitions", () => {
   const definition = {
     id: "advanced", description: "Investigate and verify work.",
     kind: "objective", rule: "Measured capability.",
   };
-  const first = ModelGroupDefinitionSchema.parse(definition);
-  const second = ModelGroupDefinitionSchema.parse(definition);
+  const first = TierDefinitionSchema.parse(definition);
+  const second = TierDefinitionSchema.parse(definition);
   expect(first.use_cases).toEqual([]);
   expect(second.use_cases).toEqual([]);
   first.use_cases!.push("Inspect backlog completion evidence");
   expect(second.use_cases).toEqual([]);
-  expect(ModelGroupDefinitionSchema.parse({ ...definition, use_cases: first.use_cases })).toEqual(first);
+  expect(TierDefinitionSchema.parse({ ...definition, use_cases: first.use_cases })).toEqual(first);
   for (const invalid of [[""], [" \t\n"], [42], "Coding", null]) {
-    expect(ModelGroupDefinitionSchema.safeParse({ ...definition, use_cases: invalid }).success).toBe(false);
+    expect(TierDefinitionSchema.safeParse({ ...definition, use_cases: invalid }).success).toBe(false);
   }
 });

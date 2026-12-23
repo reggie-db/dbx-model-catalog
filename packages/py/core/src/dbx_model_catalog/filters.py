@@ -2,7 +2,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
-from .models import Status, TierId, Type
+from .models import Status, Tier, Type
 
 CapabilityName = Literal[
     "apply-patch",
@@ -39,7 +39,7 @@ class CatalogFilters(BaseModel):
     family: list[str] = Field(default_factory=list)
     task: list[str] = Field(default_factory=list)
     capability: list[CapabilityName] = Field(default_factory=list)
-    tier: list[TierId] = Field(default_factory=list)
+    tier: list[Tier] = Field(default_factory=list)
     cloud: Literal['aws', 'azure', 'gcp'] | None = None
     limit: int | None = Field(default=50, ge=0, le=1_000)
 

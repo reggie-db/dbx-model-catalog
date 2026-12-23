@@ -139,7 +139,7 @@ duet(
   { javascript: selectionContract, python: pythonContract("selection_contract.py"), runtime: pythonRuntime },
   (implementation, language) => {
     describe(`selection feed (${language})`, () => {
-      it("keeps measured public floors independent of available groups and order", async () => {
+      it("keeps measured public floors independent of available tiers and order", async () => {
         const current = parseModelCatalog(published("catalog.json"));
         const nano = "system.ai.gpt-5-4-nano", astra = "system.ai.gpt-6-3-astra";
         const level = (feed: SelectionFeed, id: string) => feed.models[id]?.evidence?.find(

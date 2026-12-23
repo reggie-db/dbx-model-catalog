@@ -650,14 +650,14 @@ bun run sync --refresh --output-directory packages/js/web
 `bun run catalog:publish` writes to the same directory but reuses cached source
 responses.
 
-### Model groups and selection
+### Model tiers and selection
 
-Schema v19 publishes four overlapping **model groups**, task-pattern guidance
+Schema v19 publishes four overlapping **model tiers**, task-pattern guidance
 and a versioned `selection.json` feed. Schema v15 through v18 artifacts remain
 unchanged.
-The SDK filter and membership fields retain the name `tier` / `tiers`.
+Filter with `tier`; memberships are published in `tiers`.
 
-| Group | Choose it for | Reproducible membership |
+| Tier | Choose it for | Reproducible membership |
 | --- | --- | --- |
 | `frontier` | Difficult architecture, diagnosis and critical review; quality first | At least the upper-quartile Artificial Analysis intelligence score |
 | `advanced` | Everyday investigation, implementation, analysis and verification | At least the median Artificial Analysis intelligence score; includes Frontier |
@@ -665,10 +665,10 @@ The SDK filter and membership fields retain the name `tier` / `tiers`.
 | `economy` | Explicitly bounded work with clear completion criteria | Cheapest quartile of average standard Databricks reference request costs |
 
 Only active, documented Databricks chat models with an active serving identity
-influence the thresholds. Groups overlap and are global across clouds. Coding,
+influence the thresholds. Tiers overlap and are global across clouds. Coding,
 agentic coding, documents, design and reasoning benchmarks remain source-qualified
-evidence; they do not create extra groups or imply document-creation quality.
-Reasoning effort is a separate supported model setting, not a group.
+evidence; they do not create extra tiers or imply document-creation quality.
+Reasoning effort is a separate supported model setting, not a tier.
 
 #### Comparing capability (schema 19, policy 2, capability revision 1)
 
@@ -682,13 +682,13 @@ maps so schema 19 readers can still parse the feed. No picker IDs changed.
 
 For OpenCode, combine allowed routes by canonical public ID once, then run
 selection on that inventory. `scope`, `candidate_ids`, `evaluated_at`, threshold
-cohorts and `policy_version` describe the filter calculation. Restricted groups
+cohorts and `policy_version` describe the filter calculation. Restricted tiers
 can change, but the public level on evidence does not. Compare strictly (`>`)
 to upgrade and inclusively (`>=`) to enforce a floor on every fallback. Never
 infer access from a public score. For example, GPT-5.4 Nano alone can receive
 fallback Frontier and Advanced, stale Fast and measured Economy, but has no
 measured capability in the December 19 snapshot. Adding GPT-6.3 Astra (level 2)
-does not make Nano comparable. Explicit group filters still work in both pools.
+does not make Nano comparable. Explicit tier filters still work in both pools.
 
 Each `selection.definitions` entry has a concise `description` and a `use_cases`
 array of representative task patterns. These describe scope, ambiguity and
@@ -701,7 +701,7 @@ does not establish sufficient task capability. Use cases are non-exhaustive
 guidance, not additional membership rules or model capability guarantees.
 
 The Python `TierDefinition` and generated TypeScript `TierDefinition` expose
-`use_cases`; `ModelGroupDefinitionSchema` validates it. Entries must be nonblank
+`use_cases`; `TierDefinitionSchema` validates it. Entries must be nonblank
 strings. Older definitions without the field parse with an empty array. Routing
 consumers must explicitly include definitions and their use cases in their
 selection payload to use this guidance; the catalog never invokes a router.
@@ -727,13 +727,13 @@ bun run dbx-model-catalog selection --tier advanced --cloud aws --url packages/j
 
 `selection()` defaults to all active candidates without the list API's 50-model
 limit. Unrestricted selection retains the published memberships. A workspace
-connection transparently recomputes every group from its discovered routes,
+connection transparently recomputes every tier from its discovered routes,
 excluding endpoints marked `NOT_READY`. Unknown or ambiguous custom routes
-remain discoverable without inherited scores or group memberships.
+remain discoverable without inherited scores or tier memberships.
 
 Candidate filters (`id`, `family`, `publisher`, `type`, `task`, `capability`,
 `cloud`, and `query`) apply before thresholds are calculated. The `tier` filter
-and `limit` apply afterward; multiple groups require every group. ID allowlists
+and `limit` apply afterward; multiple tiers require every tier. ID allowlists
 accept documented services, endpoint aliases and provider identities. Repeated
 routes for one public model count once. An empty inventory gives an empty
 selection. `list()` filters the effective catalog's published memberships.
@@ -747,7 +747,7 @@ valid for lookup and existing links.
 Quartiles use inclusive linear interpolation, with ties at the cutoff included.
 Economy reference cost uses 3,000 uncached input tokens and 1,000 output tokens,
 using complete standard Databricks USD token rates and the applicable context
-tier. Each model uses the arithmetic mean across its active documented clouds,
+length. Each model uses the arithmetic mean across its active documented clouds,
 including when a cloud filter restricts candidate availability. Missing,
 partial, priority-only and hourly prices are excluded, never treated as zero.
 Original cloud rates remain available. Cost comparisons use a published relative
@@ -756,35 +756,35 @@ tolerance of `1e-12`. OpenRouter prices do not replace Databricks prices.
 Fast prefers observations within 90 days. If none are recent, it uses each
 model/metric's latest valid historical measurement with `basis: "stale"`.
 Future observations and observations predating release are excluded. If an
-entire group lacks usable measurements, the shared ordered fallback policy
+entire tier lacks usable measurements, the shared ordered fallback policy
 keeps it populated: Frontier uses all eligible models, Advanced uses Frontier,
 Economy uses Advanced, and Fast uses Economy. Such memberships have
 `basis: "fallback"`, explicit reasons and no invented score or price. An empty
 eligible pool remains empty.
 
 Pydantic owns the enum, descriptions, models and JSON Schema. Python exports
-`ModelGroup`, `TierDefinition` and `TierMembership`. Node and browser entry
-points export the generated `ModelGroup` type and composable Zod schemas
-`ModelGroupSchema`, `ModelGroupDefinitionSchema` and `ModelGroupMembershipSchema`.
-`ModelGroupSchema` includes descriptions and use cases for every enum value in
+`Tier`, `TierDefinition` and `TierMembership`. Node and browser entry
+points export the generated `Tier` type and composable Zod schemas
+`TierSchema`, `TierDefinitionSchema` and `TierMembershipSchema`.
+`TierSchema` includes descriptions and use cases for every enum value in
 its standard JSON Schema description, so an LLM can choose an objective from the
 same contract.
 
 ```ts
 import { z } from "zod";
-import { ModelGroupSchema } from "@dbx-tools/dbx-model-catalog";
+import { TierSchema } from "@dbx-tools/dbx-model-catalog";
 
-const routingRequest = z.object({ group: ModelGroupSchema });
+const routingRequest = z.object({ tier: TierSchema });
 const routingJsonSchema = z.toJSONSchema(routingRequest);
 ```
 
 ```python
 from pydantic import TypeAdapter
-from dbx_model_catalog import ModelGroup
+from dbx_model_catalog import Tier
 
-group_adapter = TypeAdapter(ModelGroup)
-group = group_adapter.validate_python("advanced")
-routing_json_schema = group_adapter.json_schema()
+tier_adapter = TypeAdapter(Tier)
+tier = tier_adapter.validate_python("advanced")
+routing_json_schema = tier_adapter.json_schema()
 ```
 
 Membership evidence and migration details are in

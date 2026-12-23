@@ -368,9 +368,9 @@ connection forms, and the cache options. Endpoint normalization and overlay
 construction remain internal; `test/package-surface.test.ts` lists the exported
 names.
 
-## Model groups
+## Model tiers
 
-`selection()` returns the versioned selection feed with four overlapping groups,
+`selection()` returns the versioned selection feed with four overlapping tiers,
 capabilities, strengths, cloud prices, availability, evidence, and published
 thresholds. Each `selection.definitions` entry includes a `description` and
 `use_cases`: non-exhaustive task patterns describing scope, ambiguity and
@@ -387,7 +387,7 @@ await using client = await createModelCatalogClient();
 const feed = await client.selection({ tier: ["advanced"], cloud: "aws" })
 ```
 
-`selection()` recomputes every group after live access and candidate restrictions
+`selection()` recomputes every tier after live access and candidate restrictions
 (`id`, `family`, `publisher`, capability, or cloud). `tier` and `limit` filter the
 result afterward. Duplicate routes count one underlying model. Empty workspace
 discovery never falls back to public candidates. Unknown custom routes remain
@@ -396,6 +396,6 @@ records the cohort, thresholds, and inventory timestamp. Prices use cross-cloud
 arithmetic averages.
 
 `list()` accepts the same filters and retains effective catalog memberships.
-Multiple groups require every group. Unrestricted public `selection()` preserves
+Multiple tiers require every tier. Unrestricted public `selection()` preserves
 the published feed.
-See the [group rules and source documentation](../../../README.md#model-groups-and-selection).
+See the [tier rules and source documentation](../../../README.md#model-tiers-and-selection).

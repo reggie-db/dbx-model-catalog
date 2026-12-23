@@ -1,27 +1,27 @@
-# Model group membership review
+# Model tier membership review
 
 Snapshot: 2026-12-15T03:13:51.745503Z. Schema 18, policy 2.
 
-## Four-group policy
+## Four-tier policy
 
-| Group | Purpose | Rule |
+| Tier | Purpose | Rule |
 | --- | --- | --- |
-| frontier | Highest capability for difficult architecture, diagnosis and critical review. Prioritize quality over speed and cost. This group does not prescribe a reasoning effort. | Top quartile of Artificial Analysis intelligence scores among eligible Databricks models. |
+| frontier | Highest capability for difficult architecture, diagnosis and critical review. Prioritize quality over speed and cost. This tier does not prescribe a reasoning effort. | Top quartile of Artificial Analysis intelligence scores among eligible Databricks models. |
 | advanced | Strong general capability for substantial everyday work, including implementation, analysis and documents. | At or above the median Artificial Analysis intelligence score among eligible Databricks models. Includes Frontier models; prices do not restrict capability membership. |
 | fast | Quick responses for focused questions, lookups, explanations and small changes. Inspect evidence freshness when latency matters. | Fastest quartile of comparable exact-model latency measurements collected within 90 days. If none are recent, use the latest valid historical measurements. |
 | economy | Low cost for routine, bounded work such as extraction, formatting and short summaries. | Lowest quartile of average standard Databricks reference costs across eligible models. Each model uses the arithmetic mean across active clouds with complete token prices. |
 
-Frontier and Advanced overlap by design. Advanced depends on capability alone, so missing prices or premium prices cannot remove a capable model. Economy uses the arithmetic mean of complete standard reference-request prices across active documented clouds. No cloud-specific groups are published. Workload evaluations and their settings remain in evidence; they no longer create memberships.
+Frontier and Advanced overlap by design. Advanced depends on capability alone, so missing prices or premium prices cannot remove a capable model. Economy uses the arithmetic mean of complete standard reference-request prices across active documented clouds. No cloud-specific tiers are published. Workload evaluations and their settings remain in evidence; they no longer create memberships.
 
 ## Changes from schema v17
 
-The inventory retains 108 records. Current memberships: 47. Group/model additions: 33; removals: 65. Frontier and Fast retain their previous memberships. Budget becomes Economy; Advanced replaces the price-constrained Value objective with upper-half capability. Coding, Agentic Coding, Document Analysis, Data Analysis and Reasoning groups are removed. Their source evidence remains available.
+The inventory retains 108 records. Current memberships: 47. Tier/model additions: 33; removals: 65. Frontier and Fast retain their previous memberships. Budget becomes Economy; Advanced replaces the price-constrained Value objective with upper-half capability. Coding, Agentic Coding, Document Analysis, Data Analysis and Reasoning tiers are removed. Their source evidence remains available.
 
-Schema v15, v16 and v17 artifacts are retained unchanged. Current SDKs target schema v18; consumers of the previous nine-group v17 format can retain the previous compatible SDK. Existing `tier` filter and `tiers` membership field names remain stable.
+Schema v15, v16 and v17 artifacts are retained unchanged. Current SDKs target schema v18; consumers of the previous nine-tier v17 format can retain the previous compatible SDK.
 
 ## Thresholds
 
-| Group | Evaluation | Cohort | Thresholds |
+| Tier | Evaluation | Cohort | Thresholds |
 | --- | --- | ---: | --- |
 | frontier | artificial-analysis/intelligence_index | 33 | minimum_intelligence=55 |
 | advanced | artificial-analysis/intelligence_index | 33 | minimum_intelligence=44 |
@@ -39,19 +39,19 @@ A separate audit recalculated intelligence percentiles, complete per-cloud price
 | fevm | 45 | 6 | 10 | 3 | 13 |
 | e2 | 51 | 6 | 11 | 4 | 13 |
 
-Claude Haiku 5.5 costs $0.0008 on AWS/GCP and $0.0012 on Azure for the reference request: the global arithmetic mean is $0.0009333333. It receives one Economy membership. GPT-6.3 Astra is documented on all three clouds. OpenJev and TypeSafe Jev remain decision models without chat group memberships.
+Claude Haiku 5.5 costs $0.0008 on AWS/GCP and $0.0012 on Azure for the reference request: the global arithmetic mean is $0.0009333333. It receives one Economy membership. GPT-6.3 Astra is documented on all three clouds. OpenJev and TypeSafe Jev remain decision models without chat tier memberships.
 
 ## Coverage and fallback
 
 - All Fast memberships use historical exact-model observations and are explicitly `stale`. There are no eligible latency observations within 90 days.
-- Missing-evidence singleton and empty-pool tests confirm that groups receive explicit fallback memberships only when eligible Databricks candidates exist; no scores, prices or thresholds are invented.
+- Missing-evidence singleton and empty-pool tests confirm that tiers receive explicit fallback memberships only when eligible Databricks candidates exist; no scores, prices or thresholds are invented.
 - Public Artificial Analysis metadata supplies retrieval dates but no evaluation dates or reasoning-effort settings. Missing dates and settings remain unknown.
 - Authenticated OpenRouter enrichment remains optional and disabled without a key. Billing has not been verified with a supplied key.
 - Missing, incomplete, hourly and priority-only prices do not enter Economy thresholds. No OpenRouter prices replace Databricks prices.
 
 ## Memberships and supporting evidence
 
-| Model | Group | Basis | Reason | Evidence |
+| Model | Tier | Basis | Reason | Evidence |
 | --- | --- | --- | --- | --- |
 | `system.ai.gpt-6-3-astra` | frontier | measured | Intelligence index 64 meets the Databricks cohort cutoff 55. | artificial-analysis/intelligence_index (openai/gpt-6.3-astra; date not supplied) |
 | `system.ai.gpt-6-3-astra` | advanced | measured | Intelligence index 64 meets the Databricks cohort cutoff 44. | artificial-analysis/intelligence_index (openai/gpt-6.3-astra; date not supplied) |

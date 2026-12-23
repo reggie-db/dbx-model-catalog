@@ -728,7 +728,7 @@
           },
           "tier": {
             "items": {
-              "$ref": "#/components/schemas/ModelGroup"
+              "$ref": "#/components/schemas/Tier"
             },
             "title": "Tier",
             "type": "array"
@@ -1063,7 +1063,7 @@
               }
             ],
             "default": null,
-            "description": "Overlapping model groups: Frontier, Advanced, Fast and Economy. Memberships include reasons and measured, stale or fallback evidence.",
+            "description": "Overlapping model tiers: Frontier, Advanced, Fast and Economy. Memberships include reasons and measured, stale or fallback evidence.",
             "title": "Tiers"
           }
         },
@@ -1382,7 +1382,7 @@
               }
             ],
             "default": null,
-            "description": "Overlapping model groups: Frontier, Advanced, Fast and Economy. Memberships include reasons and measured, stale or fallback evidence.",
+            "description": "Overlapping model tiers: Frontier, Advanced, Fast and Economy. Memberships include reasons and measured, stale or fallback evidence.",
             "title": "Tiers"
           },
           "id": {
@@ -2681,23 +2681,6 @@
         "title": "ModelEvidence",
         "type": "object"
       },
-      "ModelGroup": {
-        "description": "Choose a model group by task objective. Groups overlap and are recomputed from available Databricks models. Reasoning effort is a separate supported model setting. frontier: Highest capability for difficult diagnosis, architecture and critical review where failure consequences justify prioritizing correctness over speed and cost. Reasoning effort remains a separate choice. Use cases: Difficult diagnosis with conflicting evidence or intermittent failures; Architecture and cross-package migrations involving security, concurrency or data integrity; Critical review of consequential decisions and contradictory completion evidence. advanced: Strong general capability for substantial everyday work requiring investigation, interpretation and verification. Prefer this capability level when scope or completion criteria must be discovered. Use cases: Multi-file implementation, refactoring and code review requiring contextual judgment; Open-ended repository or backlog cleanup requiring scope discovery and reconciliation of status, acceptance criteria and dependencies; Analysis and document synthesis across multiple sources with consistency checks; Requests that only reference a task, issue, document or branch whose content must be read before the scope is known. fast: Prioritize measured latency among models with sufficient capability for the complete task. A short prompt, a reference to a task or issue, or a small edit does not establish low complexity; inspect capability and evidence freshness. Use cases: Focused lookups and explanations with clear scope and limited investigation; Precisely specified small changes with direct verification and low failure consequences; Latency-sensitive interactions where applicable evidence establishes sufficient task capability. economy: Prioritize cost for routine, explicitly bounded work with clear completion criteria. The request itself must state the targets and completion criteria; a reference to a task or issue does not. Do not assume open-ended cleanup is bounded before assessing investigation and verification needs. Use cases: Extraction, classification and formatting of supplied records using explicit rules; Batch edits or archiving where target items, operations and completion criteria are already specified; Short summaries and rewrites of supplied text without cross-source investigation.",
-        "enum": [
-          "frontier",
-          "advanced",
-          "fast",
-          "economy"
-        ],
-        "title": "ModelGroup",
-        "type": "string",
-        "x-enumDescriptions": {
-          "advanced": "Strong general capability for substantial everyday work requiring investigation, interpretation and verification. Prefer this capability level when scope or completion criteria must be discovered.",
-          "economy": "Prioritize cost for routine, explicitly bounded work with clear completion criteria. The request itself must state the targets and completion criteria; a reference to a task or issue does not. Do not assume open-ended cleanup is bounded before assessing investigation and verification needs.",
-          "fast": "Prioritize measured latency among models with sufficient capability for the complete task. A short prompt, a reference to a task or issue, or a small edit does not establish low complexity; inspect capability and evidence freshness.",
-          "frontier": "Highest capability for difficult diagnosis, architecture and critical review where failure consequences justify prioritizing correctness over speed and cost. Reasoning effort remains a separate choice."
-        }
-      },
       "Notice": {
         "additionalProperties": false,
         "description": "Important Databricks documentation notice.",
@@ -2821,49 +2804,6 @@
           "rates"
         ],
         "title": "Price",
-        "type": "object"
-      },
-      "ProblemDetails": {
-        "description": "An RFC 9457 problem details object, the payload of an error frame. See https://python.chanx.dev/en/latest/protocol.html#protocol-errors",
-        "properties": {
-          "type": {
-            "description": "A URI reference that identifies the problem type.",
-            "format": "uri-reference",
-            "type": "string"
-          },
-          "title": {
-            "description": "A short, human-readable summary of the problem type.",
-            "type": "string"
-          },
-          "status": {
-            "description": "The HTTP status code generated by the origin server for this occurrence of the problem.",
-            "maximum": 599,
-            "minimum": 100,
-            "type": "integer"
-          },
-          "detail": {
-            "description": "A human-readable explanation specific to this occurrence of the problem.",
-            "type": "string"
-          },
-          "instance": {
-            "description": "A URI reference that identifies the specific occurrence of the problem. It may or may not yield further information if dereferenced.",
-            "format": "uri-reference",
-            "type": "string"
-          },
-          "errors": {
-            "description": "The validation failures, when type is validation-failed.",
-            "items": {
-              "$ref": "#/components/schemas/ValidationFailure"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "type",
-          "title",
-          "detail"
-        ],
-        "title": "ProblemDetails",
         "type": "object"
       },
       "Rankings": {
@@ -3655,7 +3595,7 @@
               }
             ],
             "default": null,
-            "description": "Overlapping model groups: Frontier, Advanced, Fast and Economy. Memberships include reasons and measured, stale or fallback evidence.",
+            "description": "Overlapping model tiers: Frontier, Advanced, Fast and Economy. Memberships include reasons and measured, stale or fallback evidence.",
             "title": "Tiers"
           },
           "public_id": {
@@ -4116,15 +4056,32 @@
         "title": "StreamModelsResponse",
         "type": "object"
       },
+      "Tier": {
+        "description": "Choose a model tier by task objective. Tiers overlap and are recomputed from available Databricks models. Reasoning effort is a separate supported model setting. frontier: Highest capability for difficult diagnosis, architecture and critical review where failure consequences justify prioritizing correctness over speed and cost. Reasoning effort remains a separate choice. Use cases: Difficult diagnosis with conflicting evidence or intermittent failures; Architecture and cross-package migrations involving security, concurrency or data integrity; Critical review of consequential decisions and contradictory completion evidence. advanced: Strong general capability for substantial everyday work requiring investigation, interpretation and verification. Prefer this capability level when scope or completion criteria must be discovered. Use cases: Multi-file implementation, refactoring and code review requiring contextual judgment; Open-ended repository or backlog cleanup requiring scope discovery and reconciliation of status, acceptance criteria and dependencies; Analysis and document synthesis across multiple sources with consistency checks; Requests that only reference a task, issue, document or branch whose content must be read before the scope is known. fast: Prioritize measured latency among models with sufficient capability for the complete task. A short prompt, a reference to a task or issue, or a small edit does not establish low complexity; inspect capability and evidence freshness. Use cases: Focused lookups and explanations with clear scope and limited investigation; Precisely specified small changes with direct verification and low failure consequences; Latency-sensitive interactions where applicable evidence establishes sufficient task capability. economy: Prioritize cost for routine, explicitly bounded work with clear completion criteria. The request itself must state the targets and completion criteria; a reference to a task or issue does not. Do not assume open-ended cleanup is bounded before assessing investigation and verification needs. Use cases: Extraction, classification and formatting of supplied records using explicit rules; Batch edits or archiving where target items, operations and completion criteria are already specified; Short summaries and rewrites of supplied text without cross-source investigation.",
+        "enum": [
+          "frontier",
+          "advanced",
+          "fast",
+          "economy"
+        ],
+        "title": "Tier",
+        "type": "string",
+        "x-enumDescriptions": {
+          "advanced": "Strong general capability for substantial everyday work requiring investigation, interpretation and verification. Prefer this capability level when scope or completion criteria must be discovered.",
+          "economy": "Prioritize cost for routine, explicitly bounded work with clear completion criteria. The request itself must state the targets and completion criteria; a reference to a task or issue does not. Do not assume open-ended cleanup is bounded before assessing investigation and verification needs.",
+          "fast": "Prioritize measured latency among models with sufficient capability for the complete task. A short prompt, a reference to a task or issue, or a small edit does not establish low complexity; inspect capability and evidence freshness.",
+          "frontier": "Highest capability for difficult diagnosis, architecture and critical review where failure consequences justify prioritizing correctness over speed and cost. Reasoning effort remains a separate choice."
+        }
+      },
       "TierDefinition": {
         "additionalProperties": false,
-        "description": "Model group purpose, task patterns, computation rule and missing-evidence fallback.",
+        "description": "Model tier purpose, task patterns, computation rule and missing-evidence fallback.",
         "properties": {
           "id": {
-            "$ref": "#/components/schemas/ModelGroup"
+            "$ref": "#/components/schemas/Tier"
           },
           "description": {
-            "description": "Task-oriented guidance for choosing this model group; reasoning effort remains separate.",
+            "description": "Task-oriented guidance for choosing this model tier; reasoning effort remains separate.",
             "title": "Description",
             "type": "string"
           },
@@ -4175,10 +4132,10 @@
       },
       "TierMembership": {
         "additionalProperties": false,
-        "description": "Model group membership with a reproducible reason and supporting evidence.",
+        "description": "Model tier membership with a reproducible reason and supporting evidence.",
         "properties": {
           "tier": {
-            "$ref": "#/components/schemas/ModelGroup"
+            "$ref": "#/components/schemas/Tier"
           },
           "reason": {
             "title": "Reason",
@@ -4235,7 +4192,7 @@
         "additionalProperties": false,
         "properties": {
           "tier": {
-            "$ref": "#/components/schemas/ModelGroup"
+            "$ref": "#/components/schemas/Tier"
           },
           "dataset": {
             "title": "Dataset",
@@ -4329,41 +4286,6 @@
         ],
         "title": "Unit",
         "type": "string"
-      },
-      "ValidationFailure": {
-        "description": "One validation failure, shaped like RFC 9457's validation example.",
-        "properties": {
-          "keyword": {
-            "description": "The JSON Schema keyword that failed, or custom.",
-            "type": "string"
-          },
-          "pointer": {
-            "description": "A JSON Pointer to the failing value in the frame; for required, the object lacking the member.",
-            "type": "string"
-          },
-          "detail": {
-            "description": "A human-readable message.",
-            "type": "string"
-          },
-          "property": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "integer"
-              }
-            ],
-            "description": "For required only: the missing member."
-          }
-        },
-        "required": [
-          "keyword",
-          "pointer",
-          "detail"
-        ],
-        "title": "ValidationFailure",
-        "type": "object"
       },
       "Variant": {
         "additionalProperties": false,
