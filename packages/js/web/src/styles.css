@@ -29,6 +29,21 @@ main { display: grid; min-height: 0; max-width: 100%; grid-template-rows: minmax
 /* Contain stops scroll chaining but still permits the table to rubber-band. */
 .catalog-table .dbx-data-table__viewport { overscroll-behavior: none; }
 
+/* Standard properties supersede AppKit's always-visible ::-webkit-scrollbar rules. */
+* { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+:root { --scrollbar-thumb: color-mix(in srgb, var(--muted-foreground) 45%, transparent); }
+@media (hover: hover) and (forced-colors: none) {
+  * { scrollbar-color: transparent transparent; }
+  *:hover, *:focus-visible, .dbx-data-table__viewport:has(:focus-visible), .model-dialog-body:has(:focus-visible) { scrollbar-color: var(--scrollbar-thumb) transparent; }
+}
+@media (forced-colors: active) { * { scrollbar-color: auto; } }
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: transparent; }
+  *:hover::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); }
+  @media (hover: none) { ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); } }
+}
+
 .search-control:has([data-slot="input-group-control"]:focus-visible) { border-color: var(--ring); box-shadow: 0 0 0 1px var(--ring); }
 
 .model-cell { min-width: 0; }
