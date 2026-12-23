@@ -884,6 +884,12 @@ tag atomically. The tag workflow publishes the npm and PyPI packages through
 trusted publishing and creates a GitHub Release with every npm `.tgz` and
 Python `.whl` file. It uses these GitHub environments:
 
+The workflow waits until npm serves the new version, which can take several
+minutes after npm accepts it. When npm is configured with a loopback registry,
+the release command then waits for the GitHub Release and publishes the same
+tarballs there, because an upstream mirror can hold new versions for days. Repeat
+only that step with `bun run release:local vX.Y.Z`.
+
 - `npm` for `@dbx-tools/dbx-model-catalog`
 - `pypi-dbx-model-catalog` for `dbx-model-catalog`
 - `pypi-dbx-model-catalog-server` for `dbx-model-catalog-server`

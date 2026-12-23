@@ -129,6 +129,18 @@ jobs:
             rm -f "$PUBLISH_LOG"
             test "$PUBLISH_STATUS" -eq 0
           done
+      # npm accepts a version minutes before serving it, so an accepted publish is not yet installable.
+      - name: Wait for npm availability
+        timeout-minutes: 15
+        run: |
+          for tarball in "$PWD"/release/npm/*.tgz; do
+            SPEC="$(tar -xOf "$tarball" package/package.json | node -p 'const pkg = JSON.parse(require("node:fs").readFileSync(0, "utf8")); `${pkg.name}@${pkg.version}`')"
+            until npm view "$SPEC" version --prefer-online >/dev/null 2>&1; do
+              echo "Waiting for $SPEC."
+              sleep 10
+            done
+            echo "$SPEC is available."
+          done
       - name: Upload npm packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
