@@ -19,6 +19,7 @@ from dbx_model_catalog import (
     create_model_catalog_client,
 )
 from dbx_model_catalog.effective import build_effective_catalog
+from dbx_model_catalog.models import Capabilities, Limits, Modalities, Price, Status, Type
 from dbx_model_catalog.serving_endpoints import (
     ServingEndpointsResponse,
     normalize_serving_endpoints,
@@ -26,7 +27,9 @@ from dbx_model_catalog.serving_endpoints import (
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 from pynect import AsyncJsonWebsocketConsumer
+from pynect.mcp import mcp_tool, pynect_mcp
 
 
 class GetCatalogRequest(BaseMessage):
@@ -67,6 +70,41 @@ class ListModelsRequest(BaseMessage):
 class ListModelsResponse(BaseMessage):
     action: Literal["models"] = "models"
     payload: list[CatalogModelRecord]
+
+
+class ModelSearchFilters(CatalogFilters):
+    limit: int = Field(default=10, ge=1, le=25)
+
+
+class ModelSummary(BaseModel):
+    """The fields needed to compare models, without sources, rankings or evidence."""
+
+    id: str
+    name: str
+    description: str
+    type: Type
+    family: str | None = None
+    publisher: str | None = None
+    status: Status
+    modalities: Modalities
+    capabilities: Capabilities
+    limits: Limits | None = None
+    average_price: dict[str, Price] | None = None
+
+
+class ModelSearchResults(BaseModel):
+    updated_at: datetime
+    models: list[ModelSummary]
+
+
+class SearchModelsRequest(BaseMessage):
+    action: Literal["search_models"] = "search_models"
+    payload: ModelSearchFilters
+
+
+class SearchModelsResponse(BaseMessage):
+    action: Literal["model_summaries"] = "model_summaries"
+    payload: ModelSearchResults
 
 
 class StreamModelsRequest(BaseMessage):
@@ -114,6 +152,23 @@ class ModelsConsumer(AsyncJsonWebsocketConsumer):
     async def list_models(self, message: ListModelsRequest) -> ListModelsResponse:
         return ListModelsResponse(payload=catalog.list(message.payload))
 
+    @mcp_tool(read_only=True)
+    @ws_handler
+    async def search_models(self, message: SearchModelsRequest) -> SearchModelsResponse:
+        """Find Databricks models by name, publisher, task, capability, tier or cloud.
+
+        Returns a short summary of each match, best match first when `query` is set.
+        """
+        return SearchModelsResponse(
+            payload=ModelSearchResults(
+                updated_at=catalog.catalog().updated_at,
+                models=[
+                    ModelSummary.model_validate(model.model_dump(include=set(ModelSummary.model_fields)))
+                    for model in catalog.list(message.payload)
+                ],
+            )
+        )
+
     @ws_handler
     async def stream_models(
         self,
@@ -145,6 +200,7 @@ class ModelsConsumer(AsyncJsonWebsocketConsumer):
 
 app = FastAPI(title="dbx-model-catalog", version="1.0.0")
 app.router.add_websocket_route("/ws/models", ModelsConsumer.as_asgi())
+app.mount("/mcp", pynect_mcp(app))
 
 asyncapi_config = AsyncAPIConfig(
     description="Python-owned dbx-model-catalog API",

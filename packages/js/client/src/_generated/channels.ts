@@ -14,18 +14,21 @@ import type {
   ListModelsResponse,
   OverlayServingEndpointsRequest,
   OverlayServingEndpointsResponse,
+  SearchModelsRequest,
+  SearchModelsResponse,
   StreamModelsRequest,
   StreamModelsResponse,
 } from './schemas.js';
 
-export type ModelsToServer = GetCatalogRequest | GetSearchIndexRequest | GetSelectionRequest | ListModelsRequest | OverlayServingEndpointsRequest | StreamModelsRequest;
-export type ModelsToClient = GetCatalogResponse | GetSearchIndexResponse | GetSelectionResponse | ListModelsResponse | OverlayServingEndpointsResponse | StreamModelsResponse;
+export type ModelsToServer = GetCatalogRequest | GetSearchIndexRequest | GetSelectionRequest | ListModelsRequest | OverlayServingEndpointsRequest | SearchModelsRequest | StreamModelsRequest;
+export type ModelsToClient = GetCatalogResponse | GetSearchIndexResponse | GetSelectionResponse | ListModelsResponse | OverlayServingEndpointsResponse | SearchModelsResponse | StreamModelsResponse;
 export type ModelsReplies = {
   get_catalog: GetCatalogResponse;
   get_search_index: GetSearchIndexResponse;
   get_selection: GetSelectionResponse;
   list_models: ListModelsResponse;
   overlay_serving_endpoints: OverlayServingEndpointsResponse;
+  search_models: SearchModelsResponse;
   stream_models: StreamModelsResponse;
 };
 

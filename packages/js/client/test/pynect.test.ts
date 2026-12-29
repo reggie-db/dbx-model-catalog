@@ -66,11 +66,37 @@ test("a ws:// source pulls the catalog from the Python server into the local cli
     expect((await publicOnly.list({ query: "gpt", limit: 2 })).map(model => model.id)).toEqual(
       (await local.list({ query: "gpt", limit: 2 })).map(model => model.id),
     );
+    const tools = await callMcp(port, "tools/list");
+    expect(tools.tools.map((tool: { name: string }) => tool.name)).toEqual(["search_models"]);
+    const found = await callMcp(port, "tools/call", {
+      name: "search_models",
+      arguments: { query: "gpt", limit: 2 },
+    });
+    expect(found.structuredContent.models.map((model: { id: string }) => model.id)).toEqual(
+      (await local.list({ query: "gpt", limit: 2 })).map(model => model.id),
+    );
+    expect(found.structuredContent.models[0]).not.toHaveProperty("evidence");
   } finally {
     server.kill("SIGTERM");
     await server.exited;
   }
 }, SERVER_START_TIMEOUT_MS + 30_000);
+
+// biome-ignore lint/suspicious/noExplicitAny: untyped JSON-RPC results.
+async function callMcp(port: number, method: string, params: object = {}): Promise<any> {
+  const response = await fetch(`http://127.0.0.1:${port}/mcp/`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json, text/event-stream",
+      "Content-Type": "application/json",
+      "MCP-Protocol-Version": "2025-11-25",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  const body = await response.json() as { error?: unknown; result?: unknown };
+  expect({ status: response.status, error: body.error }).toEqual({ status: 200, error: undefined });
+  return body.result;
+}
 
 async function waitForHealth(port: number, server: ReturnType<typeof Bun.spawn>): Promise<void> {
   const healthUrl = `http://127.0.0.1:${port}/health`;

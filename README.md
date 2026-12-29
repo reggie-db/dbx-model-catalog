@@ -524,15 +524,16 @@ bun run serve
 ```
 
 The server listens on `http://127.0.0.1:8787`. It serves the explorer, the
-Python client over Pynect WebSocket channels at `/ws/models`, `/health`,
-`/asyncapi`, and `/asyncapi.json`. The local explorer connects to it with a
+Python client over Pynect WebSocket channels at `/ws/models`, MCP at `/mcp/`,
+`/health`, `/asyncapi`, and `/asyncapi.json`. The local explorer connects to it with a
 `ws://` source. Static builds fetch the published files from GitHub, and search,
 sorting, and filtering run in the browser.
 
 The Node client reads from the same server with a `ws://` or `wss://` source.
 This transport needs the optional peers `pynect` and `@chanx-js/client`, which
 the default client doesn't install. Without them, the client fails with an error
-that names the packages to install.
+that names the packages to install. Use `pynect` 1.1 or later with
+`@chanx-js/client` 201, or `pynect` 1.0 with `@chanx-js/client` 2.
 
 ```ts
 import { createModelCatalogClient } from "@dbx-tools/dbx-model-catalog";
@@ -560,6 +561,12 @@ The client downloads the catalog and search index once, then serves them
 locally, so `modelServingClient` enrichment works the same way. Set
 `DBX_MODEL_CATALOG_PATH` to serve a local JSON artifact instead of the published
 catalog.
+
+MCP clients can connect to `http://127.0.0.1:8787/mcp/` over Streamable HTTP
+(keep the trailing slash). The read-only `search_models` tool takes the same
+filters as `list` and returns a short summary of each match, without sources,
+rankings, or evidence. It returns 10 models by default and at most 25. The
+endpoint accepts only loopback hosts.
 
 In the explorer, the URL hash encodes search, filters, sorting, and the open
 model and detail tab, so a copied URL restores the view. Model details separate

@@ -47,6 +47,12 @@
         "overlay_serving_endpoints_response": {
           "$ref": "#/components/messages/overlay_serving_endpoints_response"
         },
+        "search_models_request": {
+          "$ref": "#/components/messages/search_models_request"
+        },
+        "search_models_response": {
+          "$ref": "#/components/messages/search_models_response"
+        },
         "stream_models_request": {
           "$ref": "#/components/messages/stream_models_request"
         },
@@ -172,6 +178,29 @@
         ]
       }
     },
+    "search_models": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/models"
+      },
+      "description": "",
+      "summary": "",
+      "messages": [
+        {
+          "$ref": "#/channels/models/messages/search_models_request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/models"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/models/messages/search_models_response"
+          }
+        ]
+      }
+    },
     "stream_models": {
       "action": "receive",
       "channel": {
@@ -274,6 +303,22 @@
       "overlay_serving_endpoints_response": {
         "payload": {
           "$ref": "#/components/schemas/OverlayServingEndpointsResponse"
+        },
+        "correlationId": {
+          "$ref": "#/components/correlationIds/ref"
+        }
+      },
+      "search_models_request": {
+        "payload": {
+          "$ref": "#/components/schemas/SearchModelsRequest"
+        },
+        "correlationId": {
+          "$ref": "#/components/correlationIds/ref"
+        }
+      },
+      "search_models_response": {
+        "payload": {
+          "$ref": "#/components/schemas/SearchModelsResponse"
         },
         "correlationId": {
           "$ref": "#/components/correlationIds/ref"
@@ -2681,6 +2726,226 @@
         "title": "ModelEvidence",
         "type": "object"
       },
+      "ModelSearchFilters": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Query"
+          },
+          "status": {
+            "items": {
+              "$ref": "#/components/schemas/Status"
+            },
+            "title": "Status",
+            "type": "array"
+          },
+          "type": {
+            "items": {
+              "$ref": "#/components/schemas/Type"
+            },
+            "title": "Type",
+            "type": "array"
+          },
+          "publisher": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Publisher",
+            "type": "array"
+          },
+          "id": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Id",
+            "type": "array"
+          },
+          "family": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Family",
+            "type": "array"
+          },
+          "task": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Task",
+            "type": "array"
+          },
+          "capability": {
+            "items": {
+              "enum": [
+                "apply-patch",
+                "attachments",
+                "reasoning",
+                "responses",
+                "structured-output",
+                "tools",
+                "web-search"
+              ],
+              "type": "string"
+            },
+            "title": "Capability",
+            "type": "array"
+          },
+          "tier": {
+            "items": {
+              "$ref": "#/components/schemas/Tier"
+            },
+            "title": "Tier",
+            "type": "array"
+          },
+          "cloud": {
+            "anyOf": [
+              {
+                "enum": [
+                  "aws",
+                  "azure",
+                  "gcp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cloud"
+          },
+          "limit": {
+            "default": 10,
+            "maximum": 25,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "title": "ModelSearchFilters",
+        "type": "object"
+      },
+      "ModelSearchResults": {
+        "properties": {
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelSummary"
+            },
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "required": [
+          "updated_at",
+          "models"
+        ],
+        "title": "ModelSearchResults",
+        "type": "object"
+      },
+      "ModelSummary": {
+        "description": "The fields needed to compare models, without sources, rankings or evidence.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/Type"
+          },
+          "family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Family"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Publisher"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "modalities": {
+            "$ref": "#/components/schemas/Modalities"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/Capabilities"
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Limits"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "average_price": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/Price"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Average Price"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "type",
+          "status",
+          "modalities",
+          "capabilities"
+        ],
+        "title": "ModelSummary",
+        "type": "object"
+      },
       "Notice": {
         "additionalProperties": false,
         "description": "Important Databricks documentation notice.",
@@ -3301,6 +3566,42 @@
           "dates"
         ],
         "title": "Schedule",
+        "type": "object"
+      },
+      "SearchModelsRequest": {
+        "properties": {
+          "action": {
+            "const": "search_models",
+            "default": "search_models",
+            "title": "Action",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ModelSearchFilters"
+          }
+        },
+        "required": [
+          "payload"
+        ],
+        "title": "SearchModelsRequest",
+        "type": "object"
+      },
+      "SearchModelsResponse": {
+        "properties": {
+          "action": {
+            "const": "model_summaries",
+            "default": "model_summaries",
+            "title": "Action",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ModelSearchResults"
+          }
+        },
+        "required": [
+          "payload"
+        ],
+        "title": "SearchModelsResponse",
         "type": "object"
       },
       "SelectionFeed": {

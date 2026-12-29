@@ -45,7 +45,7 @@ async function buildConsumer(tarball: string, peers: boolean): Promise<void> {
     type: "module",
     dependencies: {
       "@dbx-tools/dbx-model-catalog": `file:${tarball}`,
-      ...(peers ? { "@chanx-js/client": "2.3.2", pynect: "1.0.0" } : {}),
+      ...(peers ? { "@chanx-js/client": "201.0.0", pynect: "1.1.1" } : {}),
     },
   }, null, 2));
   await Bun.write(join(fixture, "index.html"), '<script type="module" src="/src.ts"></script>\n');

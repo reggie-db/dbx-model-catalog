@@ -365,6 +365,40 @@ export interface ModelEvidence {
   metadata?: Record<string, string | number | boolean | null> | null;
 }
 
+export interface ModelSearchFilters {
+  query?: string | null;
+  status?: Array<Status>;
+  type?: Array<Type>;
+  publisher?: Array<string>;
+  id?: Array<string>;
+  family?: Array<string>;
+  task?: Array<string>;
+  capability?: Array<"apply-patch" | "attachments" | "reasoning" | "responses" | "structured-output" | "tools" | "web-search">;
+  tier?: Array<Tier>;
+  cloud?: "aws" | "azure" | "gcp" | null;
+  limit?: number;
+}
+
+export interface ModelSearchResults {
+  updated_at: string;
+  models: Array<ModelSummary>;
+}
+
+/** The fields needed to compare models, without sources, rankings or evidence. */
+export interface ModelSummary {
+  id: string;
+  name: string;
+  description: string;
+  type: Type;
+  family?: string | null;
+  publisher?: string | null;
+  status: Status;
+  modalities: Modalities;
+  capabilities: Capabilities;
+  limits?: Limits | null;
+  average_price?: Record<string, Price> | null;
+}
+
 /** Important Databricks documentation notice. */
 export interface Notice {
   kind: Kind | string;
@@ -481,6 +515,16 @@ export interface Retirement {
 export interface Schedule {
   offering: string;
   dates: Array<string>;
+}
+
+export interface SearchModelsRequest {
+  action: "search_models";
+  payload: ModelSearchFilters;
+}
+
+export interface SearchModelsResponse {
+  action: "model_summaries";
+  payload: ModelSearchResults;
 }
 
 export interface SelectionFeed {
