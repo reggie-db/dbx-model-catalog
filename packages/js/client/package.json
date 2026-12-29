@@ -60,8 +60,8 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
-    "@chanx-js/client": "^2.3.2 || ^201.0.0",
-    "pynect": "^1.0.0"
+    "@chanx-js/client": "^201.0.0",
+    "pynect": "^1.2.0"
   },
   "peerDependenciesMeta": {
     "@chanx-js/client": {

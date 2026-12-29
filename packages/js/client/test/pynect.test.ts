@@ -120,6 +120,6 @@ test("a ws:// source without the optional peers says to install them", async () 
   const output = await new Response(child.stdout).text();
   expect(await child.exited).toBe(0);
   expect(output).toContain(
-    "WebSocket catalog sources need the optional peers pynect and @chanx-js/client; install them with `bun add pynect @chanx-js/client`",
+    "WebSocket catalog sources need the optional peers pynect 1.2 or later and @chanx-js/client 201; install them with `bun add pynect @chanx-js/client`",
   );
 }, 30_000);

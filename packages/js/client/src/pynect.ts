@@ -3,7 +3,7 @@
  * `createModelCatalogClient` imports this module dynamically for `ws://` and `wss://` sources,
  * so the optional `pynect` and `@chanx-js/client` peers load only then.
  */
-import { createPynectClient } from "pynect";
+import { createPynectClient } from "pynect/client";
 import { models } from "./_generated/channels.js";
 import type { CatalogSearchIndexPayload, ModelCatalog } from "./_generated/schemas.js";
 import { parseCatalogSearchIndex, parseModelCatalog } from "./validation.js";

@@ -532,8 +532,8 @@ sorting, and filtering run in the browser.
 The Node client reads from the same server with a `ws://` or `wss://` source.
 This transport needs the optional peers `pynect` and `@chanx-js/client`, which
 the default client doesn't install. Without them, the client fails with an error
-that names the packages to install. Use `pynect` 1.1 or later with
-`@chanx-js/client` 201, or `pynect` 1.0 with `@chanx-js/client` 2.
+that names the packages to install. The transport needs `pynect` 1.2 or later 1.x
+and `@chanx-js/client` 201.
 
 ```ts
 import { createModelCatalogClient } from "@dbx-tools/dbx-model-catalog";

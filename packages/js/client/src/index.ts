@@ -76,7 +76,7 @@ async function loadNodeWebSocket(url: string): Promise<LoadedCatalog> {
     transport = await import("./pynect.js");
   } catch (cause) {
     throw new Error(
-      "WebSocket catalog sources need the optional peers pynect and @chanx-js/client; "
+      "WebSocket catalog sources need the optional peers pynect 1.2 or later and @chanx-js/client 201; "
         + "install them with `bun add pynect @chanx-js/client`",
       { cause },
     );
