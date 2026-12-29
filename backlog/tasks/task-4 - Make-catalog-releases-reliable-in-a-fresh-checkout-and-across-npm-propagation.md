@@ -1,10 +1,10 @@
 ---
 id: TASK-4
 title: Make catalog releases reliable in a fresh checkout and across npm propagation
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-23T17:38:51Z'
-updated_date: '2026-12-23T17:39:15Z'
+updated_date: '2026-12-29T20:20:00Z'
 labels: []
 dependencies: []
 references:
@@ -25,7 +25,7 @@ The first v0.6.0 release attempt failed in a fresh clone, because a test gave th
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 The release check passes when the Python environment has not been built
-- [ ] #2 The release workflow finishes only after npm serves the version
+- [x] #2 The release workflow finishes only after npm serves the version
 - [x] #3 The released tarballs are published to a configured loopback registry
 - [x] #4 The behavior is documented
 <!-- AC:END -->
@@ -35,7 +35,5 @@ The first v0.6.0 release attempt failed in a fresh clone, because a test gave th
 <!-- SECTION:NOTES:BEGIN -->
 Implemented in f675455 after v0.6.0 was released. The server test allows 2 minutes. `release.yml` polls `npm view` before finishing. `bun run release` then publishes the GitHub release tarballs to a loopback registry and checks their integrity; `bun run release:local vX.Y.Z` repeats that step.
 
-`release:local` was run twice against v0.6.0. The npm wait step in the workflow has not run yet, because no release has been made since it was added.
-
-Remaining: confirm criterion 2 at the next catalog release, then finish the task.
+`release:local` was run twice against v0.6.0. In the v0.7.0 release, the workflow waited 2m44s after npm accepted the package, until npm served it. The release command then published the same tarball to the loopback registry.
 <!-- SECTION:NOTES:END -->
