@@ -7,9 +7,10 @@ import { published, pythonContract, pythonRuntime, sameAcrossLanguages } from ".
 // Live workspace tests. Bun loads the repository `.env` into the environment, so the Databricks
 // CLI subprocess sees any DATABRICKS_CONFIG_PROFILE or host and token settings it holds; otherwise
 // the CLI uses ambient authentication. `databricks auth token` runs once, and its token and host
-// are shared by both languages. The suite skips when the CLI is missing or yields no token,
-// unless DBX_MODEL_CATALOG_REQUIRE_LIVE=1 (set by `bun run release` unless --skip-live), which
-// turns a missing connection into a failure.
+// are shared by both languages. DBX_MODEL_CATALOG_LIVE_TESTS (the release script's `liveTests`
+// option) selects the mode: unset skips when the CLI is missing or yields no token, `true`
+// requires the live tests, and `false` skips them. `bun run release` sets `true` unless
+// --no-live-tests.
 function cli(args: string[]): unknown {
   try {
     const result = Bun.spawnSync(["databricks", ...args, "-o", "json"], { stdout: "pipe", stderr: "ignore", timeout: 60_000 });
@@ -19,7 +20,12 @@ function cli(args: string[]): unknown {
   }
 }
 
+const mode = process.env.DBX_MODEL_CATALOG_LIVE_TESTS?.trim().toLowerCase();
+const required = mode === "true" || mode === "1";
+const disabled = mode === "false" || mode === "0";
+
 function liveConnection(): { host: string; headers: Record<string, string> } | undefined {
+  if (disabled) return undefined;
   const token = cli(["auth", "token"]) as { access_token?: string } | undefined;
   if (!token?.access_token) return undefined;
   const described = cli(["auth", "describe"]) as { details?: { host?: string } } | undefined;
@@ -28,15 +34,14 @@ function liveConnection(): { host: string; headers: Record<string, string> } | u
 }
 
 const connection = liveConnection();
-const required = process.env.DBX_MODEL_CATALOG_REQUIRE_LIVE === "1";
 
 if (required && !connection) {
   describe("live workspace", () => {
     it("requires Databricks CLI authentication", () => {
       assert.fail(
-        "DBX_MODEL_CATALOG_REQUIRE_LIVE=1, but `databricks auth token` and `databricks auth describe` returned no "
-          + "token and host. Set DATABRICKS_CONFIG_PROFILE (for example in .env) to a profile with valid auth, "
-          + "or pass --skip-live to the release.",
+        "DBX_MODEL_CATALOG_LIVE_TESTS=true, but `databricks auth token` and `databricks auth describe` returned "
+          + "no token and host. Set DATABRICKS_CONFIG_PROFILE (for example in .env) to a profile with valid auth, "
+          + "or pass --no-live-tests to the release.",
       );
     });
   });

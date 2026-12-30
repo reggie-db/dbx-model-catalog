@@ -872,7 +872,7 @@ that file. It checks that Serving Endpoints and Unity Gateway model services
 are both listed, that published gateway-only models match their model service,
 and that a model service's function calling wins over its serving endpoint's.
 Without the CLI or valid authentication, the suite skips. Set
-`DBX_MODEL_CATALOG_REQUIRE_LIVE=1` to make it fail instead.
+`DBX_MODEL_CATALOG_LIVE_TESTS=true` to require it, or `false` to skip it.
 
 ## Package map
 
@@ -941,9 +941,10 @@ patch release. Pass `minor` or `major` for another increment. The command
 versions every non-private npm workspace and Python project, pins internal Python
 dependencies to that same release, runs the complete
 check, commits the version changes, creates the tag, and pushes the commit and
-tag atomically. The check requires the live workspace tests
-(`DBX_MODEL_CATALOG_REQUIRE_LIVE=1`), so configure Databricks CLI authentication
-first, or pass `--skip-live` to let them skip. The tag workflow publishes the npm and PyPI packages through
+tag atomically. The check requires the live workspace tests by default, so
+configure Databricks CLI authentication first, or pass `--no-live-tests` (or set
+`DBX_MODEL_CATALOG_LIVE_TESTS=false`) to skip them. `--dry-run` runs every check
+without committing, tagging, or pushing. The tag workflow publishes the npm and PyPI packages through
 trusted publishing and creates a GitHub Release with every npm `.tgz` and
 Python `.whl` file. It uses these GitHub environments:
 

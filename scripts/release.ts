@@ -1,5 +1,6 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { createOptionKit } from "optionkit";
 import { publishReleaseLocally } from "./local-publish.js";
 
 type Increment = "major" | "minor" | "patch";
@@ -7,18 +8,35 @@ type Increment = "major" | "minor" | "patch";
 const ROOT = path.resolve(import.meta.dir, "..");
 const REMOTE = "origin";
 const RELEASE_BRANCH = "main";
-const args = new Set(process.argv.slice(2));
-const increments = (["patch", "minor", "major"] as const).filter((value) => args.has(value));
-const knownArgs = new Set(["patch", "minor", "major", "--dry-run", "--skip-live"]);
-const unknownArgs = [...args].filter((value) => !knownArgs.has(value));
 
-if (increments.length > 1) throw new Error("Choose only one increment: patch, minor, or major.");
-if (unknownArgs.length > 0) throw new Error(`Unknown release argument: ${unknownArgs.join(", ")}.`);
+const { f, z } = await createOptionKit({
+  environmentPrefix: "DBX_MODEL_CATALOG",
+  errorFormatter: false,
+  fields: { dryRun: { env: false } },
+  moduleUrl: import.meta.url,
+});
+let options: { increment: Increment; dryRun: boolean; liveTests: boolean } | undefined;
+await f
+  .command({ name: "release", description: "Version, check, tag, and push the next release." })
+  .input(z.object({
+    increment: f.argument().schema(
+      z.enum(["patch", "minor", "major"]).default("patch").describe("Version increment."),
+    ),
+    dryRun: z.boolean().default(false).describe("Run every check without committing, tagging, or pushing."),
+    liveTests: z.boolean().default(true).describe(
+      "Require the live workspace tests; --no-live-tests lets them skip.",
+    ),
+  }).readonly())
+  .output(z.void())
+  .handler(input => {
+    options = input;
+  })
+  .parseAsync(process.argv);
+if (!options) process.exit(process.exitCode ?? 0);
 
-const increment: Increment = increments[0] ?? "patch";
-const dryRun = args.has("--dry-run");
-// Live workspace tests are required for a release unless --skip-live; `bun run check` inherits this.
-if (!args.has("--skip-live")) process.env.DBX_MODEL_CATALOG_REQUIRE_LIVE = "1";
+const { increment, dryRun, liveTests } = options;
+// `bun run check` inherits this: true requires the live workspace tests, false skips them.
+process.env.DBX_MODEL_CATALOG_LIVE_TESTS = String(liveTests);
 const versionFiles = await discoverVersionFiles();
 const generatedFiles = (await git(["ls-files", "packages/js/client/src/_generated"]))
   .split(/\r?\n/u)
