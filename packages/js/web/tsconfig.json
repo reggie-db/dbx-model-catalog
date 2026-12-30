@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "lib": ["DOM", "ES2024"],
+    "lib": ["DOM", "DOM.Iterable", "ES2024"],
     "target": "ES2024",
     "module": "ESNext",
     "moduleResolution": "Bundler",
