@@ -1,4 +1,3 @@
-import { effectiveRoute, type InvocationRoute, type InvocationRouteOptions } from "./routes.js";
 import type {
   CatalogFilters,
   CatalogModelRecord,
@@ -115,12 +114,6 @@ export function createCatalogClient(
 
     async isAccessible(id: string): Promise<boolean> {
       return isEffectiveModelAccessible((await current()).effective, id);
-    },
-
-    async invocationRoute(identity: string, options: InvocationRouteOptions = {}): Promise<InvocationRoute | undefined> {
-      const view = await current();
-      const match = view.index.resolve(identity);
-      return match ? effectiveRoute(view.effective, match.record.id, options) : undefined;
     },
 
     async refreshWorkspace(): Promise<WorkspaceRefresh> {

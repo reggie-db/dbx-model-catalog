@@ -19,6 +19,7 @@
       },
       "ids": [
         "databricks-meta-llama-3-3-70b-instruct",
+        "system.ai.meta-llama-3-3-70b-instruct",
         "databricks-gpt-5-2",
         "databricks-gpt-6-1-sol",
         "system.ai.gpt-6-1-sol",
@@ -46,74 +47,17 @@
     "databricks-private-new": "databricks-private-new",
     "system.ai.decision-only": null,
     "databricks-gpt-6-1-sol": "databricks-gpt-6-1-sol",
-    "system.ai.gpt-6-1-sol": "system.ai.gpt-6-1-sol"
+    "system.ai.gpt-6-1-sol": "system.ai.gpt-6-1-sol",
+    "system.ai.llama_v3_3_70b_instruct": "databricks-meta-llama-3-3-70b-instruct"
   },
   "accessible": [
     "databricks-claude-sonnet-4-5",
+    "databricks-meta-llama-3-3-70b-instruct",
     "databricks-private-new",
     "system.ai.claude-sonnet-4-5",
     "system.ai.gpt-6-1-sol",
     "system.ai.gte-large-en",
+    "system.ai.meta-llama-3-3-70b-instruct",
     "system.ai.private-new"
-  ],
-  "routes": [
-    {
-      "identity": "databricks-gpt-6-1-sol",
-      "route": {
-        "via": "unity_gateway",
-        "name": "system.ai.gpt-6-1-sol",
-        "path": "/ai-gateway/mlflow/v1/responses",
-        "api_type": "mlflow/v1/responses"
-      }
-    },
-    {
-      "identity": "system.ai.gpt-6-1-sol",
-      "api_type": "openai/v1/responses",
-      "route": {
-        "via": "unity_gateway",
-        "name": "system.ai.gpt-6-1-sol",
-        "path": "/ai-gateway/openai/v1/responses",
-        "api_type": "openai/v1/responses"
-      }
-    },
-    {
-      "identity": "system.ai.gpt-6-1-sol",
-      "api_type": "anthropic/v1/messages",
-      "route": null
-    },
-    {
-      "identity": "databricks-claude-sonnet-4-5",
-      "route": {
-        "via": "unity_gateway",
-        "name": "system.ai.claude-sonnet-4-5",
-        "path": "/ai-gateway/mlflow/v1/chat/completions",
-        "api_type": "mlflow/v1/chat/completions"
-      }
-    },
-    {
-      "identity": "databricks-private-new",
-      "route": {
-        "via": "serving_endpoint",
-        "name": "databricks-private-new",
-        "path": "/serving-endpoints/databricks-private-new/invocations"
-      }
-    },
-    {
-      "identity": "system.ai.gte-large-en",
-      "route": {
-        "via": "unity_gateway",
-        "name": "system.ai.gte-large-en",
-        "path": "/ai-gateway/mlflow/v1/embeddings",
-        "api_type": "mlflow/v1/embeddings"
-      }
-    },
-    {
-      "identity": "system.ai.decision-only",
-      "route": null
-    },
-    {
-      "identity": "databricks-meta-llama-3-3-70b-instruct",
-      "route": null
-    }
   ]
 }

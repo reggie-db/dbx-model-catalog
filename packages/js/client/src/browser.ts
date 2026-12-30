@@ -63,6 +63,7 @@ export type {
   IdentityCandidate,
   Latency,
   Limits,
+  LinkedModelService,
   MatchedPublicIdentity,
   Modalities,
   ModelCatalog,
@@ -104,8 +105,6 @@ export type {
 } from "./workspace-connection.js";
 export { EFFECTIVE_CATALOG_CONTRACT_VERSION } from "./effective.js";
 export { buildSelectionFeed } from "./selection.js";
-export { effectiveRoute, endpointRoute, recordRoute } from "./routes.js";
-export type { InvocationRoute, InvocationRouteOptions, InvocationVia } from "./routes.js";
 export {
   CatalogIdentityIndex,
   ModelCatalogIndex,

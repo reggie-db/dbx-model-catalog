@@ -704,31 +704,6 @@ name is dropped, and the workspace's Unity Gateway model service is the
 invocable entry. Endpoints that serve the model under another name, such as a
 provisioned-throughput endpoint, are kept.
 
-### Invocation routes
-
-`invocationRoute(identity, { apiType?, cloud? })` (Node) and
-`invocation_route(identity, api_type=None, cloud=None)` (Python) return where to
-send a request, without sending it:
-
-```json
-{ "via": "unity_gateway", "name": "system.ai.gemini-4-neon",
-  "path": "/ai-gateway/mlflow/v1/chat/completions", "api_type": "mlflow/v1/chat/completions" }
-{ "via": "serving_endpoint", "name": "databricks-meta-llama-3-3-70b-instruct",
-  "path": "/serving-endpoints/databricks-meta-llama-3-3-70b-instruct/invocations" }
-```
-
-For `unity_gateway`, send `name` as the request `model`. With a workspace
-inventory, the route comes from the workspace's endpoints for the model: Unity
-Gateway model services first, using the requested API type when the service
-supports it, else the type's default (`mlflow/v1/chat/completions`, then
-`mlflow/v1/responses` for chat; `mlflow/v1/embeddings` for embeddings), else the
-service's first supported API type. Then serving endpoints. It returns no route
-when the workspace lists nothing that fits. Without a workspace connection, the
-route comes from published availability: `service_name` through Unity Gateway
-first, then `endpoint_name`. `recordRoute`/`record_route` and
-`endpointRoute`/`endpoint_route` expose the same rules for one record or one
-workspace endpoint.
-
 ### Model tiers and selection
 
 Schema v19 added four overlapping **model tiers**, task-pattern guidance

@@ -29,6 +29,7 @@ from .effective import (
     EffectiveEndpoint,
     EffectiveModelCatalog,
     FieldOrigin,
+    LinkedModelService,
     MatchedPublicIdentity,
     WorkspaceRefresh,
     WorkspaceRefreshStatus,
@@ -47,7 +48,6 @@ from .search import (
     CatalogSearchResult,
     CatalogSearchScores,
 )
-from .routes import InvocationRoute, InvocationVia, endpoint_route, record_route
 from .serving_endpoints import (
     IdentityCandidate,
     WorkspaceEndpointCapabilities,
@@ -90,6 +90,7 @@ __all__ = [
     "EffectiveModelCatalog",
     "FieldOrigin",
     "IdentityCandidate",
+    "LinkedModelService",
     "MatchedPublicIdentity",
     "ModelCatalog",
     "ModelCatalogClient",
@@ -115,10 +116,7 @@ __all__ = [
     "WorkspaceModelProfile",
     "WorkspaceOptions",
     "WorkspaceRefresh",
-    "InvocationRoute",
-    "InvocationVia",
-    "endpoint_route",
-    "record_route",
+
     "WorkspaceRefreshStatus",
     "create_model_catalog_client",
 ]

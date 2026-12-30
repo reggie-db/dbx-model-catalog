@@ -146,6 +146,7 @@ export type {
   IdentityCandidate,
   Latency,
   Limits,
+  LinkedModelService,
   MatchedPublicIdentity,
   Modalities,
   ModelCatalog,
@@ -182,9 +183,6 @@ export type {
   WorkspaceModelProfile,
   WorkspaceRefresh,
   WorkspaceRefreshStatus,
-  InvocationRoute,
-  InvocationRouteOptions,
-  InvocationVia,
 } from "./browser.js";
 export {
   CatalogIdentityIndex,
@@ -220,9 +218,6 @@ export {
   catalogRecords,
   buildSelectionFeed,
   createModelCatalogIndex,
-  effectiveRoute,
-  endpointRoute,
-  recordRoute,
   enrichLiveModels,
   parseCatalogModelRecord,
   parseCatalogSearchIndex,

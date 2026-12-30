@@ -1,5 +1,5 @@
 {
-  "description": "Unity Gateway model services merged with serving endpoints for the same model. Each overlay field takes the model service value first, then the serving endpoint value, then the public record: the service's function calling wins, the endpoint fills the display name and description the service lacks. Unmatched peers merge through a shared identity, an embedding service gets its own invocable record, and a service with no mapped API type is listed without a record. A serving endpoint the documentation makes gateway-only (databricks-gpt-6-1-sol) is dropped and its model service is the invocable entry. Routes prefer the model service and its supported API types.",
+  "description": "Unity Gateway model services merged with serving endpoints for the same model. Each overlay field takes the model service value first, then the serving endpoint value, then the public record: the service's function calling wins, the endpoint fills the display name and description the service lacks. Unmatched peers merge through a shared identity, an embedding service gets its own invocable record, and a service with no mapped API type is listed without a record. A serving endpoint the documentation makes gateway-only (databricks-gpt-6-1-sol) is dropped and its model service is the invocable entry. Each matched serving endpoint links model_service to the listed model service for the same record, including databricks-meta-llama-3-3-70b-instruct, whose served entity is the legacy name system.ai.llama_v3_3_70b_instruct that matches no record.",
   "refresh": {
     "status": "current",
     "workspace": "id:1234567890123456",
@@ -32,34 +32,7 @@
     "databricks-private-new",
     "system.ai.decision-only",
     "databricks-gpt-6-1-sol",
-    "system.ai.gpt-6-1-sol"
-  ],
-  "routes": [
-    {
-      "identity": "databricks-gpt-6-1-sol"
-    },
-    {
-      "identity": "system.ai.gpt-6-1-sol",
-      "api_type": "openai/v1/responses"
-    },
-    {
-      "identity": "system.ai.gpt-6-1-sol",
-      "api_type": "anthropic/v1/messages"
-    },
-    {
-      "identity": "databricks-claude-sonnet-4-5"
-    },
-    {
-      "identity": "databricks-private-new"
-    },
-    {
-      "identity": "system.ai.gte-large-en"
-    },
-    {
-      "identity": "system.ai.decision-only"
-    },
-    {
-      "identity": "databricks-meta-llama-3-3-70b-instruct"
-    }
+    "system.ai.gpt-6-1-sol",
+    "system.ai.llama_v3_3_70b_instruct"
   ]
 }

@@ -131,8 +131,7 @@ def test_public_names_are_deliberate() -> None:
         "EffectiveModelCatalog",
         "FieldOrigin",
         "IdentityCandidate",
-        "InvocationRoute",
-        "InvocationVia",
+        "LinkedModelService",
         "MatchedPublicIdentity",
         "ModelCatalog",
         "ModelCatalogClient",
@@ -166,8 +165,6 @@ def test_public_names_are_deliberate() -> None:
         "WorkspaceRefresh",
         "WorkspaceRefreshStatus",
         "create_model_catalog_client",
-        "endpoint_route",
-        "record_route",
     ]
     # Nothing but the public names and submodules is in the package namespace.
     public = {

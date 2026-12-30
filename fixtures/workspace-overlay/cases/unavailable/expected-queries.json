@@ -9,6 +9,5 @@
   "resolve": {
     "databricks-gpt-5-2": "databricks-gpt-5-2"
   },
-  "accessible": [],
-  "routes": []
+  "accessible": []
 }

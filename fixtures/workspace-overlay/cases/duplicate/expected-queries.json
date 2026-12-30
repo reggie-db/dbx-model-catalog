@@ -28,6 +28,5 @@
   "accessible": [
     "claude-sonnet-pt",
     "databricks-claude-sonnet-4-5"
-  ],
-  "routes": []
+  ]
 }

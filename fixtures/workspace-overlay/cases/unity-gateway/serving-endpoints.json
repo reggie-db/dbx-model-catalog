@@ -67,6 +67,26 @@
       },
       "task": "llm/v1/chat",
       "tags": []
+    },
+    {
+      "name": "databricks-meta-llama-3-3-70b-instruct",
+      "state": {
+        "ready": "READY"
+      },
+      "config": {
+        "served_entities": [
+          {
+            "name": "databricks-meta-llama-3-3-70b-instruct",
+            "entity_name": "system.ai.llama_v3_3_70b_instruct",
+            "foundation_model": {
+              "name": "system.ai.llama_v3_3_70b_instruct",
+              "display_name": "Meta Llama 3.3 70B Instruct"
+            }
+          }
+        ]
+      },
+      "task": "llm/v1/chat",
+      "tags": []
     }
   ],
   "model_services": [
@@ -147,6 +167,31 @@
       ],
       "config": {
         "routing": {}
+      }
+    },
+    {
+      "name": "model-services/system.ai.meta-llama-3-3-70b-instruct",
+      "capabilities": {
+        "function_calling": true,
+        "image_input": false,
+        "reasoning": false
+      },
+      "supported_api_types": [
+        "mlflow/v1/chat/completions"
+      ],
+      "config": {
+        "routing": {
+          "destinations": [
+            {
+              "name": "system.ai.llama_v3_3_70b_instruct",
+              "destination_type": "DESTINATION_TYPE_PAY_PER_TOKEN_FOUNDATION_MODEL",
+              "traffic_percentage": 100,
+              "pay_per_token_config": {
+                "model": "models/system.ai.llama_v3_3_70b_instruct"
+              }
+            }
+          ]
+        }
       }
     }
   ]

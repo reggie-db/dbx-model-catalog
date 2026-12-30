@@ -55,8 +55,7 @@ duet(
   (implementation, language) => {
     describe.skipIf(!connection)(`live workspace (${language})`, () => {
       it("lists serving endpoints and Unity Gateway model services and merges them", async () => {
-        const identities = ["databricks-gemini-4-neon", "databricks-claude-sonnet-4-6"];
-        const { status, error, endpoints, routes } = await implementation.inventory(catalog, searchIndex, connection!, identities);
+        const { status, error, endpoints } = await implementation.inventory(catalog, searchIndex, connection!);
         assert.equal(status, "current", error ?? undefined);
         const services = endpoints.filter(endpoint => endpoint.kind === "model_service");
         assert.ok(endpoints.some(endpoint => endpoint.kind === "serving_endpoint"), "no serving endpoints listed");
@@ -80,24 +79,34 @@ duet(
           }
         }
 
+        // Each matched serving endpoint links the listed model service for the same record, including
+        // endpoints whose served entity is a legacy name Unity Gateway doesn't list.
+        for (const endpoint of endpoints.filter(item => item.kind === "serving_endpoint")) {
+          const peers = services.filter(service => endpoint.match !== null && service.match === endpoint.match);
+          if (!peers.length) {
+            assert.equal(endpoint.model_service, null, endpoint.name);
+            continue;
+          }
+          assert.ok(peers.some(service => service.name === endpoint.model_service), `${endpoint.name} -> ${endpoint.model_service}`);
+        }
+        const linked = new Map(endpoints.map(endpoint => [endpoint.name, endpoint.model_service]));
+        for (const [endpoint, service] of [
+          ["databricks-meta-llama-3-3-70b-instruct", "system.ai.meta-llama-3-3-70b-instruct"],
+          ["databricks-bge-large-en", "system.ai.bge-large-en"],
+        ]) {
+          if (linked.has(endpoint) && listed.has(service!)) assert.equal(linked.get(endpoint), service, endpoint);
+        }
+
         // A model service's explicit function calling wins over its serving endpoint's for the same model.
         for (const endpoint of endpoints.filter(item => item.kind === "serving_endpoint" && item.match)) {
           const service = services.find(item => item.match === endpoint.match && item.function_calling !== null);
           if (service) assert.equal(endpoint.tools, service.function_calling, endpoint.name);
         }
 
-        // A gateway-only model routes through its listed Unity Gateway model service.
-        const neon = routes["databricks-gemini-4-neon"];
-        if (listed.has("system.ai.gemini-4-neon")) {
-          assert.equal(neon?.via, "unity_gateway");
-          assert.equal(neon?.name, "system.ai.gemini-4-neon");
-          assert.ok(neon?.path.startsWith("/ai-gateway/"));
-        }
-        sameAcrossLanguages(language, "live routes", routes);
         sameAcrossLanguages(
           language,
           "live inventory",
-          endpoints.map(endpoint => [endpoint.name, endpoint.kind, endpoint.match, endpoint.tools]),
+          endpoints.map(endpoint => [endpoint.name, endpoint.kind, endpoint.match, endpoint.tools, endpoint.model_service]),
         );
       });
     });

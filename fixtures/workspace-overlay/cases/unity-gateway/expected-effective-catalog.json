@@ -1,5 +1,5 @@
 {
-  "contract_version": 3,
+  "contract_version": 4,
   "catalog": {
     "schema_version": 16,
     "updated_at": "2026-12-03T18:16:40.015612Z",
@@ -876,7 +876,8 @@
         "description": "Meta-Llama-3.3-70B-Instruct is a state-of-the-art large language model with a context of 128,000 tokens that was built and trained by Meta. The model supports multiple languages and is optimized for dialogue use cases. Learn more about the Meta Llama 3.3. AI models can make mistakes, misunderstand intent, and hallucinate or give incorrect answers. Databricks recommends customers evaluate their models to ensure they're operating as intended.",
         "aliases": [
           "system.ai.meta-llama-3-3-70b-instruct",
-          "meta/llama-3.3-70b-instruct"
+          "meta/llama-3.3-70b-instruct",
+          "system.ai.llama_v3_3_70b_instruct"
         ],
         "type": "chat",
         "family": "llama",
@@ -984,12 +985,6 @@
           }
         },
         "sources": {
-          "name": [
-            {
-              "label": "Databricks documentation",
-              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
-            }
-          ],
           "description": [
             {
               "label": "Databricks documentation",
@@ -2462,6 +2457,249 @@
         "rankings": [],
         "benchmarks": []
       },
+      "system.ai.meta-llama-3-3-70b-instruct": {
+        "name": "Meta Llama 3.3 70B Instruct",
+        "description": "Meta-Llama-3.3-70B-Instruct is a state-of-the-art large language model with a context of 128,000 tokens that was built and trained by Meta. The model supports multiple languages and is optimized for dialogue use cases. Learn more about the Meta Llama 3.3. AI models can make mistakes, misunderstand intent, and hallucinate or give incorrect answers. Databricks recommends customers evaluate their models to ensure they're operating as intended.",
+        "aliases": [],
+        "type": "chat",
+        "family": "llama",
+        "publisher": "Meta",
+        "open_weights": true,
+        "status": "active",
+        "release_date": "2024-12-06",
+        "last_updated": "2024-12-06",
+        "knowledge_cutoff": "2023-12-01",
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "capabilities": {
+          "attachments": false,
+          "tools": true,
+          "structured_output": true,
+          "temperature": true,
+          "responses": false,
+          "apply_patch": false,
+          "web_search": false
+        },
+        "limits": {
+          "context": 128000,
+          "output": 8192
+        },
+        "rate_limits": {
+          "input_tokens_per_minute": 1000000,
+          "output_tokens_per_minute": 100000,
+          "queries_per_hour": 360000
+        },
+        "tasks": [],
+        "use_cases": [
+          "chat",
+          "tool use",
+          "agentic workflows"
+        ],
+        "availability": {
+          "aws": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ],
+            "endpoint_name": "databricks-meta-llama-3-3-70b-instruct"
+          },
+          "azure": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ],
+            "endpoint_name": "databricks-meta-llama-3-3-70b-instruct"
+          },
+          "gcp": {
+            "status": "active",
+            "serving_modes": [
+              "pay_per_token"
+            ],
+            "endpoint_name": "databricks-meta-llama-3-3-70b-instruct"
+          }
+        },
+        "price": {
+          "aws": {
+            "DBU": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "input": 7.143,
+                "output": 21.429,
+                "priority_pay_per_token_input": 12.5,
+                "priority_pay_per_token_output": 37.5
+              }
+            },
+            "USD": {
+              "unit": "per_million_tokens",
+              "rates": {
+                "input": 0.5,
+                "output": 1.5,
+                "priority_pay_per_token_input": 0.875,
+                "priority_pay_per_token_output": 2.625
+              }
+            }
+          }
+        },
+        "average_price": {
+          "DBU": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "input": 7.143,
+              "output": 21.429,
+              "priority_pay_per_token_input": 12.5,
+              "priority_pay_per_token_output": 37.5
+            }
+          },
+          "USD": {
+            "unit": "per_million_tokens",
+            "rates": {
+              "input": 0.5,
+              "output": 1.5,
+              "priority_pay_per_token_input": 0.875,
+              "priority_pay_per_token_output": 2.625
+            }
+          }
+        },
+        "sources": {
+          "description": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
+            }
+          ],
+          "aliases": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
+            }
+          ],
+          "family": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/meta/llama-3.3-70b-instruct"
+            }
+          ],
+          "publisher": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
+            }
+          ],
+          "modalities": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
+            }
+          ],
+          "capabilities": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/meta/llama-3.3-70b-instruct"
+            }
+          ],
+          "open_weights": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/meta/llama-3.3-70b-instruct"
+            }
+          ],
+          "release_date": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/meta/llama-3.3-70b-instruct"
+            }
+          ],
+          "last_updated": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/meta/llama-3.3-70b-instruct"
+            }
+          ],
+          "limits.context": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
+            }
+          ],
+          "limits": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
+            }
+          ],
+          "limits.output": [
+            {
+              "label": "Databricks output-token limit documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits#maximum-output-tokens-for-open-models"
+            }
+          ],
+          "knowledge_cutoff": [
+            {
+              "label": "models.dev",
+              "url": "https://models.dev/models/meta/llama-3.3-70b-instruct"
+            }
+          ],
+          "rate_limits": [
+            {
+              "label": "Databricks rate-limit documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits"
+            }
+          ],
+          "availability": [
+            {
+              "label": "Databricks documentation",
+              "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
+            }
+          ]
+        },
+        "notices": [
+          {
+            "kind": "important",
+            "text": "Starting December 11, 2024, Meta-Llama-3.3-70B-Instruct replaces support for Meta-Llama-3.1-70B-Instruct in Foundation Model APIs pay-per-token endpoints. See Applicable model terms for the LLama 3.3 Community License and Acceptable Use Policy.",
+            "sources": [
+              {
+                "label": "Databricks documentation",
+                "url": "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models#meta-llama-33-70b-instruct"
+              },
+              {
+                "label": "Applicable model terms",
+                "url": "https://docs.databricks.com/aws/en/machine-learning/model-serving/acceptable-use-models"
+              }
+            ]
+          }
+        ],
+        "rankings": [
+          {
+            "domain": "text_style_control",
+            "category": "overall",
+            "rank": 274,
+            "published_at": "2026-11-22",
+            "sources": [
+              {
+                "label": "LM Arena",
+                "url": "https://arena.ai/leaderboard"
+              },
+              {
+                "label": "LM Arena dataset",
+                "url": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/blob/main/text_style_control/latest-00000-of-00001.parquet?sql_row=273"
+              }
+            ],
+            "metric": "rating",
+            "rating": 1318.1408166631147,
+            "lower": 1314.6276178961875,
+            "upper": 1321.654015430042,
+            "variance": 3.2129891668885993,
+            "votes": 54472
+          }
+        ],
+        "benchmarks": []
+      },
       "system.ai.private-new": {
         "name": "Private New",
         "description": "Private model description from Unity Gateway.",
@@ -2539,10 +2777,63 @@
         "kind": "endpoint_name",
         "value": "databricks-claude-sonnet-4-5"
       },
+      "model_service": {
+        "name": "system.ai.claude-sonnet-4-5",
+        "api_types": [
+          "mlflow/v1/chat/completions",
+          "anthropic/v1/messages",
+          "mlflow/v1/responses"
+        ]
+      },
       "fields": {
         "capabilities.tools": "workspace",
         "description": "workspace",
         "family": "workspace",
+        "name": "workspace"
+      }
+    },
+    "databricks-meta-llama-3-3-70b-instruct": {
+      "name": "databricks-meta-llama-3-3-70b-instruct",
+      "kind": "serving_endpoint",
+      "display_name": "Meta Llama 3.3 70B Instruct",
+      "task": "llm/v1/chat",
+      "type": "chat",
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "state": "READY",
+      "source": "foundation",
+      "capabilities": {},
+      "identities": [
+        {
+          "kind": "endpoint_name",
+          "value": "databricks-meta-llama-3-3-70b-instruct"
+        },
+        {
+          "kind": "model_service",
+          "value": "system.ai.llama_v3_3_70b_instruct"
+        }
+      ],
+      "match": {
+        "id": "databricks-meta-llama-3-3-70b-instruct",
+        "kind": "endpoint_name",
+        "value": "databricks-meta-llama-3-3-70b-instruct"
+      },
+      "model_service": {
+        "name": "system.ai.meta-llama-3-3-70b-instruct",
+        "api_types": [
+          "mlflow/v1/chat/completions"
+        ]
+      },
+      "fields": {
+        "capabilities.tools": "workspace",
+        "description": "public",
+        "family": "public",
         "name": "workspace"
       }
     },
@@ -2724,6 +3015,49 @@
         "description": "public",
         "family": "public",
         "name": "public"
+      }
+    },
+    "system.ai.meta-llama-3-3-70b-instruct": {
+      "name": "system.ai.meta-llama-3-3-70b-instruct",
+      "kind": "model_service",
+      "type": "chat",
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "source": "foundation",
+      "capabilities": {
+        "function_calling": true,
+        "image_input": false,
+        "reasoning": false
+      },
+      "identities": [
+        {
+          "kind": "model_service",
+          "value": "system.ai.meta-llama-3-3-70b-instruct"
+        },
+        {
+          "kind": "model_service",
+          "value": "system.ai.llama_v3_3_70b_instruct"
+        }
+      ],
+      "api_types": [
+        "mlflow/v1/chat/completions"
+      ],
+      "match": {
+        "id": "databricks-meta-llama-3-3-70b-instruct",
+        "kind": "model_service",
+        "value": "system.ai.meta-llama-3-3-70b-instruct"
+      },
+      "fields": {
+        "capabilities.tools": "workspace",
+        "description": "public",
+        "family": "public",
+        "name": "workspace"
       }
     },
     "system.ai.private-new": {

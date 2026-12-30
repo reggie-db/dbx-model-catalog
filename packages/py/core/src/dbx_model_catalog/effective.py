@@ -92,10 +92,28 @@ class MatchedPublicIdentity(BaseModel):
     value: str = Field(min_length=1, description="Endpoint identity that matched exactly.")
 
 
+class LinkedModelService(BaseModel):
+    """Listed Unity Gateway model service that serves the same public record as a serving endpoint."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, description="Model service name, as listed in effective endpoints.")
+    api_types: list[str] | None = Field(
+        default=None, description="The model service's supported Unity Gateway API types."
+    )
+
+
 class EffectiveEndpoint(WorkspaceEndpoint):
     """Accessible endpoint: normalized live metadata, public match, and field provenance."""
 
     match: MatchedPublicIdentity | None = None
+    model_service: LinkedModelService | None = Field(
+        default=None,
+        description=(
+            "Serving endpoints only: the listed model service matched to the same public "
+            "record. Absent for model services and when no listed service matches."
+        ),
+    )
     fields: dict[str, FieldOrigin] = Field(
         description=(
             "Origin of each overlay or placeholder field (dotted path). Matched "
@@ -166,6 +184,9 @@ def build_effective_catalog(
     * The record id is always the endpoint name. Public order is kept, an endpoint
       named like a public id replaces that record in place, and other endpoint
       records follow sorted by name. Public records stay without access claims.
+    * A matched serving endpoint links ``model_service`` to the listed model
+      service matched to the same public record: one named like the record (its
+      id or an alias) first, then by name. Linking never uses names alone.
     * Endpoint identity candidates other than the name become aliases only when
       the public identity index does not resolve them and no public record or
       earlier endpoint already claims them (case-insensitive).
@@ -215,6 +236,7 @@ def build_effective_catalog(
             **endpoint.model_dump(), match=match, fields=fields
         )
 
+    _link_model_services(overlays, public)
     models: dict[str, CatalogModel] = {
         model_id: endpoint_models.get(model_id, model)
         for model_id, model in public.models.items()
@@ -300,6 +322,24 @@ def _match(
                     id=resolved.record.id, kind=candidate.kind, value=candidate.value
                 )
     return match
+
+
+def _link_model_services(overlays: dict[str, EffectiveEndpoint], public: ModelCatalog) -> None:
+    """Set ``model_service`` on each matched serving endpoint; see ``build_effective_catalog``."""
+    services: dict[str, list[EffectiveEndpoint]] = {}
+    for endpoint in overlays.values():
+        if endpoint.kind == "model_service" and endpoint.match is not None:
+            services.setdefault(endpoint.match.id, []).append(endpoint)
+    for endpoint in overlays.values():
+        if endpoint.kind != "serving_endpoint" or endpoint.match is None:
+            continue
+        candidates = services.get(endpoint.match.id)
+        if not candidates:
+            continue
+        record = public.models[endpoint.match.id]
+        names = {value.lower() for value in (endpoint.match.id, *record.aliases)}
+        service = min(candidates, key=lambda item: (item.name.lower() not in names, item.name))
+        endpoint.model_service = LinkedModelService(name=service.name, api_types=service.api_types)
 
 
 def _gateway_only(endpoint: WorkspaceEndpoint, public: ModelCatalog, index: CatalogIdentityIndex) -> bool:
@@ -443,6 +483,7 @@ __all__ = [
     "EffectiveEndpoint",
     "EffectiveModelCatalog",
     "FieldOrigin",
+    "LinkedModelService",
     "MatchedPublicIdentity",
     "WorkspaceRefresh",
     "WorkspaceRefreshStatus",

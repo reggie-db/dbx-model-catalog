@@ -10,7 +10,7 @@ import { WORKSPACE_OVERLAY_RULES } from "./_generated/workspace-rules.js";
 import { parseModelService, parseServingEndpoint, parseServingEndpointsResponse } from "./validation.js";
 
 /** Catalog-owned normalized Serving Endpoints record; absent values stay absent (unknown). */
-export type WorkspaceEndpoint = Omit<EffectiveEndpoint, "match" | "fields">;
+export type WorkspaceEndpoint = Omit<EffectiveEndpoint, "match" | "fields" | "model_service">;
 
 const RULES = WORKSPACE_OVERLAY_RULES;
 const MODEL_SERVICE_KINDS: ReadonlySet<string> = new Set(["served_entity", "foundation_model"]);

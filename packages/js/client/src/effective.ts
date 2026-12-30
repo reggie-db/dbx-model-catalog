@@ -44,6 +44,9 @@ type Json = Record<string, unknown>;
  *   listed in `endpoints` only, with no field origins, because any type would be invented.
  * - The record id is the endpoint name. Public order is kept, an endpoint named like a public id
  *   replaces it in place, and other endpoint records follow sorted by name.
+ * - A matched serving endpoint links `model_service` to the listed model service matched to the
+ *   same public record: one named like the record (its id or an alias) first, then by name.
+ *   Linking never uses names alone.
  * - Endpoint identities other than the name become aliases only when the public index does not
  *   resolve them and no public record or earlier endpoint already claims them.
  */
@@ -88,6 +91,7 @@ export function buildEffectiveCatalog(
     overlays[name] = { ...structuredClone(endpoint), ...(match ? { match } : {}), fields };
   }
 
+  linkModelServices(overlays, publicCatalog);
   if (!endpointModels.size) {
     return { contract_version: EFFECTIVE_CATALOG_CONTRACT_VERSION, catalog: publicCatalog, workspace: refreshState(workspace), endpoints: overlays };
   }
@@ -150,6 +154,26 @@ function matchEndpoint(endpoint: WorkspaceEndpoint, index: CatalogIdentityIndex)
     }
   }
   return match;
+}
+
+/** Set `model_service` on each matched serving endpoint; see `buildEffectiveCatalog`. */
+function linkModelServices(overlays: Record<string, EffectiveEndpoint>, publicCatalog: ModelCatalog): void {
+  const services = new Map<string, EffectiveEndpoint[]>();
+  for (const endpoint of Object.values(overlays)) {
+    if (endpoint.kind !== "model_service" || !endpoint.match) continue;
+    if (!services.has(endpoint.match.id)) services.set(endpoint.match.id, []);
+    services.get(endpoint.match.id)!.push(endpoint);
+  }
+  for (const endpoint of Object.values(overlays)) {
+    if (endpoint.kind !== "serving_endpoint" || !endpoint.match) continue;
+    const candidates = services.get(endpoint.match.id);
+    if (!candidates?.length) continue;
+    const record = publicCatalog.models[endpoint.match.id]!;
+    const names = new Set([endpoint.match.id, ...record.aliases].map(value => value.toLowerCase()));
+    const rank = (item: EffectiveEndpoint) => (names.has(item.name.toLowerCase()) ? 0 : 1);
+    const [service] = [...candidates].sort((left, right) => rank(left) - rank(right) || compareCodePoints(left.name, right.name));
+    endpoint.model_service = { name: service!.name, ...(service!.api_types ? { api_types: [...service!.api_types] } : {}) };
+  }
 }
 
 /** True for a serving endpoint the documentation makes unusable; see `buildEffectiveCatalog`. */

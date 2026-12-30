@@ -40,6 +40,5 @@
     "databricks-claude-sonnet-4-5",
     "databricks-gemini-3-pro-image",
     "databricks-gte-large-en"
-  ],
-  "routes": []
+  ]
 }

@@ -8,7 +8,6 @@ import type {
   WorkspaceRefresh,
 } from "./_generated/schemas.js";
 import type { CatalogIdentityMatch } from "./catalog-index.js";
-import type { InvocationRoute, InvocationRouteOptions } from "./routes.js";
 import type { CatalogSearchMatch } from "./search.js";
 
 /** Where a client's public catalog came from. */
@@ -44,12 +43,6 @@ export interface ModelCatalogClient extends AsyncDisposable {
   workspaceStatus(): Promise<WorkspaceRefresh>;
   /** True when the connected workspace listed `id` as an invocable endpoint. */
   isAccessible(id: string): Promise<boolean>;
-  /**
-   * Where to send a request for the model `identity` resolves to: the workspace's endpoints for it
-   * (Unity Gateway model services first) when a workspace inventory applies, else published
-   * availability (Unity Gateway `service_name` first, then `endpoint_name`).
-   */
-  invocationRoute(identity: string, options?: InvocationRouteOptions): Promise<InvocationRoute | undefined>;
   /** Refresh this workspace and principal's overlay now; failures are reported, not thrown. */
   refreshWorkspace(): Promise<WorkspaceRefresh>;
   /** Drop this workspace and principal's cached overlay, or every cached overlay with `all`. */

@@ -36,6 +36,5 @@
   "accessible": [
     "llama-pt",
     "support-agent"
-  ],
-  "routes": []
+  ]
 }

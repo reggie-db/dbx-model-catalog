@@ -1828,6 +1828,18 @@
             ],
             "default": null
           },
+          "model_service": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinkedModelService"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Serving endpoints only: the listed model service matched to the same public record. Absent for model services and when no listed service matches."
+          },
           "fields": {
             "additionalProperties": {
               "$ref": "#/components/schemas/FieldOrigin"
@@ -2437,6 +2449,39 @@
           }
         },
         "title": "Limits",
+        "type": "object"
+      },
+      "LinkedModelService": {
+        "additionalProperties": false,
+        "description": "Listed Unity Gateway model service that serves the same public record as a serving endpoint.",
+        "properties": {
+          "name": {
+            "description": "Model service name, as listed in effective endpoints.",
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "api_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The model service's supported Unity Gateway API types.",
+            "title": "Api Types"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "LinkedModelService",
         "type": "object"
       },
       "ListModelsRequest": {

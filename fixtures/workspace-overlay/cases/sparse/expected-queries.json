@@ -21,6 +21,5 @@
   "resolve": {
     "mystery-endpoint": null
   },
-  "accessible": [],
-  "routes": []
+  "accessible": []
 }

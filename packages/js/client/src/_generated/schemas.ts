@@ -202,6 +202,8 @@ export interface EffectiveEndpoint {
   /** Unity Gateway API types a model service supports, such as mlflow/v1/responses. */
   api_types?: Array<string> | null;
   match?: MatchedPublicIdentity | null;
+  /** Serving endpoints only: the listed model service matched to the same public record. Absent for model services and when no listed service matches. */
+  model_service?: LinkedModelService | null;
   /** Origin of each overlay or placeholder field (dotted path). Matched records inherit every unlisted field from the public record, attributed by the record's sources; placeholder values are schema-required, not facts. */
   fields: Record<string, FieldOrigin>;
 }
@@ -320,6 +322,14 @@ export interface Limits {
   context?: number | null;
   input?: number | null;
   output?: number | null;
+}
+
+/** Listed Unity Gateway model service that serves the same public record as a serving endpoint. */
+export interface LinkedModelService {
+  /** Model service name, as listed in effective endpoints. */
+  name: string;
+  /** The model service's supported Unity Gateway API types. */
+  api_types?: Array<string> | null;
 }
 
 export interface ListModelsRequest {
