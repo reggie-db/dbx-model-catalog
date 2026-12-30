@@ -9,8 +9,8 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, confloat, conint, constr, create_model
 
 
-MODEL_CATALOG_SCHEMA_VERSION = 21
-ModelCatalogSchemaVersion = Literal[16, 18, 19, 20, 21]
+MODEL_CATALOG_SCHEMA_VERSION = 22
+ModelCatalogSchemaVersion = Literal[16, 18, 19, 20, 21, 22]
 
 
 class Type(StrEnum):
@@ -195,6 +195,16 @@ class Budget(BaseModel):
     """
 
 
+class ReasoningMode(StrEnum):
+    """
+    Documented way to control reasoning in a request.
+    """
+
+    adaptive = 'adaptive'
+    budget = 'budget'
+    effort = 'effort'
+
+
 class Reasoning1(BaseModel):
     """
     Reasoning support and controls when known.
@@ -227,6 +237,13 @@ class Reasoning1(BaseModel):
     """
     Combined Databricks description of reasoning behavior.
     """
+    mode: ReasoningMode | None = None
+    """
+    Documented reasoning control. adaptive: Anthropic thinking.type adaptive with output_config.effort
+    (thinking.type enabled with budget_tokens is rejected or deprecated). budget: thinking.type enabled
+    with budget_tokens. effort: an effort parameter such as reasoning_effort, reasoning.effort, or
+    output_config.effort, with no thinking object. Absent when no documentation states it.
+    """
 
 
 class Capabilities(BaseModel):
@@ -244,6 +261,11 @@ class Capabilities(BaseModel):
     tools: bool | None = None
     """
     Whether the model supports tool or function calling.
+    """
+    forced_tool_choice: bool | None = None
+    """
+    Whether a request can force a tool call (tool_choice required, any, or a named tool). False when
+    documentation states forcing is rejected; absent when no documentation states it.
     """
     structured_output: bool | None = None
     """

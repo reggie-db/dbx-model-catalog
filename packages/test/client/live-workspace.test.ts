@@ -90,11 +90,12 @@ duet(
           assert.ok(peers.some(service => service.name === endpoint.model_service), `${endpoint.name} -> ${endpoint.model_service}`);
         }
         const linked = new Map(endpoints.map(endpoint => [endpoint.name, endpoint.model_service]));
-        for (const [endpoint, service] of [
+        const legacy: [string, string][] = [
           ["databricks-meta-llama-3-3-70b-instruct", "system.ai.meta-llama-3-3-70b-instruct"],
           ["databricks-bge-large-en", "system.ai.bge-large-en"],
-        ]) {
-          if (linked.has(endpoint) && listed.has(service!)) assert.equal(linked.get(endpoint), service, endpoint);
+        ];
+        for (const [endpoint, service] of legacy) {
+          if (linked.has(endpoint) && listed.has(service)) assert.equal(linked.get(endpoint), service, endpoint);
         }
 
         // A model service's explicit function calling wins over its serving endpoint's for the same model.

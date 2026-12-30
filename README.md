@@ -275,9 +275,9 @@ options: [Node](packages/js/client/README.md) and
 Download the JSON catalog or the SQLite database directly:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v21/catalog.json \
+curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v22/catalog.json \
   -o catalog.json
-curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v21/catalog.sqlite \
+curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v22/catalog.sqlite \
   -o catalog.sqlite
 sqlite3 catalog.sqlite "SELECT id, name FROM models WHERE status = 'active' ORDER BY name"
 ```
@@ -302,7 +302,7 @@ Run the published static explorer image:
 docker run --rm -p 8080:8080 ghcr.io/reggie-db/dbx-model-catalog:latest
 ```
 
-Open <http://localhost:8080>. The browser fetches the schema-v21 catalog and
+Open <http://localhost:8080>. The browser fetches the schema-v22 catalog and
 search index from the repository's `main` branch at runtime. See
 [Catalog explorer and WebSocket server](#catalog-explorer-and-websocket-server)
 for the local server and container options.
@@ -326,7 +326,7 @@ flowchart LR
     openrouter["OpenRouter metadata and optional Data API"]
   end
   public --> action["refresh-catalog.yml scheduled GitHub Action, no workspace credentials"]
-  action --> artifacts["Schema v21 catalog.json, search-index.json, and catalog.sqlite on main"]
+  action --> artifacts["Schema v22 catalog.json, search-index.json, and catalog.sqlite on main"]
   artifacts --> download["Client download: Node, Python, or explorer"]
   download --> baseline["Public catalog"]
   endpoints["Your workspace: GET /api/2.0/serving-endpoints"] -->|"optional modelServingClient"| overlay["Workspace overlay, cached per workspace and principal"]
@@ -344,10 +344,10 @@ latest publication.
 | Artifact                 | URL                                                                                                              |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | Schema registry          | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/index.json>           |
-| Schema v21 JSON          | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v21/catalog.json>     |
-| Schema v21 search index  | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v21/search-index.json> |
-| Schema v21 SQLite        | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v21/catalog.sqlite>   |
-| Schema v21 selection     | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v21/selection.json> |
+| Schema v22 JSON          | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v22/catalog.json>     |
+| Schema v22 search index  | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v22/search-index.json> |
+| Schema v22 SQLite        | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v22/catalog.sqlite>   |
+| Schema v22 selection     | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v22/selection.json> |
 | Latest JSON alias        | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog.json>                 |
 
 Raw GitHub URLs don't require GitHub API authentication. The catalog has this
@@ -513,7 +513,7 @@ client also caches the published catalog download for one hour.
 
 ## Effective catalog contract
 
-`catalog()` returns the merged schema-v21 `ModelCatalog`, keyed by invocable
+`catalog()` returns the merged schema-v22 `ModelCatalog`, keyed by invocable
 endpoint name for workspace records. `effectiveCatalog()` (Node) and
 `effective_catalog()` (Python) return the runtime envelope. These types are not
 part of the published artifacts.
@@ -704,14 +704,51 @@ name is dropped, and the workspace's Unity Gateway model service is the
 invocable entry. Endpoints that serve the model under another name, such as a
 provisioned-throughput endpoint, are kept.
 
+### Serving endpoint to model service links
+
+In the effective catalog, each matched `serving_endpoint` entry can carry
+`model_service: { name, api_types }`: the listed Unity Gateway model service
+matched to the same public record, with that service's supported API types. The
+link uses the matched record id, never names alone, so a serving endpoint whose
+served entity is a legacy name (for example `databricks-meta-llama-3-3-70b-instruct`
+serving `system.ai.llama_v3_3_70b_instruct`) still links to
+`system.ai.meta-llama-3-3-70b-instruct`. The field is absent on model-service
+entries and when no listed service matches.
+
+### Documented request limits
+
+Two capability fields state request limits before a request is sent. Each
+value comes only from documentation that states it, with provenance under
+`sources["capabilities.forced_tool_choice"]` and
+`sources["capabilities.reasoning.mode"]`. Each field is absent when no source
+states it.
+
+- `capabilities.forced_tool_choice`: whether a request can force a tool call
+  (`tool_choice` `required`, `any`, or a named tool). It is `false` when a
+  Databricks page says forcing is rejected, or when the provider documents
+  that forced tool calls fail while thinking is on (Anthropic's extended
+  thinking documentation) and Databricks documents that the model's thinking
+  can't be disabled. Otherwise it comes from modelparams.dev `tool_choice`
+  values.
+- `capabilities.reasoning.mode`: `adaptive` (Anthropic `thinking.type: adaptive`
+  with `output_config.effort`; enabled thinking with `budget_tokens` is rejected
+  or deprecated), `budget` (`thinking.type: enabled` with `budget_tokens`), or
+  `effort` (an effort parameter such as `reasoning_effort`, with no thinking
+  object). It comes from the Databricks "Query reasoning models" table, then
+  the supported-models text, then unambiguous modelparams.dev `thinking.type`
+  values.
+
 ### Model tiers and selection
 
 Schema v19 added four overlapping **model tiers**, task-pattern guidance
 and a versioned `selection.json` feed. Schema v20 added a
 `unity_gateway` availability field; schema v21 replaces it by publishing no
 `endpoint_name` for gateway-only deployments (see
-[Unity Gateway access](#unity-gateway-access)). Schema v15 through v20 artifacts
-remain unchanged.
+[Unity Gateway access](#unity-gateway-access)). Schema v22 adds
+`capabilities.forced_tool_choice` and `capabilities.reasoning.mode` (see
+[Documented request limits](#documented-request-limits)). Schema v15 through
+v21 artifacts remain unchanged. The catalog no longer computes invocation
+routes; callers such as dbx-tools choose routes from these facts.
 Filter with `tier`; memberships are published in `tiers`.
 
 | Tier | Choose it for | Reproducible membership |

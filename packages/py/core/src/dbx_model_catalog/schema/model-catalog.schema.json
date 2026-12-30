@@ -241,6 +241,18 @@
           "default": null,
           "title": "Tools"
         },
+        "forced_tool_choice": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Forced Tool Choice"
+        },
         "structured_output": {
           "anyOf": [
             {
@@ -1574,6 +1586,17 @@
           ],
           "default": null,
           "title": "Description"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/dbx_model_catalog__models__ReasoningMode__1"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -1595,15 +1618,6 @@
         "default"
       ],
       "title": "ReasoningEffort",
-      "type": "string"
-    },
-    "ReasoningMode": {
-      "description": "Reasoning execution mode used by the evaluated variant.",
-      "enum": [
-        "auto",
-        "thinking"
-      ],
-      "title": "ReasoningMode",
       "type": "string"
     },
     "Retirement": {
@@ -2104,7 +2118,7 @@
         "reasoning_mode": {
           "anyOf": [
             {
-              "$ref": "#/$defs/ReasoningMode"
+              "$ref": "#/$defs/dbx_model_catalog__models__ReasoningMode__2"
             },
             {
               "type": "null"
@@ -2172,7 +2186,7 @@
         "reasoning_mode": {
           "anyOf": [
             {
-              "$ref": "#/$defs/ReasoningMode"
+              "$ref": "#/$defs/dbx_model_catalog__models__ReasoningMode__2"
             },
             {
               "type": "null"
@@ -2240,7 +2254,7 @@
         "reasoning_mode": {
           "anyOf": [
             {
-              "$ref": "#/$defs/ReasoningMode"
+              "$ref": "#/$defs/dbx_model_catalog__models__ReasoningMode__2"
             },
             {
               "type": "null"
@@ -2277,6 +2291,25 @@
       },
       "title": "Variant2",
       "type": "object"
+    },
+    "dbx_model_catalog__models__ReasoningMode__1": {
+      "description": "Documented way to control reasoning in a request.",
+      "enum": [
+        "adaptive",
+        "budget",
+        "effort"
+      ],
+      "title": "ReasoningMode",
+      "type": "string"
+    },
+    "dbx_model_catalog__models__ReasoningMode__2": {
+      "description": "Reasoning execution mode used by the evaluated variant.",
+      "enum": [
+        "auto",
+        "thinking"
+      ],
+      "title": "ReasoningMode",
+      "type": "string"
     }
   },
   "additionalProperties": false,
@@ -2288,7 +2321,8 @@
         18,
         19,
         20,
-        21
+        21,
+        22
       ],
       "title": "Schema Version",
       "type": "integer"

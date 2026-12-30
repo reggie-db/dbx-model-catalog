@@ -65,6 +65,12 @@ DATABRICKS_RESPONSES_URL = (
 DATABRICKS_WEB_SEARCH_URL = (
     "https://docs.databricks.com/aws/en/machine-learning/model-serving/web-search"
 )
+DATABRICKS_REASONING_URL = (
+    "https://docs.databricks.com/aws/en/machine-learning/model-serving/query-reason-models"
+)
+ANTHROPIC_EXTENDED_THINKING_URL = (
+    "https://platform.claude.com/docs/en/build-with-claude/extended-thinking.md"
+)
 DATABRICKS_RATE_LIMITS_URL = (
     "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/limits"
 )
@@ -319,6 +325,16 @@ class DatabricksSyncClient(SyncClient[DatabricksCatalogData]):
         latency_payload = json.loads(
             self.fetcher(MODEL_LATENCY_BENCHMARK_URL, {"accept": "application/json"})
         )
+        reasoning_html = self.fetcher(
+            DATABRICKS_REASONING_URL, {"accept": "text/html"}
+        ).decode()
+        try:
+            extended_thinking = self.fetcher(
+                ANTHROPIC_EXTENDED_THINKING_URL, {"accept": "text/markdown"}
+            ).decode()
+        except Exception:
+            # Optional provider documentation: without it, no thinking tool-choice rule applies.
+            extended_thinking = ""
         return DatabricksCatalogData(
             pricing=parse_databricks_pricing_catalog(page_data, cards),
             cloudProviders=providers,
@@ -329,6 +345,12 @@ class DatabricksSyncClient(SyncClient[DatabricksCatalogData]):
             outputTokenLimits=parse_databricks_output_token_limits(rate_limits_html),
             retiredModels=parse_databricks_retired_models(retired_models_html),
             latency=parse_model_latency_benchmark(latency_payload),
+            reasoningModels=parse_databricks_reasoning_models(reasoning_html),
+            thinkingRejectsForcedToolChoice=(
+                {"Anthropic": True}
+                if parse_thinking_rejects_forced_tool_choice(extended_thinking)
+                else {}
+            ),
         )
 
 
@@ -427,6 +449,58 @@ def parse_databricks_supported_models_page(html: str, source_url: str) -> Databr
         introduction=introduction,
         models=models,
         additionalResources=[],
+    )
+
+
+def parse_databricks_reasoning_models(html: str) -> list[dict[str, Any]]:
+    """Rows of the "Query reasoning models" tables: model names, type, details, and parameters.
+
+    Each row lists every model name it documents as code in its first cell. The
+    page omits optional closing tags, so rows and cells split on their opening tags.
+    """
+    rows: list[dict[str, Any]] = []
+    seen: set[tuple[str, ...]] = set()
+    for table in re.findall(r"<table\b.*?</table>", html, flags=re.S | re.I):
+        head, _, body = table.partition("<tbody")
+        headers = [
+            _text(BeautifulSoup(cell, "html.parser")).casefold()
+            for cell in re.split(r"<th\b[^>]*>", head, flags=re.I)[1:]
+        ]
+        if not headers or headers[0] != "models" or "parameters" not in headers:
+            continue
+        for row in re.split(r"<tr\b[^>]*>", body, flags=re.I)[1:]:
+            cells = [BeautifulSoup(cell, "html.parser") for cell in re.split(r"<td\b[^>]*>", row, flags=re.I)[1:]]
+            if len(cells) < 4:
+                continue
+            models = tuple(dict.fromkeys(
+                value for code in cells[0].find_all("code")
+                if (value := _text(code)) and re.fullmatch(r"[A-Za-z0-9_.\-]+", value)
+            ))
+            if not models or models in seen:
+                continue
+            seen.add(models)
+            rows.append({
+                "models": list(models),
+                "type": _text(cells[1]),
+                "details": _text(cells[2]),
+                "parameters": _text(cells[3]),
+            })
+    if not rows:
+        raise ValueError("Databricks documentation contained no reasoning model rows")
+    return rows
+
+
+def parse_thinking_rejects_forced_tool_choice(markdown: str) -> bool:
+    """True when the provider documents that forcing a tool call fails while thinking is on."""
+    text = re.sub(r"\s+", " ", markdown)
+    return any(
+        re.search(pattern, sentence, re.I)
+        for sentence in re.split(r"(?<=[.!?])\s+", text)
+        if re.search(r"\bthinking\b", sentence, re.I)
+        for pattern in (
+            r"\bforced tool (?:calls?|use)\b[^.]*\b(?:error|not supported|rejected|incompatible)",
+            r"tool_choice[^.]*\b(?:any|tool)\b[^.]*\b(?:error|not supported|rejected|incompatible)",
+        )
     )
 
 

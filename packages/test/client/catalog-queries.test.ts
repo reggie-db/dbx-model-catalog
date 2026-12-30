@@ -50,6 +50,24 @@ duet(
         sameAcrossLanguages(language, "published filters", plain(await filter(catalog, searchIndex, filterCases)));
       });
 
+      it("published records carry documented request limits with provenance", async () => {
+        const [records] = await filter(catalog, searchIndex, [{ limit: null }]);
+        const opus = records!.find(record => record.id === "system.ai.claude-opus-5-6")!;
+        assert.equal(opus.capabilities.forced_tool_choice, false);
+        assert.equal(opus.capabilities.reasoning && "mode" in opus.capabilities.reasoning ? opus.capabilities.reasoning.mode : null, "adaptive");
+        assert.ok(opus.sources["capabilities.forced_tool_choice"]?.length);
+        assert.ok(opus.sources["capabilities.reasoning.mode"]?.length);
+        const limits = records!
+          .filter(record => record.capabilities.forced_tool_choice != null || (record.capabilities.reasoning as { mode?: string } | undefined)?.mode)
+          .map(record => [record.id, record.capabilities.forced_tool_choice ?? null, (record.capabilities.reasoning as { mode?: string } | undefined)?.mode ?? null]);
+        for (const [id] of limits) {
+          const record = records!.find(item => item.id === id)!;
+          if (record.capabilities.forced_tool_choice != null) assert.ok(record.sources["capabilities.forced_tool_choice"]?.length, `${id} forced_tool_choice provenance`);
+          if ((record.capabilities.reasoning as { mode?: string } | undefined)?.mode) assert.ok(record.sources["capabilities.reasoning.mode"]?.length, `${id} reasoning.mode provenance`);
+        }
+        sameAcrossLanguages(language, "request limits", limits);
+      });
+
       it("gateway-only deployments publish a service name and no endpoint name", async () => {
         const [records] = await filter(catalog, searchIndex, [{ limit: null }]);
         const neon = records!.find(record => record.id === "system.ai.gemini-4-neon");

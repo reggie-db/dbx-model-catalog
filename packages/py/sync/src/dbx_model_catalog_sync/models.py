@@ -79,6 +79,7 @@ class ModelParam(LooseModel):
     group: str
     type: str
     range: dict[str, float] | None = None
+    values: list[Any] | None = None
 
 
 class ModelParamsModel(LooseModel):
@@ -260,3 +261,9 @@ class DatabricksCatalogData(LooseModel):
         default_factory=list, alias="retiredModels"
     )
     latency: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    reasoning_models: list[dict[str, Any]] = Field(
+        default_factory=list, alias="reasoningModels"
+    )
+    thinking_rejects_forced_tool_choice: dict[str, bool] = Field(
+        default_factory=dict, alias="thinkingRejectsForcedToolChoice"
+    )

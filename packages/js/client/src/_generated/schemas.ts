@@ -46,6 +46,7 @@ export interface Budget {
 export interface Capabilities {
   attachments?: boolean | null;
   tools?: boolean | null;
+  forced_tool_choice?: boolean | null;
   structured_output?: boolean | null;
   temperature?: boolean | null;
   interleaved_reasoning?: boolean | null;
@@ -359,7 +360,7 @@ export interface Modalities {
 
 /** Published Databricks model catalog with identity, capabilities, availability, pricing, lifecycle, rankings, and benchmarks. */
 export interface ModelCatalog {
-  schema_version: 16 | 18 | 19 | 20 | 21;
+  schema_version: 16 | 18 | 19 | 20 | 21 | 22;
   updated_at: string;
   models: Record<string, CatalogModel>;
   selection?: SelectionMetadata | null;
@@ -562,13 +563,14 @@ export interface Reasoning1 {
   toggle?: boolean | null;
   budget?: Budget | null;
   description?: string | null;
+  mode?: ReasoningMode | null;
 }
 
 /** Reasoning effort used by the evaluated variant. */
 export type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "default";
 
-/** Reasoning execution mode used by the evaluated variant. */
-export type ReasoningMode = "auto" | "thinking";
+/** Documented way to control reasoning in a request. */
+export type ReasoningMode = "adaptive" | "budget" | "effort";
 
 /** Databricks retirement and replacement information. */
 export interface Retirement {
@@ -594,7 +596,7 @@ export interface SearchModelsResponse {
 }
 
 export interface SelectionFeed {
-  schema_version: 16 | 18 | 19 | 20 | 21;
+  schema_version: 16 | 18 | 19 | 20 | 21 | 22;
   updated_at: string;
   selection?: SelectionMetadata | null;
   models: Record<string, SelectionModel>;
@@ -782,7 +784,7 @@ export interface ValidationFailure {
 export interface Variant {
   reasoning?: boolean | null;
   reasoning_effort?: ReasoningEffort | null;
-  reasoning_mode?: ReasoningMode | null;
+  reasoning_mode?: dbx_model_catalog__models__ReasoningMode__2 | null;
   harness?: string | null;
   context?: number | null;
 }
@@ -791,7 +793,7 @@ export interface Variant {
 export interface Variant1 {
   reasoning?: boolean | null;
   reasoning_effort?: ReasoningEffort | null;
-  reasoning_mode?: ReasoningMode | null;
+  reasoning_mode?: dbx_model_catalog__models__ReasoningMode__2 | null;
   harness?: string | null;
   context?: number | null;
 }
@@ -800,7 +802,7 @@ export interface Variant1 {
 export interface Variant2 {
   reasoning?: boolean | null;
   reasoning_effort?: ReasoningEffort | null;
-  reasoning_mode?: ReasoningMode | null;
+  reasoning_mode?: dbx_model_catalog__models__ReasoningMode__2 | null;
   harness?: string | null;
   context?: number | null;
 }
@@ -844,3 +846,9 @@ export interface WorkspaceRefresh {
 
 /** Whether, and how currently, workspace enrichment applies. */
 export type WorkspaceRefreshStatus = "disabled" | "current" | "stale" | "unavailable";
+
+/** Documented way to control reasoning in a request. */
+export type dbx_model_catalog__models__ReasoningMode__1 = "adaptive" | "budget" | "effort";
+
+/** Reasoning execution mode used by the evaluated variant. */
+export type dbx_model_catalog__models__ReasoningMode__2 = "auto" | "thinking";

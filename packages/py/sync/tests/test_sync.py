@@ -40,10 +40,12 @@ from dbx_model_catalog_sync.catalog import (
     delegates_provider_limits,
     _pricing_match_score,
     _remove_ambiguous_aliases,
+    documented_request_capabilities,
     unity_gateway_only,
 )
+from dbx_model_catalog_sync.clients import parse_databricks_reasoning_models, parse_thinking_rejects_forced_tool_choice
 from dbx_model_catalog_sync.clients import _hf_token
-from dbx_model_catalog_sync.models import DatabricksCatalogData, DatabricksPricingCatalog
+from dbx_model_catalog_sync.models import DatabricksCatalogData, DatabricksPricingCatalog, ModelParamsModel
 
 
 class StaticClient:
@@ -899,6 +901,75 @@ def test_gateway_only_deployments_publish_no_endpoint_name() -> None:
     assert result.models["system.ai.plain"].availability["aws"].endpoint_name == "databricks-plain"
 
 
+def test_reasoning_table_rows_list_every_documented_model() -> None:
+    rows = parse_databricks_reasoning_models(REASONING_HTML)
+    assert [row["models"] for row in rows] == [
+        ["system.ai.claude-opus-5-6"],
+        ["databricks-claude-sonnet-4-6", "databricks-claude-sonnet-4-5"],
+        ["databricks-claude-haiku-5-5"],
+        ["databricks-gpt-6-sol", "databricks-gpt-6-luna"],
+    ]
+    assert rows[0]["type"] == "Reasoning only"
+    assert "reasoning cannot be disabled" in rows[0]["details"]
+
+
+def test_forced_tool_choice_thinking_rule_phrasings() -> None:
+    assert parse_thinking_rejects_forced_tool_choice(EXTENDED_THINKING_MARKDOWN)
+    assert parse_thinking_rejects_forced_tool_choice(
+        'With thinking enabled, tool_choice: {"type": "any"} and {"type": "tool"} are not supported.'
+    )
+    assert not parse_thinking_rejects_forced_tool_choice("Forced tool calls are supported.")
+    assert not parse_thinking_rejects_forced_tool_choice("Thinking between tool calls needs a beta.")
+
+
+def _params(provider: str, model: str, **values: list[str]) -> ModelParamsModel:
+    return ModelParamsModel.model_validate({
+        "provider": provider, "authType": "api_key", "apiSurface": "chat", "model": model,
+        "params": [
+            {"path": path.replace("__", "."), "label": path, "description": "", "group": "g", "type": "enum", "values": options}
+            for path, options in values.items()
+        ],
+    })
+
+
+def test_documented_request_capabilities_follow_documented_sources() -> None:
+    rows = parse_databricks_reasoning_models(REASONING_HTML)
+    rule = {"Anthropic": True}
+
+    def request(identity: str, *, publisher: str = "Anthropic", texts=(), params=(), rules=rule):
+        return documented_request_capabilities(
+            {identity}, publisher=publisher, texts=list(texts), documentation_url="https://docs.databricks.com/x",
+            reasoning_rows=rows, model_params=list(params), thinking_rejects_forced_tool_choice=rules,
+        )
+
+    always = request("claude-opus-5-6")
+    assert always["reasoning_mode"] == "adaptive"
+    assert always["forced_tool_choice"] is False
+    assert [source["label"] for source in always["forced_tool_choice_sources"]] == [
+        "Databricks reasoning documentation", "Anthropic extended thinking documentation",
+    ]
+    # The deprecation sentence applies only to the models it names.
+    assert request("claude-sonnet-4-6")["reasoning_mode"] == "adaptive"
+    assert request("claude-sonnet-4-5")["reasoning_mode"] == "budget"
+    # Thinking can be disabled, so forcing a tool call is not documented as rejected.
+    haiku = request("claude-haiku-5-5")
+    assert haiku["reasoning_mode"] == "adaptive" and "forced_tool_choice" not in haiku
+    # Without the provider rule, nothing is stated.
+    assert "forced_tool_choice" not in request("claude-opus-5-6", rules={})
+    gpt = request("gpt-6-luna", publisher="OpenAI", params=[_params("openai", "gpt-6-luna", tool_choice=["auto", "none", "required"])])
+    assert (gpt["reasoning_mode"], gpt["forced_tool_choice"]) == ("effort", True)
+    assert request("kimi-k3-1-pro", publisher="Moonshot AI", params=[_params("moonshot", "kimi-k3.1-pro", tool_choice=["auto", "none"])])["forced_tool_choice"] is False
+    # No reasoning row: the supported-models text, then modelparams.dev thinking types.
+    sonnet = request("claude-sonnet-5-6", texts=["Adaptive thinking is always enabled, and reasoning cannot be disabled."])
+    assert (sonnet["reasoning_mode"], sonnet["forced_tool_choice"]) == ("adaptive", False)
+    assert sonnet["reasoning_mode_sources"] == [{"label": "Databricks documentation", "url": "https://docs.databricks.com/x"}]
+    assert request("claude-opus-5-5", params=[_params("anthropic", "claude-opus-5-5", thinking__type=["adaptive"])])["reasoning_mode"] == "adaptive"
+    assert "reasoning_mode" not in request(
+        "claude-sonnet-4-1", params=[_params("anthropic", "claude-sonnet-4-1", thinking__type=["disabled", "adaptive", "enabled"])]
+    )
+    assert request("unknown-model", publisher="Example") == {}
+
+
 def test_unity_gateway_only_phrasings() -> None:
     assert not unity_gateway_only(["Reasoning cannot be disabled."], endpoint_name="databricks-example")
     assert unity_gateway_only([
@@ -1136,6 +1207,33 @@ def test_github_api_requests_use_optional_token(monkeypatch) -> None:
     assert "authorization" not in github_request_headers(raw, {})
 
 
+# Mirrors the current "Query reasoning models" markup, which omits optional closing tags.
+REASONING_HTML = """<table><thead><tr><th><p>Models<th><p>Reasoning model type<th><p>Details<th><p>Parameters
+<tbody><tr><td><p><code>system.ai.claude-opus-5-6</code><td><p>Reasoning only<td><p>This model uses adaptive
+thinking for every request, and reasoning cannot be disabled. Query it through Unity Gateway.<td><p>Use
+<code>reasoning_effort</code> with the Chat Completions API, or <code>output_config.effort</code> with the
+Anthropic Messages API, to control reasoning depth. Setting <code>thinking.type</code> to
+<code>between_tools</code> returns an HTTP 400 error.
+<tbody><tr><td><p><code>databricks-claude-sonnet-4-6</code>, <code>databricks-claude-sonnet-4-5</code><td><p>Hybrid
+reasoning<td><p>These models support both fast, instant replies and deeper reasoning when needed.<td><p>Include
+the following parameters to use hybrid reasoning: <code>thinking</code> <code>budget_tokens</code>: controls how
+many tokens the model can use for internal thought. <code>budget_tokens</code> is deprecated for
+<code>databricks-claude-sonnet-4-6</code>. For these models, Databricks recommends adaptive thinking: set
+<code>thinking.type</code> to <code>adaptive</code> and use <code>output_config.effort</code> to control reasoning depth.
+<tbody><tr><td><p><code>databricks-claude-haiku-5-5</code><td><p>Hybrid reasoning<td><p>This model supports
+adaptive thinking for deeper reasoning, and thinking can be disabled for faster responses.<td><p>Use the
+following parameters with the Anthropic Messages API:<ul><li><code>thinking</code>: Set <code>type</code> to
+<code>adaptive</code> to use reasoning or <code>disabled</code> to disable it.</ul>
+<tbody><tr><td><p><code>databricks-gpt-6-sol</code> and <code>databricks-gpt-6-luna</code><td><p>Reasoning
+only<td><p>These models use internal reasoning in their responses by default.<td><p>Use the
+<code>reasoning_effort</code> parameter to control reasoning depth.
+</table>"""
+EXTENDED_THINKING_MARKDOWN = """# Extended thinking
+
+* **Tool use:** With extended thinking, forced tool calls return an error, and thinking between tool calls needs a beta.
+"""
+
+
 def _public_fetcher(requests: list[tuple[str, dict[str, str]]]):
     import json
 
@@ -1166,6 +1264,8 @@ def _public_fetcher(requests: list[tuple[str, dict[str, str]]]):
         "table_2026_12_01.csv": "model,code\ngpt-5.5,80\n",
         "page-data.json": "{}",
         "cards.json": "{}",
+        "query-reason-models": REASONING_HTML,
+        "extended-thinking": EXTENDED_THINKING_MARKDOWN,
     }
 
     def fetch(url: str, headers) -> bytes:
@@ -1201,6 +1301,7 @@ def test_public_generation_needs_no_databricks_workspace(monkeypatch) -> None:
         "learn.microsoft.com",
         "raw.githubusercontent.com",
         "www.databricks.com",
+        "platform.claude.com",
     }
     assert not any("serving-endpoints" in url for url, _ in requests)
     assert not any("authorization" in headers for _, headers in requests)

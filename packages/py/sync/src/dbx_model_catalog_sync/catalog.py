@@ -240,6 +240,7 @@ def _clear_source_cache(client: object) -> None:
 def build_model_catalog(sources: CatalogSyncSources) -> ModelCatalog:
     models_dev = _models_dev_match_index(_models_dev_records(sources.models_dev.data))
     lm_arena_results = _lm_arena_results(sources.lm_arena.data)
+    params_index = model_params_index(sources.model_params.data.models)
     live_bench_results = _live_bench_results(sources.live_bench.data)
     models: dict[str, dict[str, Any]] = {}
     # Resolve documented endpoint aliases before processing clouds, so a cloud
@@ -270,6 +271,7 @@ def build_model_catalog(sources: CatalogSyncSources) -> ModelCatalog:
                 live_bench_results,
                 documentation_url,
                 sources.databricks.data,
+                params_index,
             )
             _add_availability(model, model_id, cloud, documented, documentation_url)
             models[model_id] = model
@@ -642,6 +644,7 @@ def _catalog_model(
     live_bench_results: dict[str, list[dict[str, Any]]],
     documentation_url: str,
     public_data: DatabricksCatalogData,
+    model_params: Mapping[str, list[Any]] | None = None,
 ) -> dict[str, Any]:
     provider, source = match if match else (None, None)
     aliases = [value for value in (documented.endpoint_name, documented.service_name, source.canonical_model_id if source else None, source.id if source else None) if value and value != model_id]
@@ -688,6 +691,20 @@ def _catalog_model(
     elif image_input:
         capabilities["attachments"] = True
     reasoning = _reasoning_capability(documented, source)
+    publisher = _model_publisher(documented, source)
+    request = documented_request_capabilities(
+        identities,
+        publisher=publisher,
+        texts=[documented.description, *documented.paragraphs, *(notice.text for notice in documented.notices)],
+        documentation_url=documentation_url,
+        reasoning_rows=public_data.reasoning_models,
+        model_params=_publisher_model_params(identities, publisher, model_params or {}),
+        thinking_rejects_forced_tool_choice=public_data.thinking_rejects_forced_tool_choice,
+    )
+    if "forced_tool_choice" in request:
+        capabilities["forced_tool_choice"] = request["forced_tool_choice"]
+    if "reasoning_mode" in request and (reasoning is None or reasoning.get("supported")):
+        reasoning = {**(reasoning or {"supported": True}), "mode": request["reasoning_mode"]}
     if reasoning:
         capabilities["reasoning"] = reasoning
     ranking_matches = _matched_rankings(identities, lm_arena_results)
@@ -699,6 +716,10 @@ def _catalog_model(
         _models_dev_source(provider, source) if provider and source else None
     )
     field_sources: dict[str, list[dict[str, str]]] = {}
+    if "forced_tool_choice" in request:
+        _add_field_sources(field_sources, ("capabilities.forced_tool_choice",), request["forced_tool_choice_sources"])
+    if "reasoning_mode" in request and capabilities.get("reasoning", {}).get("mode"):
+        _add_field_sources(field_sources, ("capabilities.reasoning.mode",), request["reasoning_mode_sources"])
     _add_field_sources(field_sources, ("name",), [documentation_source])
     _add_field_sources(
         field_sources,
@@ -1509,6 +1530,162 @@ def unity_gateway_only(requirements: list[str], *, endpoint_name: str | None = N
     if any(_UNITY_GATEWAY_ONLY.search(text) for text in requirements):
         return True
     return not endpoint_name and any(re.search(r"\bthrough Unity Gateway\b", text, re.I) for text in requirements)
+
+
+_ADAPTIVE_RECOMMENDED = re.compile(
+    r"budget_tokens is deprecated for (?P<models>(?:[^.]|\.(?!\s))+)\.\s*For these models, Databricks recommends"
+    r" adaptive thinking(?:[^.]|\.(?!\s))*\.?",
+    re.I,
+)
+_THINKING_ALWAYS_ON = re.compile(
+    r"\b(?:reasoning|thinking) cannot be disabled\b"
+    r"|\badaptive thinking (?:for every request|is always enabled)\b"
+    r"|\balways uses adaptive thinking\b"
+    r"|\bdisabled thinking\b[^.]*\brejected\b",
+    re.I,
+)
+_FORCED_TOOL_CHOICE_REJECTED = re.compile(
+    r"tool_choice[^.]*\b(?:any|tool|required|forced)\b[^.]*\b(?:not supported|rejected|returns? an? (?:HTTP )?400|error)\b"
+    r"|\bforced tool (?:calls?|use)\b[^.]*\b(?:not supported|rejected|error)\b",
+    re.I,
+)
+_FORCING_TOOL_CHOICES = {"required", "any", "tool", "function"}
+DATABRICKS_REASONING_DOCS_URL = "https://docs.databricks.com/aws/en/machine-learning/model-serving/query-reason-models"
+ANTHROPIC_EXTENDED_THINKING_DOCS_URL = "https://platform.claude.com/docs/en/build-with-claude/extended-thinking"
+MODEL_PARAMS_SOURCE_URL = "https://modelparams.dev/api/v1/models.json"
+
+
+def _reasoning_mode_from_text(text: str) -> str | None:
+    if re.search(r"\badaptive thinking\b|\btype to adaptive\b|\bthinking\.type to adaptive\b", text, re.I):
+        return "adaptive"
+    if re.search(r"\bbudget_tokens\b", text, re.I) and not re.search(r"budget_tokens[^.]*\brejected\b", text, re.I):
+        return "budget"
+    if re.search(r"\breasoning[_.]effort\b|\boutput_config\.effort\b|\bthinkingLevel\b", text, re.I):
+        return "effort"
+    return None
+
+
+def documented_request_capabilities(
+    identities: set[str],
+    *,
+    publisher: str | None,
+    texts: list[str],
+    documentation_url: str | None,
+    reasoning_rows: list[dict[str, Any]],
+    model_params: list[Any],
+    thinking_rejects_forced_tool_choice: Mapping[str, bool],
+) -> dict[str, Any]:
+    """Documented request limits: ``reasoning_mode`` and ``forced_tool_choice``, each with sources.
+
+    Values come only from documentation that states them; anything unstated
+    stays absent. ``identities`` are normalized model identities.
+
+    Reasoning mode, first match wins: the Databricks reasoning table row for the
+    model (its per-model "budget_tokens is deprecated ... recommends adaptive
+    thinking" sentence applies only to the models it names), then the Databricks
+    supported-models text, then modelparams.dev ``thinking.type`` values when
+    they leave one mode.
+
+    Forced tool choice, first match wins: an explicit Databricks statement
+    (false); the provider's rule that forcing a tool call fails while thinking
+    is on, applied only where Databricks documents that the model's thinking
+    cannot be disabled (false); modelparams.dev ``tool_choice`` values (true
+    when they include a forcing choice, else false).
+    """
+    result: dict[str, Any] = {}
+    databricks_source = _source_link("Databricks documentation", documentation_url) if documentation_url else None
+    reasoning_source = _source_link("Databricks reasoning documentation", DATABRICKS_REASONING_DOCS_URL)
+    row_text = ""
+    for row in reasoning_rows:
+        if any(_evaluation_identities(name.split("/")[-1]) & identities for name in row.get("models", [])):
+            row_text = " ".join(str(row.get(key) or "") for key in ("details", "parameters"))
+            break
+    model_text = " ".join(texts)
+
+    mode = None
+    mode_sources: list[dict[str, str] | None] = []
+    if row_text:
+        recommended = _ADAPTIVE_RECOMMENDED.search(row_text)
+        if recommended and any(
+            _evaluation_identities(name.split("/")[-1]) & identities
+            for name in re.findall(r"[A-Za-z0-9_.\-]+", recommended.group("models"))
+        ):
+            mode = "adaptive"
+        else:
+            mode = _reasoning_mode_from_text(_ADAPTIVE_RECOMMENDED.sub("", row_text))
+        mode_sources = [reasoning_source]
+    if mode is None and (mode := _reasoning_mode_from_text(model_text)):
+        mode_sources = [databricks_source]
+    params_thinking = [
+        set(parameter.values or [])
+        for record in model_params
+        for parameter in record.params
+        if parameter.path == "thinking.type" and parameter.values
+    ]
+    if mode is None and params_thinking:
+        values = set().union(*params_thinking)
+        mode = (
+            "adaptive" if "adaptive" in values and "enabled" not in values
+            else "budget" if "enabled" in values and "adaptive" not in values
+            else None
+        )
+        mode_sources = [_source_link("modelparams.dev", MODEL_PARAMS_SOURCE_URL)] if mode else []
+    if mode:
+        result["reasoning_mode"] = mode
+        result["reasoning_mode_sources"] = [item for item in mode_sources if item]
+
+    always_thinking_text = row_text if _THINKING_ALWAYS_ON.search(row_text) else model_text
+    always_thinking_source = reasoning_source if _THINKING_ALWAYS_ON.search(row_text) else databricks_source
+    if _FORCED_TOOL_CHOICE_REJECTED.search(f"{row_text} {model_text}"):
+        result["forced_tool_choice"] = False
+        result["forced_tool_choice_sources"] = [
+            item for item in (reasoning_source if _FORCED_TOOL_CHOICE_REJECTED.search(row_text) else databricks_source,) if item
+        ]
+    elif (
+        publisher
+        and thinking_rejects_forced_tool_choice.get(publisher)
+        and _THINKING_ALWAYS_ON.search(always_thinking_text)
+    ):
+        result["forced_tool_choice"] = False
+        result["forced_tool_choice_sources"] = [
+            item
+            for item in (
+                always_thinking_source,
+                _source_link(f"{publisher} extended thinking documentation", ANTHROPIC_EXTENDED_THINKING_DOCS_URL),
+            )
+            if item
+        ]
+    else:
+        choices = [
+            {str(value).casefold() for value in parameter.values or []}
+            for record in model_params
+            for parameter in record.params
+            if parameter.path == "tool_choice" and parameter.values
+        ]
+        if choices:
+            result["forced_tool_choice"] = any(values & _FORCING_TOOL_CHOICES for values in choices)
+            result["forced_tool_choice_sources"] = [_source_link("modelparams.dev", MODEL_PARAMS_SOURCE_URL)]
+    return result
+
+
+def _publisher_model_params(
+    identities: set[str], publisher: str | None, index: Mapping[str, list[Any]]
+) -> list[Any]:
+    """modelparams.dev records for ``identities`` from the model's own publisher."""
+    records = {id(record): record for identity in identities for record in index.get(identity, [])}
+    return [
+        record for record in records.values()
+        if publisher and PUBLISHER_NAMESPACES.get(record.provider.casefold()) == publisher
+    ]
+
+
+def model_params_index(records: list[Any]) -> dict[str, list[Any]]:
+    """modelparams.dev records keyed by normalized model identity."""
+    index: dict[str, list[Any]] = {}
+    for record in records:
+        for identity in _evaluation_identities(record.model.split("/")[-1]):
+            index.setdefault(identity, []).append(record)
+    return index
 
 
 def _status(value: str | None) -> str:
