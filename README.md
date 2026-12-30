@@ -27,11 +27,15 @@ serving endpoint can differ: Databricks hosts open-weight models with its own
 limits, and a workspace can expose models that public documentation doesn't
 list yet. The catalog resolves every field in this order:
 
-1. Live Serving Endpoints metadata from your workspace, when a client is given a
-   workspace connection.
-2. Public Databricks documentation, including the supported-models page, the
+1. Live Unity Gateway model services from your workspace, when a client is
+   given a workspace connection.
+2. Live Serving Endpoints metadata from the same workspace. It fills fields the
+   model service doesn't report.
+3. Public Databricks documentation, including the supported-models page, the
    Foundation Model APIs limits page, pricing, and the retired-models policy.
-3. Provider data, only where Databricks delegates to the provider. The
+4. Other public sources such as models.dev, for fields the documentation
+   doesn't state. Provider limits apply only where Databricks delegates to the
+   provider. The
    supported-models page states that context windows and maximum output tokens
    for OpenAI, Google Gemini, and Anthropic models match the provider's
    published values. The sync parses that statement on each refresh.
@@ -126,14 +130,25 @@ with create_model_catalog_client(model_serving_client=workspace_client) as clien
 
 On the first read, the client does the following:
 
-1. Lists `GET /api/2.0/serving-endpoints`, following `next_page_token` until it
-   reads every page.
+1. Lists `GET /api/2.0/serving-endpoints` and the Unity Gateway model services
+   in `system.ai` (`GET /api/2.1/unity-catalog/model-services?parent=schemas/system.ai&view=FULL`),
+   following `next_page_token` until it reads every page of each. Both are
+   always listed. If the model services listing fails, for example because
+   Unity Gateway is unavailable, the refresh continues with Serving Endpoints
+   only.
 2. Normalizes each endpoint's task, state, served entities, foundation or
    external model, family, explicit function-calling capability, and AI Gateway
-   quality, speed, and cost profile.
+   quality, speed, and cost profile. Each model service becomes an endpoint with
+   `kind: "model_service"`, named by its three-part name (for example
+   `system.ai.gemini-4-neon`), with its supported API types, function-calling,
+   image-input, and reasoning capabilities, and its routing destinations as
+   identities.
 3. Matches each endpoint to a public record by exact identity and merges live
-   values over public values. Fields the endpoint doesn't report keep the
-   public value and its sources.
+   values over public values. When a model service and a serving endpoint
+   describe the same model, each field takes the model service value first,
+   then the serving endpoint value, then the public value. Two serving
+   endpoints for one model stay separate deployments. Fields no endpoint
+   reports keep the public value and its sources.
 4. Adds a record for each unmatched endpoint whose task maps to a catalog type.
    A workspace that exposes `databricks-gpt-6-1-terra` before the public
    documentation lists it returns that model from `get`, `search`, and `list`,
@@ -148,8 +163,8 @@ Catalog model endpoint, stays addressable: it appears in the effective catalog's
 `endpoints` and `isAccessible` returns `true`. It gets no record, because any
 type would be invented, so it's absent from `get`, `search`, and `list`.
 
-Workspace enrichment is read-only. It calls the Serving Endpoints listing and
-the SCIM `Me` lookup used for cache isolation, and it doesn't invoke any
+Workspace enrichment is read-only. It calls the Serving Endpoints and model
+services listings and the SCIM `Me` lookup used for cache isolation, and it doesn't invoke any
 endpoint. A failed refresh doesn't throw. The client serves its last overlay as
 `stale` or falls back to the public catalog as `unavailable`. GitHub Actions
 never needs workspace credentials, because published artifacts contain public
@@ -260,9 +275,9 @@ options: [Node](packages/js/client/README.md) and
 Download the JSON catalog or the SQLite database directly:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v18/catalog.json \
+curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v20/catalog.json \
   -o catalog.json
-curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v18/catalog.sqlite \
+curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v20/catalog.sqlite \
   -o catalog.sqlite
 sqlite3 catalog.sqlite "SELECT id, name FROM models WHERE status = 'active' ORDER BY name"
 ```
@@ -287,7 +302,7 @@ Run the published static explorer image:
 docker run --rm -p 8080:8080 ghcr.io/reggie-db/dbx-model-catalog:latest
 ```
 
-Open <http://localhost:8080>. The browser fetches the schema-v18 catalog and
+Open <http://localhost:8080>. The browser fetches the schema-v20 catalog and
 search index from the repository's `main` branch at runtime. See
 [Catalog explorer and WebSocket server](#catalog-explorer-and-websocket-server)
 for the local server and container options.
@@ -311,7 +326,7 @@ flowchart LR
     openrouter["OpenRouter metadata and optional Data API"]
   end
   public --> action["refresh-catalog.yml scheduled GitHub Action, no workspace credentials"]
-  action --> artifacts["Schema v18 catalog.json, search-index.json, and catalog.sqlite on main"]
+  action --> artifacts["Schema v20 catalog.json, search-index.json, and catalog.sqlite on main"]
   artifacts --> download["Client download: Node, Python, or explorer"]
   download --> baseline["Public catalog"]
   endpoints["Your workspace: GET /api/2.0/serving-endpoints"] -->|"optional modelServingClient"| overlay["Workspace overlay, cached per workspace and principal"]
@@ -329,10 +344,10 @@ latest publication.
 | Artifact                 | URL                                                                                                              |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | Schema registry          | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/index.json>           |
-| Schema v18 JSON          | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v18/catalog.json>     |
-| Schema v18 search index  | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v18/search-index.json> |
-| Schema v18 SQLite        | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v18/catalog.sqlite>   |
-| Schema v18 selection     | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v18/selection.json> |
+| Schema v20 JSON          | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v20/catalog.json>     |
+| Schema v20 search index  | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v20/search-index.json> |
+| Schema v20 SQLite        | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v20/catalog.sqlite>   |
+| Schema v20 selection     | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v20/selection.json> |
 | Latest JSON alias        | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog.json>                 |
 
 Raw GitHub URLs don't require GitHub API authentication. The catalog has this
@@ -498,7 +513,7 @@ client also caches the published catalog download for one hour.
 
 ## Effective catalog contract
 
-`catalog()` returns the merged schema-v18 `ModelCatalog`, keyed by invocable
+`catalog()` returns the merged schema-v20 `ModelCatalog`, keyed by invocable
 endpoint name for workspace records. `effectiveCatalog()` (Node) and
 `effective_catalog()` (Python) return the runtime envelope. These types are not
 part of the published artifacts.
@@ -657,11 +672,40 @@ bun run sync --refresh --output-directory packages/js/web
 `bun run catalog:publish` writes to the same directory but reuses cached source
 responses.
 
+### Unity Gateway access
+
+Some Databricks models are queryable only through Unity Gateway. Their
+`databricks-*` serving endpoint is listed but rejects queries with a 403. The
+sync parses the supported-models documentation into each cloud's
+`availability.<cloud>.unity_gateway`:
+
+```json
+"unity_gateway": {
+  "required": true,
+  "model": "system.ai.gemini-4-neon",
+  "apis": ["chat_completions", "anthropic_messages", "responses"]
+}
+```
+
+- `required` is `true` when the documentation says the model is available only
+  through Unity Gateway, or documents it through Unity Gateway with no serving
+  endpoint.
+- `model` is the service name to send as the Unity Gateway `model`.
+- `apis` lists the query APIs the documentation names, when it names them.
+  Feature-specific guidance such as "For tool calling, use the Responses API"
+  doesn't count.
+
+The field is absent when the documentation doesn't mention Unity Gateway. The
+original text stays in `requirements`. `catalog.sqlite` stores the same values
+in the `availability` table's `unity_gateway_required`, `unity_gateway_model`,
+and `unity_gateway_apis_json` columns.
+
 ### Model tiers and selection
 
-Schema v19 publishes four overlapping **model tiers**, task-pattern guidance
-and a versioned `selection.json` feed. Schema v15 through v18 artifacts remain
-unchanged.
+Schema v19 added four overlapping **model tiers**, task-pattern guidance
+and a versioned `selection.json` feed. Schema v20 adds `unity_gateway` to each
+cloud's availability (see [Unity Gateway access](#unity-gateway-access)).
+Schema v15 through v19 artifacts remain unchanged.
 Filter with `tier`; memberships are published in `tiers`.
 
 | Tier | Choose it for | Reproducible membership |
@@ -820,6 +864,16 @@ UPDATE_WORKSPACE_GOLDENS=1 uv run --project packages/py/core pytest packages/py/
 bun run test:polyglot
 ```
 
+`packages/test/client/live-workspace.test.ts` runs the same overlay against a
+real workspace in both languages. It gets a host and token from the Databricks
+CLI (`databricks auth token` and `databricks auth describe`), which reads
+`DATABRICKS_CONFIG_PROFILE` and other settings from `.env` because Bun loads
+that file. It checks that Serving Endpoints and Unity Gateway model services
+are both listed, that published gateway-only models match their model service,
+and that a model service's function calling wins over its serving endpoint's.
+Without the CLI or valid authentication, the suite skips. Set
+`DBX_MODEL_CATALOG_REQUIRE_LIVE=1` to make it fail instead.
+
 ## Package map
 
 | Path                         | Package                                      | Published | Contents                                                                                    |
@@ -887,7 +941,9 @@ patch release. Pass `minor` or `major` for another increment. The command
 versions every non-private npm workspace and Python project, pins internal Python
 dependencies to that same release, runs the complete
 check, commits the version changes, creates the tag, and pushes the commit and
-tag atomically. The tag workflow publishes the npm and PyPI packages through
+tag atomically. The check requires the live workspace tests
+(`DBX_MODEL_CATALOG_REQUIRE_LIVE=1`), so configure Databricks CLI authentication
+first, or pass `--skip-live` to let them skip. The tag workflow publishes the npm and PyPI packages through
 trusted publishing and creates a GitHub Release with every npm `.tgz` and
 Python `.whl` file. It uses these GitHub environments:
 

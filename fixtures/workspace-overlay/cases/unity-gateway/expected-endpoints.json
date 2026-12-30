@@ -1,0 +1,169 @@
+[
+  {
+    "name": "databricks-claude-sonnet-4-5",
+    "kind": "serving_endpoint",
+    "display_name": "Claude Sonnet 4.5 (endpoint)",
+    "description": "Description from the serving endpoint.",
+    "task": "llm/v1/chat",
+    "type": "chat",
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "state": "READY",
+    "source": "foundation",
+    "family": "claude-sonnet",
+    "capabilities": {
+      "function_calling": true
+    },
+    "identities": [
+      {
+        "kind": "endpoint_name",
+        "value": "databricks-claude-sonnet-4-5"
+      },
+      {
+        "kind": "model_service",
+        "value": "system.ai.claude-sonnet-4-5"
+      }
+    ]
+  },
+  {
+    "name": "databricks-private-new",
+    "kind": "serving_endpoint",
+    "display_name": "Private New",
+    "description": "Private model description from the serving endpoint.",
+    "task": "llm/v1/chat",
+    "type": "chat",
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "state": "READY",
+    "source": "custom",
+    "capabilities": {},
+    "identities": [
+      {
+        "kind": "endpoint_name",
+        "value": "databricks-private-new"
+      },
+      {
+        "kind": "model_service",
+        "value": "system.ai.private-new"
+      }
+    ]
+  },
+  {
+    "name": "system.ai.claude-sonnet-4-5",
+    "kind": "model_service",
+    "type": "chat",
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "source": "foundation",
+    "capabilities": {
+      "function_calling": false,
+      "image_input": true,
+      "reasoning": true
+    },
+    "identities": [
+      {
+        "kind": "model_service",
+        "value": "system.ai.claude-sonnet-4-5"
+      },
+      {
+        "kind": "model_service",
+        "value": "system.ai.databricks-claude-sonnet-4-5"
+      }
+    ],
+    "api_types": [
+      "mlflow/v1/chat/completions",
+      "anthropic/v1/messages",
+      "mlflow/v1/responses"
+    ]
+  },
+  {
+    "name": "system.ai.decision-only",
+    "kind": "model_service",
+    "source": "foundation",
+    "capabilities": {},
+    "identities": [
+      {
+        "kind": "model_service",
+        "value": "system.ai.decision-only"
+      }
+    ],
+    "api_types": [
+      "typesafe/v1/systemone"
+    ]
+  },
+  {
+    "name": "system.ai.gte-large-en",
+    "kind": "model_service",
+    "type": "embedding",
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "embedding"
+      ]
+    },
+    "source": "foundation",
+    "capabilities": {
+      "function_calling": false,
+      "image_input": false,
+      "reasoning": false
+    },
+    "identities": [
+      {
+        "kind": "model_service",
+        "value": "system.ai.gte-large-en"
+      }
+    ],
+    "api_types": [
+      "mlflow/v1/embeddings"
+    ]
+  },
+  {
+    "name": "system.ai.private-new",
+    "kind": "model_service",
+    "description": "Private model description from Unity Gateway.",
+    "type": "chat",
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "source": "foundation",
+    "capabilities": {
+      "function_calling": true,
+      "image_input": false,
+      "reasoning": false
+    },
+    "identities": [
+      {
+        "kind": "model_service",
+        "value": "system.ai.private-new"
+      }
+    ],
+    "api_types": [
+      "mlflow/v1/chat/completions"
+    ]
+  }
+]

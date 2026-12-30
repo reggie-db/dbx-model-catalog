@@ -40,6 +40,7 @@ from dbx_model_catalog_sync.catalog import (
     delegates_provider_limits,
     _pricing_match_score,
     _remove_ambiguous_aliases,
+    unity_gateway_access,
 )
 from dbx_model_catalog_sync.clients import _hf_token
 from dbx_model_catalog_sync.models import DatabricksCatalogData, DatabricksPricingCatalog
@@ -859,6 +860,72 @@ def test_service_identity_merges_endpoint_only_clouds_in_either_order() -> None:
         assert model.availability["aws"].service_name is None
         assert model.availability["azure"].service_name == service
         assert any("supported-models" in source.url for source in model.sources["aliases"])
+
+
+def test_unity_gateway_access_is_parsed_into_availability() -> None:
+    fetched = datetime(2026, 12, 2, tzinfo=UTC)
+    service = "system.ai.gemini-test"
+    endpoint = "databricks-gemini-test"
+    page = parse_databricks_supported_models_page(
+        '<h1>Models</h1><h2 id="gemini-test">Gemini Test</h2>'
+        f"<p>Model service name: {service}</p><p>Endpoint name: {endpoint}</p>"
+        "<p>This model is available only through Unity Gateway. Use the model service name "
+        f"{service} in your requests. Queries to the {endpoint} serving endpoint are not supported. "
+        "You can query it with the Chat Completions API, the Anthropic Messages API, and the Responses API.</p>"
+        '<h2 id="plain">Plain</h2><p>Model service name: system.ai.plain</p><p>Endpoint name: databricks-plain</p>',
+        "https://docs.databricks.com/aws/en/machine-learning/foundation-model-apis/supported-models",
+    )
+    result = build_model_catalog(CatalogSyncSources(
+        models_dev=SyncResult(source="models.dev", fetchedAt=fetched, data={}),
+        model_params=SyncResult(source="modelparams.dev", fetchedAt=fetched, data=ModelParamsData.model_validate({
+            "$schema": "https://example.com", "generatedAt": fetched, "count": 0, "models": [],
+        })),
+        lm_arena=SyncResult(source="lm-arena", fetchedAt=fetched, data=LMArenaCatalogData(
+            dataset="x", split="latest", metadata=[], configurations={},
+        )),
+        live_bench=SyncResult(source="livebench", fetchedAt=fetched, data=LiveBenchCatalogData(
+            dataset="x", release="2026-12-01", metadata=[], categories={}, rows=[],
+        )),
+        databricks=SyncResult(source="databricks", fetchedAt=fetched, data=DatabricksCatalogData(
+            pricing=DatabricksPricingCatalog(),
+            cloudProviders={"aws": {"cloudProvider": "aws", "supportedModels": page}},
+        )),
+    ))
+    gateway = result.models[service].availability["aws"].unity_gateway
+    assert gateway is not None
+    assert gateway.required is True
+    assert gateway.model == service
+    assert [str(api) for api in gateway.apis or []] == ["chat_completions", "anthropic_messages", "responses"]
+    assert result.models["system.ai.plain"].availability["aws"].unity_gateway is None
+
+
+def test_unity_gateway_access_phrasings() -> None:
+    model = "system.ai.example"
+    # No mention of Unity Gateway: no field.
+    assert unity_gateway_access(["Reasoning cannot be disabled."], model=model, endpoint_name="databricks-example") is None
+    # Feature-specific API guidance does not list the gateway's APIs.
+    assert unity_gateway_access(
+        [f"This model is available only through Unity Gateway. Use the model service name {model} in your requests. "
+         "For tool calling, use the Responses API."],
+        model=model,
+    ) == {"required": True, "model": model}
+    # No serving endpoint, documented only through the gateway.
+    assert unity_gateway_access(
+        [f"Query this model through Unity Gateway using the model service name {model}. "
+         "This model supports pay-per-token workloads through the Chat Completions API."],
+        model=model,
+    ) == {"required": True, "model": model, "apis": ["chat_completions"]}
+    assert unity_gateway_access(
+        [f"Query this model only through Unity Gateway with the System One API. Set model to {model}."],
+        model=model,
+        endpoint_name="databricks-example",
+    ) == {"required": True, "model": model, "apis": ["system_one"]}
+    # Provider-hosted behind the gateway, with a serving endpoint and no "only".
+    assert unity_gateway_access(
+        ["Hosting: Provider-hosted by Example, Inc. and served through Unity Gateway"],
+        model=model,
+        endpoint_name="databricks-example",
+    ) == {"required": False, "model": model}
 
 
 def test_output_token_limit_parser_reads_request_limits_not_throughput() -> None:

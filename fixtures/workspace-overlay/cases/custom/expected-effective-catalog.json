@@ -1,5 +1,5 @@
 {
-  "contract_version": 1,
+  "contract_version": 2,
   "catalog": {
     "schema_version": 16,
     "updated_at": "2026-12-03T18:16:40.015612Z",
@@ -2011,6 +2011,7 @@
   "endpoints": {
     "fraud-scorer": {
       "name": "fraud-scorer",
+      "kind": "serving_endpoint",
       "state": "NOT_READY",
       "source": "custom",
       "capabilities": {},
@@ -2028,6 +2029,7 @@
     },
     "lensiq-detector": {
       "name": "lensiq-detector",
+      "kind": "serving_endpoint",
       "state": "READY",
       "source": "custom",
       "capabilities": {},
@@ -2045,6 +2047,7 @@
     },
     "llama-pt": {
       "name": "llama-pt",
+      "kind": "serving_endpoint",
       "task": "llm/v1/chat",
       "type": "chat",
       "modalities": {
@@ -2082,6 +2085,7 @@
     },
     "support-agent": {
       "name": "support-agent",
+      "kind": "serving_endpoint",
       "description": "Customer support agent",
       "task": "agent/v1/responses",
       "type": "chat",

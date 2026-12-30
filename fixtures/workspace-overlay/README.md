@@ -16,8 +16,10 @@ cross-language parity.
 - `cases/<name>/case.json`: the case `description`, the `refresh` state
   (`WorkspaceRefresh`) to attach, and the `search` queries, `filters`, and
   `resolve` identities to run.
-- `cases/<name>/serving-endpoints.json`: a raw `GET /api/2.0/serving-endpoints`
-  response. Cases without it (`disabled`, `unavailable`) have no endpoints.
+- `cases/<name>/serving-endpoints.json`: the raw workspace inventory: a
+  `GET /api/2.0/serving-endpoints` response, plus an optional `model_services`
+  array holding `GET /api/2.1/unity-catalog/model-services` results. Cases
+  without it (`disabled`, `unavailable`) have no endpoints.
 - `cases/<name>/expected-endpoints.json`: normalized `WorkspaceEndpoint` list.
 - `cases/<name>/expected-effective-catalog.json`: the `EffectiveModelCatalog`.
 - `cases/<name>/expected-search-index.json`: the effective search index.

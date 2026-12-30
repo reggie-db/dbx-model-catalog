@@ -1,7 +1,96 @@
 // Generated from the Python-owned workspace overlay rules. Do not edit.
 export const WORKSPACE_OVERLAY_RULES = {
-  "contract_version": 1,
+  "contract_version": 2,
   "serving_endpoints_path": "/api/2.0/serving-endpoints",
+  "model_services": {
+    "path": "/api/2.1/unity-catalog/model-services",
+    "parents": [
+      "schemas/system.ai"
+    ],
+    "query": {
+      "view": "FULL"
+    },
+    "name_prefix": "model-services/",
+    "identity_fields": [
+      {
+        "kind": "served_entity",
+        "path": [
+          "config",
+          "routing",
+          "destinations",
+          "*",
+          "pay_per_token_config",
+          "model"
+        ],
+        "strip_prefix": "models/"
+      },
+      {
+        "kind": "endpoint_name",
+        "path": [
+          "config",
+          "routing",
+          "destinations",
+          "*",
+          "provisioned_throughput_config",
+          "model_serving_endpoint"
+        ],
+        "strip_prefix": "serving-endpoints/"
+      },
+      {
+        "kind": "external_model",
+        "path": [
+          "config",
+          "routing",
+          "destinations",
+          "*",
+          "external_model_config",
+          "target",
+          "model"
+        ]
+      }
+    ],
+    "api_type_tasks": [
+      {
+        "api_type": "mlflow/v1/chat/completions",
+        "task": "llm/v1/chat"
+      },
+      {
+        "api_type": "mlflow/v1/responses",
+        "task": "agent/v1/responses"
+      },
+      {
+        "api_type": "anthropic/v1/messages",
+        "task": "llm/v1/chat"
+      },
+      {
+        "api_type": "openai/v1/responses",
+        "task": "agent/v1/responses"
+      },
+      {
+        "api_type": "mlflow/v1/embeddings",
+        "task": "llm/v1/embeddings"
+      }
+    ],
+    "description_fields": [
+      [
+        "comment"
+      ]
+    ],
+    "external_destination_types": [
+      "DESTINATION_TYPE_EXTERNAL_FOUNDATION_MODEL"
+    ],
+    "foundation_destination_types": [
+      "DESTINATION_TYPE_PAY_PER_TOKEN_FOUNDATION_MODEL",
+      "DESTINATION_TYPE_PROVISIONED_THROUGHPUT_FOUNDATION_MODEL"
+    ],
+    "foundation_parents": [
+      "schemas/system.ai"
+    ]
+  },
+  "endpoint_kind_precedence": [
+    "model_service",
+    "serving_endpoint"
+  ],
   "principal": {
     "path": "/api/2.0/preview/scim/v2/Me",
     "fields": [
@@ -127,6 +216,14 @@ export const WORKSPACE_OVERLAY_RULES = {
     "function_calling": [
       "capabilities",
       "function_calling"
+    ],
+    "image_input": [
+      "capabilities",
+      "image_input"
+    ],
+    "reasoning": [
+      "capabilities",
+      "reasoning"
     ]
   },
   "task_types": {

@@ -9,6 +9,7 @@ import {
 import { WORKSPACE_OVERLAY_RULES } from "./_generated/workspace-rules.js";
 
 export const SERVING_ENDPOINTS_PATH: string = WORKSPACE_OVERLAY_RULES.serving_endpoints_path;
+export const MODEL_SERVICES_PATH: string = WORKSPACE_OVERLAY_RULES.model_services.path;
 export const CURRENT_USER_PATH: string = WORKSPACE_OVERLAY_RULES.principal.path;
 
 /** Workspace host (bare host or workspace URL) and the headers sent on its API requests. */
@@ -23,9 +24,13 @@ export type ModelServingConnectionGenerator = () => ModelServingConnection | Pro
 /** `modelServingClient` forms the browser-safe entry point accepts: a connection value or a connection generator. */
 export type BrowserModelServingClientOption = ModelServingConnection | ModelServingConnectionGenerator;
 
-/** Raw, unvalidated snake_case `GET /api/2.0/serving-endpoints` listing with all pages concatenated. */
+/**
+ * Raw, unvalidated snake_case workspace inventory with all pages concatenated: Serving Endpoints,
+ * plus Unity Gateway model services when the source can list them.
+ */
 export interface RawServingEndpointsListing {
   readonly endpoints: unknown[];
+  readonly model_services?: unknown[];
 }
 
 /**
@@ -35,7 +40,7 @@ export interface RawServingEndpointsListing {
 export interface ModelServingSnapshot {
   /** Workspace cache identity; absent when the source exposes no host. */
   readonly workspace?: WorkspaceIdentity;
-  /** Every Serving Endpoints page in the snake_case wire shape. */
+  /** Every Serving Endpoints page and every model service page in the snake_case wire shape. */
   listServingEndpoints(): Promise<RawServingEndpointsListing>;
   /** Non-secret principal identity (SCIM `Me` id, else userName); `undefined` when unavailable. */
   principal(): Promise<string | undefined>;
@@ -103,17 +108,37 @@ export function connectBrowserModelServing(
   throw new WorkspaceConnectionError(`Unsupported modelServingClient; expected ${supportedForms}`);
 }
 
-/** Snapshot over a raw-JSON GET transport: paged Serving Endpoints and SCIM `Me`. */
+/**
+ * Snapshot over a raw-JSON GET transport: paged Serving Endpoints, paged Unity Gateway model
+ * services, and SCIM `Me`. Both inventories are always listed because each can report fields the
+ * other lacks. A Serving Endpoints failure fails the refresh; a model services parent that fails
+ * (Unity Gateway unavailable, or no `USE SCHEMA`) contributes no services.
+ */
 export function requesterSnapshot(workspace: WorkspaceIdentity | undefined, get: WorkspaceGet): ModelServingSnapshot {
+  const pages = (path: string, key: string, query: Readonly<Record<string, string>>) =>
+    collectPages(async pageToken => {
+      const params = { ...query, ...(pageToken === undefined ? {} : { page_token: pageToken }) };
+      const page = await get(path, Object.keys(params).length ? params : undefined);
+      if (!page || typeof page !== "object") throw new TypeError(`${path} response is not a JSON object`);
+      const { [key]: items, next_page_token: next } = page as Record<string, unknown>;
+      return { endpoints: Array.isArray(items) ? items : [], next };
+    });
   return {
     ...(workspace === undefined ? {} : { workspace }),
-    listServingEndpoints: () =>
-      collectPages(async pageToken => {
-        const page = await get(SERVING_ENDPOINTS_PATH, pageToken === undefined ? undefined : { page_token: pageToken });
-        if (!page || typeof page !== "object") throw new TypeError("Serving Endpoints response is not a JSON object");
-        const { endpoints, next_page_token: next } = page as Record<string, unknown>;
-        return { endpoints: Array.isArray(endpoints) ? endpoints : [], next };
-      }),
+    listServingEndpoints: async () => {
+      const { endpoints } = await pages(SERVING_ENDPOINTS_PATH, "endpoints", {});
+      const services: unknown[] = [];
+      for (const parent of WORKSPACE_OVERLAY_RULES.model_services.parents) {
+        try {
+          services.push(
+            ...(await pages(MODEL_SERVICES_PATH, "model_services", { parent, ...WORKSPACE_OVERLAY_RULES.model_services.query })).endpoints,
+          );
+        } catch {
+          continue;
+        }
+      }
+      return { endpoints, model_services: services };
+    },
     principal: async () => principalIdentity(await get(CURRENT_USER_PATH)),
   };
 }

@@ -1,5 +1,5 @@
 {
-  "contract_version": 1,
+  "contract_version": 2,
   "catalog": {
     "schema_version": 16,
     "updated_at": "2026-12-03T18:16:40.015612Z",
@@ -1767,6 +1767,7 @@
   "endpoints": {
     "databricks-gpt-5-2": {
       "name": "databricks-gpt-5-2",
+      "kind": "serving_endpoint",
       "task": "llm/v1/chat",
       "type": "chat",
       "modalities": {
@@ -1804,6 +1805,7 @@
     },
     "databricks-gpt-6-3": {
       "name": "databricks-gpt-6-3",
+      "kind": "serving_endpoint",
       "display_name": "GPT 6.3",
       "description": "Private preview of OpenAI GPT 6.3.",
       "task": "llm/v1/chat",

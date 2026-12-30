@@ -1,6 +1,7 @@
 [
   {
     "name": "databricks-claude-sonnet-4-5",
+    "kind": "serving_endpoint",
     "display_name": "Claude Sonnet 4.5",
     "description": "Hybrid reasoning model from Anthropic served by Databricks.",
     "task": "llm/v1/chat",
@@ -37,6 +38,7 @@
   },
   {
     "name": "databricks-gemini-3-pro-image",
+    "kind": "serving_endpoint",
     "task": "llm/v1/chat",
     "type": "chat",
     "modalities": {
@@ -63,6 +65,7 @@
   },
   {
     "name": "databricks-gte-large-en",
+    "kind": "serving_endpoint",
     "display_name": "GTE Large (English)",
     "task": "llm/v1/embeddings",
     "type": "embedding",

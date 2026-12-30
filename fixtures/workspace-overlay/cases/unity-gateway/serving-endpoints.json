@@ -1,0 +1,118 @@
+{
+  "endpoints": [
+    {
+      "name": "databricks-claude-sonnet-4-5",
+      "state": {
+        "ready": "READY",
+        "config_update": "NOT_UPDATING"
+      },
+      "config": {
+        "served_entities": [
+          {
+            "name": "databricks-claude-sonnet-4-5",
+            "entity_name": "system.ai.claude-sonnet-4-5",
+            "foundation_model": {
+              "name": "system.ai.claude-sonnet-4-5",
+              "display_name": "Claude Sonnet 4.5 (endpoint)",
+              "description": "Description from the serving endpoint.",
+              "model_class": "claude-sonnet"
+            }
+          }
+        ]
+      },
+      "task": "llm/v1/chat",
+      "capabilities": {
+        "function_calling": true
+      },
+      "tags": []
+    },
+    {
+      "name": "databricks-private-new",
+      "state": {
+        "ready": "READY"
+      },
+      "config": {
+        "served_entities": [
+          {
+            "name": "databricks-private-new",
+            "entity_name": "system.ai.private-new"
+          }
+        ]
+      },
+      "task": "llm/v1/chat",
+      "tags": [
+        {
+          "key": "display_name",
+          "value": "Private New"
+        }
+      ],
+      "description": "Private model description from the serving endpoint."
+    }
+  ],
+  "model_services": [
+    {
+      "name": "model-services/system.ai.claude-sonnet-4-5",
+      "id": "00000000-0000-0000-0000-000000000001",
+      "securable_type": "MODEL_SERVICE",
+      "capabilities": {
+        "function_calling": false,
+        "image_input": true,
+        "reasoning": true
+      },
+      "supported_api_types": [
+        "mlflow/v1/chat/completions",
+        "anthropic/v1/messages",
+        "mlflow/v1/responses"
+      ],
+      "config": {
+        "routing": {
+          "destinations": [
+            {
+              "name": "system.ai.databricks-claude-sonnet-4-5",
+              "destination_type": "DESTINATION_TYPE_PAY_PER_TOKEN_FOUNDATION_MODEL",
+              "traffic_percentage": 100,
+              "pay_per_token_config": {
+                "model": "models/system.ai.databricks-claude-sonnet-4-5"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "model-services/system.ai.private-new",
+      "comment": "Private model description from Unity Gateway.",
+      "capabilities": {
+        "function_calling": true,
+        "image_input": false,
+        "reasoning": false
+      },
+      "supported_api_types": [
+        "mlflow/v1/chat/completions"
+      ],
+      "config": {
+        "routing": {}
+      }
+    },
+    {
+      "name": "model-services/system.ai.gte-large-en",
+      "capabilities": {
+        "function_calling": false,
+        "image_input": false,
+        "reasoning": false
+      },
+      "supported_api_types": [
+        "mlflow/v1/embeddings"
+      ],
+      "config": {
+        "routing": {}
+      }
+    },
+    {
+      "name": "model-services/system.ai.decision-only",
+      "supported_api_types": [
+        "typesafe/v1/systemone"
+      ]
+    }
+  ]
+}

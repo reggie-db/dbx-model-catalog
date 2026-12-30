@@ -1,5 +1,5 @@
 {
-  "contract_version": 1,
+  "contract_version": 2,
   "catalog": {
     "schema_version": 16,
     "updated_at": "2026-12-03T18:16:40.015612Z",
@@ -2038,6 +2038,7 @@
   "endpoints": {
     "team-mistral-large": {
       "name": "team-mistral-large",
+      "kind": "serving_endpoint",
       "display_name": "Mistral Large",
       "task": "llm/v1/chat",
       "type": "chat",
@@ -2079,6 +2080,7 @@
     },
     "team-openai-gpt": {
       "name": "team-openai-gpt",
+      "kind": "serving_endpoint",
       "description": "Team OpenAI route",
       "task": "llm/v1/chat",
       "type": "chat",

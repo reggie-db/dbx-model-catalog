@@ -1,6 +1,7 @@
 [
   {
     "name": "team-mistral-large",
+    "kind": "serving_endpoint",
     "display_name": "Mistral Large",
     "task": "llm/v1/chat",
     "type": "chat",
@@ -32,6 +33,7 @@
   },
   {
     "name": "team-openai-gpt",
+    "kind": "serving_endpoint",
     "description": "Team OpenAI route",
     "task": "llm/v1/chat",
     "type": "chat",

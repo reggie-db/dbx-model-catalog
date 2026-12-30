@@ -1,6 +1,7 @@
 [
   {
     "name": "mystery-endpoint",
+    "kind": "serving_endpoint",
     "source": "custom",
     "capabilities": {},
     "identities": [

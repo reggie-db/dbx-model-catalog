@@ -1,0 +1,35 @@
+{
+  "description": "Unity Gateway model services merged with serving endpoints for the same model. Each overlay field takes the model service value first, then the serving endpoint value, then the public record: the service's function calling wins, the endpoint fills the display name and description the service lacks. Unmatched peers merge through a shared identity, an embedding service gets its own invocable record, and a service with no mapped API type is listed without a record.",
+  "refresh": {
+    "status": "current",
+    "workspace": "id:1234567890123456",
+    "persistent": true,
+    "refreshed_at": "2026-12-03T18:00:00Z",
+    "attempted_at": "2026-12-03T18:00:00Z",
+    "age_seconds": 0
+  },
+  "search": [
+    "claude sonnet",
+    "private"
+  ],
+  "filters": [
+    {
+      "capability": [
+        "tools"
+      ],
+      "limit": null
+    },
+    {
+      "type": [
+        "embedding"
+      ],
+      "limit": null
+    }
+  ],
+  "resolve": [
+    "system.ai.claude-sonnet-4-5",
+    "system.ai.private-new",
+    "databricks-private-new",
+    "system.ai.decision-only"
+  ]
+}

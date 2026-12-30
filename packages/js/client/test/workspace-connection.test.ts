@@ -60,6 +60,11 @@ function recordingFetch(respond: (url: URL, headers: Headers) => unknown) {
 
 const pagedEndpoints = (url: URL) => {
   if (url.pathname.endsWith("/Me")) return { id: "user-1", userName: "a@example.com" };
+  if (url.pathname.endsWith("/model-services")) {
+    return url.searchParams.get("page_token") === "s2"
+      ? { model_services: [{ name: "model-services/system.ai.b" }] }
+      : { model_services: [{ name: "model-services/system.ai.a" }], next_page_token: "s2" };
+  }
   return url.searchParams.get("page_token") === "p2"
     ? { endpoints: [{ name: "b" }] }
     : { endpoints: [{ name: "a" }], next_page_token: "p2" };
@@ -177,11 +182,16 @@ describe("transport", () => {
     );
     const snapshot = await connector.snapshot();
     expect(snapshot.workspace).toEqual({ kind: "workspace_id", value: "1" });
-    expect(await snapshot.listServingEndpoints()).toEqual({ endpoints: [{ name: "a" }, { name: "b" }] });
+    expect(await snapshot.listServingEndpoints()).toEqual({
+      endpoints: [{ name: "a" }, { name: "b" }],
+      model_services: [{ name: "model-services/system.ai.a" }, { name: "model-services/system.ai.b" }],
+    });
     expect(await snapshot.principal()).toBe("user-1");
     expect(calls.map(call => call.url.toString())).toEqual([
       "https://adb-1.2.azuredatabricks.net/api/2.0/serving-endpoints",
       "https://adb-1.2.azuredatabricks.net/api/2.0/serving-endpoints?page_token=p2",
+      "https://adb-1.2.azuredatabricks.net/api/2.1/unity-catalog/model-services?parent=schemas%2Fsystem.ai&view=FULL",
+      "https://adb-1.2.azuredatabricks.net/api/2.1/unity-catalog/model-services?parent=schemas%2Fsystem.ai&view=FULL&page_token=s2",
       "https://adb-1.2.azuredatabricks.net/api/2.0/preview/scim/v2/Me",
     ]);
     expect(calls.every(call => call.headers.get("authorization") === "Bearer t")).toBe(true);
@@ -201,25 +211,26 @@ describe("transport", () => {
     await (await connector.snapshot()).listServingEndpoints();
     expect(generation).toBe(2);
     expect(calls.map(call => call.headers.get("authorization"))).toEqual([
-      "Bearer t1",
-      "Bearer t1",
-      "Bearer t1",
-      "Bearer t2",
-      "Bearer t2",
+      ...Array(5).fill("Bearer t1"),
+      ...Array(4).fill("Bearer t2"),
     ]);
-    expect(calls[2]?.url.toString()).toBe("https://fevm-x.cloud.databricks.com/api/2.0/preview/scim/v2/Me");
+    expect(calls[4]?.url.toString()).toBe("https://fevm-x.cloud.databricks.com/api/2.0/preview/scim/v2/Me");
   });
 
   test("workspace client form uses the SDK transport and authenticated headers", async () => {
-    const { client, requests } = fakeWorkspaceClient(options =>
-      options.path.endsWith("/Me") ? { id: "sp-1" } : { endpoints: [{ name: "x" }] },
-    );
+    const { client, requests } = fakeWorkspaceClient(options => {
+      if (options.path.endsWith("/Me")) return { id: "sp-1" };
+      if (options.path.endsWith("/model-services")) throw new Error("Unity Gateway unavailable");
+      return { endpoints: [{ name: "x" }] };
+    });
     const snapshot = await connectModelServing(client).snapshot();
-    expect(await snapshot.listServingEndpoints()).toEqual({ endpoints: [{ name: "x" }] });
+    // A failed model services listing contributes no services; Serving Endpoints still apply.
+    expect(await snapshot.listServingEndpoints()).toEqual({ endpoints: [{ name: "x" }], model_services: [] });
     expect(await snapshot.principal()).toBe("sp-1");
-    expect(requests.map(request => [request.method, request.path, request.raw])).toEqual([
-      ["GET", "/api/2.0/serving-endpoints", false],
-      ["GET", "/api/2.0/preview/scim/v2/Me", false],
+    expect(requests.map(request => [request.method, request.path, request.raw, request.query])).toEqual([
+      ["GET", "/api/2.0/serving-endpoints", false, undefined],
+      ["GET", "/api/2.1/unity-catalog/model-services", false, { parent: "schemas/system.ai", view: "FULL" }],
+      ["GET", "/api/2.0/preview/scim/v2/Me", false, undefined],
     ]);
     expect(snapshot.workspace).toEqual({ kind: "workspace_id", value: "123" });
   });

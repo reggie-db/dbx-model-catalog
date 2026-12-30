@@ -24,6 +24,7 @@ import type {
   SelectionFeed,
   SelectionModel,
   SelectionMetadata,
+  ModelService,
   ServingEndpoint,
   ServingEndpointsResponse,
   Status,
@@ -125,6 +126,9 @@ export const ServingEndpointsResponseSchema =
 /** Runtime schema for one raw serving endpoint. */
 export const ServingEndpointSchema = modelCatalogDefinitionSchema<ServingEndpoint>("ServingEndpoint");
 
+/** Runtime schema for one raw Unity Gateway model service. */
+export const ModelServiceSchema = modelCatalogDefinitionSchema<ModelService>("ModelService");
+
 /** Validate an untrusted catalog payload against the Python-owned contract. */
 export function parseModelCatalog(value: unknown): ModelCatalog {
   return ModelCatalogSchema.parse(value);
@@ -158,4 +162,9 @@ export function parseServingEndpointsResponse(value: unknown): ServingEndpointsR
 /** Validate one raw serving endpoint. */
 export function parseServingEndpoint(value: unknown): ServingEndpoint {
   return ServingEndpointSchema.parse(value);
+}
+
+/** Validate one raw Unity Gateway model service. */
+export function parseModelService(value: unknown): ModelService {
+  return ModelServiceSchema.parse(value);
 }

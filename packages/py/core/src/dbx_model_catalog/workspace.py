@@ -190,22 +190,43 @@ class WorkspaceSnapshot:
         return principal_identity(body)
 
     def listing(self) -> dict[str, list[Any]]:
-        """Every Serving Endpoints page, following ``next_page_token`` until absent or repeated."""
-        endpoints: list[Any] = []
+        """Both workspace inventories: every Serving Endpoints page and every model service page.
+
+        Both sources are always listed, because each can report fields the other
+        lacks. A Serving Endpoints failure fails the refresh. Model services are
+        listed per configured parent; a parent that fails (Unity Gateway
+        unavailable, or no ``USE SCHEMA``) contributes no services.
+        """
+        endpoints = self._pages(WORKSPACE_OVERLAY_RULES.serving_endpoints_path, "endpoints", {})
+        services: list[Any] = []
+        for parent in WORKSPACE_OVERLAY_RULES.model_services.parents:
+            try:
+                services.extend(
+                    self._pages(
+                        WORKSPACE_OVERLAY_RULES.model_services.path,
+                        "model_services",
+                        {"parent": parent, **WORKSPACE_OVERLAY_RULES.model_services.query},
+                    )
+                )
+            except Exception:
+                continue
+        return {"endpoints": endpoints, "model_services": services}
+
+    def _pages(self, path: str, key: str, query: Mapping[str, str]) -> list[Any]:
+        """Follow ``next_page_token`` until it is absent or repeats."""
+        items: list[Any] = []
         seen: set[str] = set()
         token: str | None = None
         while True:
-            page = self.get(
-                WORKSPACE_OVERLAY_RULES.serving_endpoints_path,
-                None if token is None else {"page_token": token},
-            )
+            params = {**query, **({} if token is None else {"page_token": token})}
+            page = self.get(path, params or None)
             if not isinstance(page, Mapping):
-                raise TypeError("Serving Endpoints response is not a JSON object")
-            items = page.get("endpoints")
-            endpoints.extend(items if isinstance(items, list) else [])
+                raise TypeError(f"{path} response is not a JSON object")
+            values = page.get(key)
+            items.extend(values if isinstance(values, list) else [])
             token = page.get("next_page_token")
             if not isinstance(token, str) or not token or token in seen:
-                return {"endpoints": endpoints}
+                return items
             seen.add(token)
 
     def endpoints(self) -> list[WorkspaceEndpoint]:

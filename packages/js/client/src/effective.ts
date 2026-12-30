@@ -28,8 +28,13 @@ type Json = Record<string, unknown>;
  * - A repeated endpoint name keeps its first entry.
  * - An endpoint matches the first identity candidate the public index resolves exactly
  *   (case-insensitive) or by normalized identity; never fuzzy.
- * - Each overlay field the endpoint supplies replaces the public value (origin `workspace`) and
- *   drops `sources[target]`; omitted fields keep the public value and sources (origin `public`).
+ * - Endpoints for the same model are peers: those matching the same public record, or, when
+ *   unmatched, sharing an identity value. Each overlay field takes the first value in
+ *   `endpoint_kind_precedence` order (a Unity Gateway model service, then a serving endpoint, by
+ *   name within a kind). Peers of the same kind are separate deployments and never fill each
+ *   other's fields.
+ * - Each merged overlay field replaces the public value (origin `workspace`) and drops
+ *   `sources[target]`; omitted fields keep the public value and sources (origin `public`).
  *   Unmatched endpoints start from schema-required placeholders (origin `placeholder`).
  * - An unmatched endpoint whose task maps to no type gets no record or search document: it is
  *   listed in `endpoints` only, with no field origins, because any type would be invented.
@@ -51,17 +56,20 @@ export function buildEffectiveCatalog(
     ...unique.keys(),
   ].map(value => value.toLowerCase()));
 
+  const matches = new Map([...unique].map(([name, endpoint]) => [name, matchEndpoint(endpoint, index)]));
+  const chains = peerChains(unique, matches);
   const overlays: Record<string, EffectiveEndpoint> = {};
   const endpointModels = new Map<string, CatalogModel>();
   for (const name of [...unique.keys()].sort(compareCodePoints)) {
     const endpoint = unique.get(name)!;
-    const match = matchEndpoint(endpoint, index);
-    if (!match && endpoint.type == null) {
+    const match = matches.get(name);
+    const peers = chains.get(name)!;
+    if (!match && merged(peers, "type") == null) {
       overlays[name] = { ...structuredClone(endpoint), fields: {} };
       continue;
     }
     const matched = match ? publicCatalog.models[match.id] : undefined;
-    const { data, fields } = overlay(endpoint, matched);
+    const { data, fields } = overlay(endpoint, peers, matched);
     const extra: string[] = [];
     for (const candidate of endpoint.identities) {
       const key = candidate.value.toLowerCase();
@@ -139,8 +147,70 @@ function matchEndpoint(endpoint: WorkspaceEndpoint, index: CatalogIdentityIndex)
   return match;
 }
 
+/**
+ * Each endpoint's merge chain: peers of higher-precedence kinds, itself, then lower-precedence
+ * kinds. Matched endpoints are peers when they match the same public record; unmatched endpoints
+ * when they share any identity value (case-insensitive), transitively.
+ */
+function peerChains(
+  unique: ReadonlyMap<string, WorkspaceEndpoint>,
+  matches: ReadonlyMap<string, MatchedPublicIdentity | undefined>,
+): Map<string, WorkspaceEndpoint[]> {
+  const parent = new Map([...unique.keys()].map(name => [name, name]));
+  const find = (name: string): string => {
+    while (parent.get(name) !== name) {
+      parent.set(name, parent.get(parent.get(name)!)!);
+      name = parent.get(name)!;
+    }
+    return name;
+  };
+  const owners = new Map<string, string>();
+  const names = [...unique.keys()].sort(compareCodePoints);
+  for (const name of names) {
+    const match = matches.get(name);
+    const keys = match
+      ? [`public:${match.id}`]
+      : [name, ...unique.get(name)!.identities.map(item => item.value)].map(value => `identity:${value.toLowerCase()}`);
+    for (const key of keys) {
+      const owner = owners.get(key);
+      if (owner !== undefined) parent.set(find(name), find(owner));
+      else owners.set(key, name);
+    }
+  }
+  const precedence = new Map<string, number>(RULES.endpoint_kind_precedence.map((kind, position) => [kind, position]));
+  const rank = (endpoint: WorkspaceEndpoint) => precedence.get(endpoint.kind) ?? precedence.size;
+  const members = new Map<string, WorkspaceEndpoint[]>();
+  for (const name of names) {
+    const root = find(name);
+    if (!members.has(root)) members.set(root, []);
+    members.get(root)!.push(unique.get(name)!);
+  }
+  const chains = new Map<string, WorkspaceEndpoint[]>();
+  for (const [name, endpoint] of unique) {
+    const others = members.get(find(name))!
+      .filter(peer => peer.kind !== endpoint.kind)
+      .sort((left, right) => rank(left) - rank(right) || compareCodePoints(left.name, right.name));
+    chains.set(name, [
+      ...others.filter(peer => rank(peer) < rank(endpoint)),
+      endpoint,
+      ...others.filter(peer => rank(peer) > rank(endpoint)),
+    ]);
+  }
+  return chains;
+}
+
+/** First non-null value at `path` across peers in chain order. */
+function merged(peers: readonly WorkspaceEndpoint[], path: string): unknown {
+  for (const peer of peers) {
+    const value = getPath(peer, path);
+    if (value != null) return value;
+  }
+  return undefined;
+}
+
 function overlay(
   endpoint: WorkspaceEndpoint,
+  peers: readonly WorkspaceEndpoint[],
   matched: CatalogModel | undefined,
 ): { data: Json; fields: Record<string, FieldOrigin> } {
   const fields: Record<string, FieldOrigin> = {};
@@ -171,7 +241,7 @@ function overlay(
   const sources = data.sources as Json;
   for (const rule of RULES.overlay_fields) {
     if ("unmatched_only" in rule && rule.unmatched_only && matched) continue;
-    const value = getPath(endpoint, rule.source);
+    const value = merged(peers, rule.source);
     if (value != null) {
       setPath(data, rule.target, structuredClone(value));
       delete sources[rule.target];

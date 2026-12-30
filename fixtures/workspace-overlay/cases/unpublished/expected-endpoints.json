@@ -1,6 +1,7 @@
 [
   {
     "name": "databricks-gpt-5-2",
+    "kind": "serving_endpoint",
     "task": "llm/v1/chat",
     "type": "chat",
     "modalities": {
@@ -27,6 +28,7 @@
   },
   {
     "name": "databricks-gpt-6-3",
+    "kind": "serving_endpoint",
     "display_name": "GPT 6.3",
     "description": "Private preview of OpenAI GPT 6.3.",
     "task": "llm/v1/chat",

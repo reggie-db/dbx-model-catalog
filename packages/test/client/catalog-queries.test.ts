@@ -49,6 +49,20 @@ duet(
       it("every filter case returns the same records in both languages", async () => {
         sameAcrossLanguages(language, "published filters", plain(await filter(catalog, searchIndex, filterCases)));
       });
+
+      it("published records carry parsed Unity Gateway access per cloud", async () => {
+        const [records] = await filter(catalog, searchIndex, [{ limit: null }]);
+        const neon = records!.find(record => record.id === "system.ai.gemini-4-neon");
+        assert.deepEqual(plain(neon?.availability.aws?.unity_gateway), { required: true, model: "system.ai.gemini-4-neon" });
+        const sonnet = records!.find(record => record.id === "system.ai.claude-sonnet-4-6");
+        assert.equal(sonnet?.availability.aws?.unity_gateway ?? null, null);
+        const gatewayOnly = records!
+          .filter(record => Object.values(record.availability).some(item => item.unity_gateway?.required))
+          .map(record => record.id)
+          .sort();
+        sameAcrossLanguages(language, "gateway-only records", gatewayOnly);
+        assert.ok(gatewayOnly.length >= 10);
+      });
     });
 
     describe(`catalog search (${language})`, () => {

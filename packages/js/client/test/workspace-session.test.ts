@@ -41,6 +41,7 @@ function workspace(listing: unknown = unpublished) {
         state.users += 1;
         return state.me ? Response.json({ id: "42" }) : new Response("no", { status: 403 });
       }
+      if (url.pathname.endsWith("/model-services")) return Response.json({ model_services: [] });
       state.listings += 1;
       return state.fail ? new Response("down", { status: 503 }) : Response.json(listing);
     },
@@ -139,7 +140,7 @@ describe("refresh schedule", () => {
     const status = await catalog.workspaceStatus();
     expect(status).toMatchObject({ status: "current", workspace: "id:987", persistent: false });
     expect(calls).toBe(1);
-    expect(state.paths).toEqual(["/api/2.0/preview/scim/v2/Me", "/api/2.0/serving-endpoints"]);
+    expect(state.paths).toEqual(["/api/2.0/preview/scim/v2/Me", "/api/2.0/serving-endpoints", "/api/2.1/unity-catalog/model-services"]);
     await catalog.refreshWorkspace();
     expect(calls).toBe(2);
   });

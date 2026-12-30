@@ -449,6 +449,17 @@
             ],
             "default": null,
             "title": "Requirements"
+          },
+          "unity_gateway": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UnityGatewayAccess"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -1677,9 +1688,18 @@
         "description": "Accessible endpoint: normalized live metadata, public match, and field provenance.",
         "properties": {
           "name": {
-            "description": "Invocable serving endpoint name.",
+            "description": "Invocable name: the serving endpoint name, or the model service's three-part name (catalog.schema.service) to send as the Unity Gateway model.",
             "minLength": 1,
             "title": "Name",
+            "type": "string"
+          },
+          "kind": {
+            "description": "serving_endpoint: query through /serving-endpoints. model_service: query through Unity Gateway (/ai-gateway) with name as the model.",
+            "enum": [
+              "serving_endpoint",
+              "model_service"
+            ],
+            "title": "Kind",
             "type": "string"
           },
           "display_name": {
@@ -1792,6 +1812,22 @@
             "title": "Identities",
             "type": "array"
           },
+          "api_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Unity Gateway API types a model service supports, such as mlflow/v1/responses.",
+            "title": "Api Types"
+          },
           "match": {
             "anyOf": [
               {
@@ -1814,6 +1850,7 @@
         },
         "required": [
           "name",
+          "kind",
           "source",
           "capabilities",
           "identities",
@@ -1958,6 +1995,53 @@
           "url"
         ],
         "title": "EvidenceSourceStatus",
+        "type": "object"
+      },
+      "ExternalDestinationConfig": {
+        "properties": {
+          "model_provider_service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Model Provider Service"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalDestinationTarget"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "ExternalDestinationConfig",
+        "type": "object"
+      },
+      "ExternalDestinationTarget": {
+        "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Model"
+          }
+        },
+        "title": "ExternalDestinationTarget",
         "type": "object"
       },
       "ExternalModel": {
@@ -2492,7 +2576,8 @@
             "enum": [
               16,
               18,
-              19
+              19,
+              20
             ],
             "title": "Schema Version",
             "type": "integer"
@@ -2856,6 +2941,229 @@
         "title": "ModelSearchResults",
         "type": "object"
       },
+      "ModelService": {
+        "description": "One Unity Gateway model service from ``GET /api/2.1/unity-catalog/model-services``.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Id"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Comment"
+          },
+          "supported_api_types": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Supported Api Types",
+            "type": "array"
+          },
+          "capabilities": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelServiceCapabilities"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelServiceConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "ModelService",
+        "type": "object"
+      },
+      "ModelServiceCapabilities": {
+        "description": "Explicit model service capabilities reported by Unity Gateway.",
+        "properties": {
+          "function_calling": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Function Calling"
+          },
+          "image_input": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Image Input"
+          },
+          "reasoning": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reasoning"
+          }
+        },
+        "title": "ModelServiceCapabilities",
+        "type": "object"
+      },
+      "ModelServiceConfig": {
+        "properties": {
+          "routing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelServiceRouting"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "ModelServiceConfig",
+        "type": "object"
+      },
+      "ModelServiceDestination": {
+        "description": "One routing destination of a model service (listed with ``view=FULL``).",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "destination_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Destination Type"
+          },
+          "traffic_percentage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Traffic Percentage"
+          },
+          "pay_per_token_config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayPerTokenDestinationConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "provisioned_throughput_config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvisionedThroughputDestinationConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "external_model_config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalDestinationConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "ModelServiceDestination",
+        "type": "object"
+      },
+      "ModelServiceRouting": {
+        "properties": {
+          "destinations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ModelServiceDestination"
+            },
+            "title": "Destinations",
+            "type": "array"
+          }
+        },
+        "title": "ModelServiceRouting",
+        "type": "object"
+      },
       "ModelSummary": {
         "description": "The fields needed to compare models, without sources, rankings or evidence.",
         "properties": {
@@ -3045,6 +3353,24 @@
         "title": "OverlayServingEndpointsResponse",
         "type": "object"
       },
+      "PayPerTokenDestinationConfig": {
+        "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Model"
+          }
+        },
+        "title": "PayPerTokenDestinationConfig",
+        "type": "object"
+      },
       "Price": {
         "additionalProperties": false,
         "description": "Normalized Databricks price in one currency.",
@@ -3112,6 +3438,24 @@
           "detail"
         ],
         "title": "ProblemDetails",
+        "type": "object"
+      },
+      "ProvisionedThroughputDestinationConfig": {
+        "properties": {
+          "model_serving_endpoint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Model Serving Endpoint"
+          }
+        },
+        "title": "ProvisionedThroughputDestinationConfig",
         "type": "object"
       },
       "Rankings": {
@@ -3611,7 +3955,8 @@
             "enum": [
               16,
               18,
-              19
+              19,
+              20
             ],
             "title": "Schema Version",
             "type": "integer"
@@ -4202,6 +4547,30 @@
             ],
             "default": null,
             "title": "Function Calling"
+          },
+          "image_input": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Image Input"
+          },
+          "reasoning": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reasoning"
           }
         },
         "title": "ServingEndpointCapabilities",
@@ -4288,7 +4657,7 @@
         "type": "object"
       },
       "ServingEndpointsResponse": {
-        "description": "Raw ``GET /api/2.0/serving-endpoints`` response body.",
+        "description": "Raw workspace inventory: the ``GET /api/2.0/serving-endpoints`` body plus model services.\n\n``model_services`` holds every Unity Gateway model service listed for the\nconfigured parents; it is absent from the Serving Endpoints response itself.",
         "properties": {
           "endpoints": {
             "default": [],
@@ -4296,6 +4665,14 @@
               "$ref": "#/components/schemas/ServingEndpoint"
             },
             "title": "Endpoints",
+            "type": "array"
+          },
+          "model_services": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ModelService"
+            },
+            "title": "Model Services",
             "type": "array"
           }
         },
@@ -4631,6 +5008,57 @@
         "title": "Unit",
         "type": "string"
       },
+      "UnityGatewayAccess": {
+        "additionalProperties": false,
+        "description": "How to reach this cloud-provider deployment through Unity Gateway.",
+        "properties": {
+          "required": {
+            "description": "True when Databricks documents the deployment as queryable only through Unity Gateway. Direct queries to the endpoint_name serving endpoint are rejected.",
+            "title": "Required",
+            "type": "boolean"
+          },
+          "model": {
+            "description": "Model service name to send as the model in Unity Gateway requests.",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Model",
+            "type": "string"
+          },
+          "apis": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/UnityGatewayApi"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Query APIs Databricks documents for Unity Gateway requests. Absent when not documented.",
+            "title": "Apis"
+          }
+        },
+        "required": [
+          "required",
+          "model"
+        ],
+        "title": "UnityGatewayAccess",
+        "type": "object"
+      },
+      "UnityGatewayApi": {
+        "description": "Query API that Databricks documents for Unity Gateway requests.",
+        "enum": [
+          "chat_completions",
+          "anthropic_messages",
+          "responses",
+          "system_one"
+        ],
+        "title": "UnityGatewayApi",
+        "type": "string"
+      },
       "ValidationFailure": {
         "description": "One validation failure, shaped like RFC 9457's validation example.",
         "properties": {
@@ -4885,6 +5313,32 @@
             ],
             "default": null,
             "title": "Function Calling"
+          },
+          "image_input": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Accepts image input, as Unity Gateway reports it.",
+            "title": "Image Input"
+          },
+          "reasoning": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Reasoning model, as Unity Gateway reports it.",
+            "title": "Reasoning"
           }
         },
         "title": "WorkspaceEndpointCapabilities",

@@ -75,9 +75,46 @@ class WorkspaceIdentityRules(_Rules):
     query_parameters: tuple[str, ...]
 
 
+class ModelServiceApiTask(_Rules):
+    """Serving task whose type and modalities a model service supporting ``api_type`` takes."""
+
+    api_type: str
+    task: str
+
+
+class ModelServiceIdentityRule(_Rules):
+    """Identity read from a model service field; ``strip_prefix`` removes a resource-name prefix."""
+
+    kind: IdentityCandidateKind
+    path: tuple[str, ...]
+    strip_prefix: str | None = None
+
+
+class ModelServiceRules(_Rules):
+    """Unity Gateway model service discovery and normalization."""
+
+    path: str
+    parents: tuple[str, ...]
+    query: dict[str, str]
+    name_prefix: str
+    identity_fields: tuple[ModelServiceIdentityRule, ...]
+    foundation_parents: tuple[str, ...]
+    api_type_tasks: tuple[ModelServiceApiTask, ...]
+    description_fields: tuple[tuple[str, ...], ...]
+    external_destination_types: tuple[str, ...]
+    foundation_destination_types: tuple[str, ...]
+
+
+EndpointKind = Literal["serving_endpoint", "model_service"]
+
+
 class WorkspaceOverlayRules(_Rules):
     contract_version: int
     serving_endpoints_path: str
+    model_services: ModelServiceRules
+    # Overlay values merge per field: the first kind listed that supplies a value wins,
+    # and later kinds fill fields earlier kinds leave empty, before the public record.
+    endpoint_kind_precedence: tuple[EndpointKind, ...]
     principal: PrincipalRules
     cache: CacheRules
     identity_fields: tuple[IdentityFieldRule, ...]
@@ -109,6 +146,7 @@ WORKSPACE_OVERLAY_RULES = WorkspaceOverlayRules.model_validate_json(
 )
 
 __all__ = [
+    "EndpointKind",
     "IdentityCandidateKind",
     "WORKSPACE_OVERLAY_RULES",
     "WorkspaceOverlayRules",

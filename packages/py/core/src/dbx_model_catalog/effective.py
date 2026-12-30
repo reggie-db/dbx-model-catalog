@@ -141,10 +141,17 @@ def build_effective_catalog(
     * Endpoints are processed by name; a repeated name keeps its first entry.
     * An endpoint matches the first of its identity candidates that the public
       identity index resolves exactly (case-insensitive) or by normalized identity.
-    * A matched endpoint's record copies the public record, then each overlay
-      field the endpoint supplies replaces the public value (origin ``workspace``)
-      and drops ``sources[target]``; omitted fields keep the public value and
-      sources (origin ``public``).
+    * Endpoints for the same model are peers: those matching the same public
+      record, or, when unmatched, sharing an identity value. Each overlay field
+      takes the first value in ``endpoint_kind_precedence`` order (a Unity
+      Gateway model service, then a serving endpoint, by name within a kind),
+      so a serving endpoint fills fields its model service leaves empty and a
+      model service overrides its serving endpoint. Peers of the same kind are
+      separate deployments and never fill each other's fields.
+    * A matched endpoint's record copies the public record, then each merged
+      overlay field replaces the public value (origin ``workspace``) and drops
+      ``sources[target]``; omitted fields keep the public value and sources
+      (origin ``public``).
     * An unmatched endpoint gets a sparse record of placeholders (origin
       ``placeholder``) overlaid with its live fields, including task-derived type
       and modalities. An unmatched endpoint whose task maps to no type gets no
@@ -169,16 +176,20 @@ def build_effective_catalog(
         for identity in (model_id, *model.aliases)
     } | {name.lower() for name in unique}
 
+    matches = {name: _match(endpoint, index) for name, endpoint in unique.items()}
+    groups = _peer_groups(unique, matches, rules)
+
     overlays: dict[str, EffectiveEndpoint] = {}
     endpoint_models: dict[str, CatalogModel] = {}
     for name in sorted(unique):
         endpoint = unique[name]
-        match = _match(endpoint, index)
-        if match is None and endpoint.type is None:
+        match = matches[name]
+        peers = groups[name]
+        if match is None and _merged(peers, "type") is None:
             overlays[name] = EffectiveEndpoint(**endpoint.model_dump(), fields={})
             continue
         matched = public.models[match.id] if match else None
-        data, fields = _overlay(endpoint, matched, rules)
+        data, fields = _overlay(endpoint, peers, matched, rules)
         extra = []
         for candidate in endpoint.identities:
             key = candidate.value.lower()
@@ -283,8 +294,70 @@ def _match(
     return match
 
 
+def _peer_groups(
+    unique: Mapping[str, WorkspaceEndpoint],
+    matches: Mapping[str, MatchedPublicIdentity | None],
+    rules: WorkspaceOverlayRules,
+) -> dict[str, list[WorkspaceEndpoint]]:
+    """Each endpoint's merge chain: peers of higher-precedence kinds, itself, then lower-precedence kinds.
+
+    Matched endpoints are peers when they match the same public record.
+    Unmatched endpoints are peers when they share any identity value
+    (case-insensitive), transitively. Peers of the endpoint's own kind are
+    separate deployments and stay out of its chain; other kinds are ordered by
+    ``endpoint_kind_precedence``, then by name.
+    """
+    parent = {name: name for name in unique}
+
+    def find(name: str) -> str:
+        while parent[name] != name:
+            parent[name] = parent[parent[name]]
+            name = parent[name]
+        return name
+
+    owners: dict[str, str] = {}
+    for name in sorted(unique):
+        match = matches[name]
+        keys = (
+            [f"public:{match.id}"]
+            if match is not None
+            else [f"identity:{value.lower()}" for value in (name, *(item.value for item in unique[name].identities))]
+        )
+        for key in keys:
+            if key in owners:
+                parent[find(name)] = find(owners[key])
+            else:
+                owners[key] = name
+    precedence = {kind: position for position, kind in enumerate(rules.endpoint_kind_precedence)}
+    members: dict[str, list[WorkspaceEndpoint]] = {}
+    for name in sorted(unique):
+        members.setdefault(find(name), []).append(unique[name])
+    chains: dict[str, list[WorkspaceEndpoint]] = {}
+    for name, endpoint in unique.items():
+        others = sorted(
+            (peer for peer in members[find(name)] if peer.kind != endpoint.kind),
+            key=lambda item: (precedence.get(item.kind, len(precedence)), item.name),
+        )
+        rank = precedence.get(endpoint.kind, len(precedence))
+        chains[name] = [
+            *(peer for peer in others if precedence.get(peer.kind, len(precedence)) < rank),
+            endpoint,
+            *(peer for peer in others if precedence.get(peer.kind, len(precedence)) > rank),
+        ]
+    return chains
+
+
+def _merged(peers: Iterable[WorkspaceEndpoint], path: str) -> Any:
+    """First non-null value at ``path`` across peers in precedence order."""
+    for peer in peers:
+        if (value := _get(peer.model_dump(mode="json"), path)) is not None:
+            return value
+    return None
+
+
 def _overlay(
     endpoint: WorkspaceEndpoint,
+    peers: list[WorkspaceEndpoint],
     matched: CatalogModel | None,
     rules: WorkspaceOverlayRules,
 ) -> tuple[dict[str, Any], dict[str, FieldOrigin]]:
@@ -310,11 +383,10 @@ def _overlay(
         for target, value in rules.placeholders.items():
             _set(data, target, copy.deepcopy(value))
             fields[target] = FieldOrigin.placeholder
-    live = endpoint.model_dump(mode="json")
     for rule in rules.overlay_fields:
         if rule.unmatched_only and matched is not None:
             continue
-        value = _get(live, rule.source)
+        value = _merged(peers, rule.source)
         if value is not None:
             _set(data, rule.target, value)
             data["sources"].pop(rule.target, None)

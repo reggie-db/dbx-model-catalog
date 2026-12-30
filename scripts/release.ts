@@ -9,7 +9,7 @@ const REMOTE = "origin";
 const RELEASE_BRANCH = "main";
 const args = new Set(process.argv.slice(2));
 const increments = (["patch", "minor", "major"] as const).filter((value) => args.has(value));
-const knownArgs = new Set(["patch", "minor", "major", "--dry-run"]);
+const knownArgs = new Set(["patch", "minor", "major", "--dry-run", "--skip-live"]);
 const unknownArgs = [...args].filter((value) => !knownArgs.has(value));
 
 if (increments.length > 1) throw new Error("Choose only one increment: patch, minor, or major.");
@@ -17,6 +17,8 @@ if (unknownArgs.length > 0) throw new Error(`Unknown release argument: ${unknown
 
 const increment: Increment = increments[0] ?? "patch";
 const dryRun = args.has("--dry-run");
+// Live workspace tests are required for a release unless --skip-live; `bun run check` inherits this.
+if (!args.has("--skip-live")) process.env.DBX_MODEL_CATALOG_REQUIRE_LIVE = "1";
 const versionFiles = await discoverVersionFiles();
 const generatedFiles = (await git(["ls-files", "packages/js/client/src/_generated"]))
   .split(/\r?\n/u)

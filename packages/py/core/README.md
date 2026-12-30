@@ -52,7 +52,7 @@ with (
 `close()` waits for a workspace refresh in progress; `with` calls it.
 
 The published catalog is
-<https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v19/catalog.json>.
+<https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v20/catalog.json>.
 `ModelCatalogClient.from_published()` caches the payload for one hour in the
 platform-native user cache directory. Pass `refresh=True` to replace the
 cached value or `cache_ttl` to change its lifetime. The package selects the
@@ -177,7 +177,7 @@ with create_model_catalog_client(
         print(name, endpoint.state, endpoint.match and endpoint.match.id, endpoint.fields)
 ```
 
-`catalog()` is the merged schema-v18 `ModelCatalog`, keyed by invocable
+`catalog()` is the merged schema-v20 `ModelCatalog`, keyed by invocable
 endpoint name, and `public_catalog` is the downloaded baseline.
 `effective_catalog()` is an `EffectiveModelCatalog` that adds:
 

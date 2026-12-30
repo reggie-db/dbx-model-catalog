@@ -31,6 +31,8 @@ from dbx_model_catalog.workspace import ModelServingConnector, workspace_cache_k
 
 FIXTURES = Path(__file__).resolve().parents[4] / "fixtures" / "workspace-overlay"
 ENDPOINTS_PATH = "/api/2.0/serving-endpoints"
+MODEL_SERVICES_PATH = "/api/2.1/unity-catalog/model-services"
+MODEL_SERVICES_QUERY = "parent=schemas%2Fsystem.ai&view=FULL"
 ME_PATH = "/api/2.0/preview/scim/v2/Me"
 PRIVATE = json.loads((FIXTURES / "cases" / "unpublished" / "serving-endpoints.json").read_text())
 HOST = "https://adb-1234567890123456.7.azuredatabricks.net"
@@ -59,6 +61,7 @@ class FakeWorkspace:
     def __init__(self, principals: dict[str, str] | None = None) -> None:
         self.principals = principals or {"token-a": "user-a"}
         self.endpoints: Any = PRIVATE
+        self.model_services: Any = {"model_services": []}
         self.requests: list[tuple[str, dict[str, str]]] = []
         self.delay = 0.0
 
@@ -78,6 +81,10 @@ class FakeWorkspace:
                 token = parse_qs(urlsplit(url).query).get("page_token", ["0"])[0]
                 return self.endpoints[int(token)]
             return self.endpoints
+        if path == MODEL_SERVICES_PATH:
+            if isinstance(self.model_services, Exception):
+                raise self.model_services
+            return self.model_services
         raise AssertionError(f"unexpected request {url}")
 
     def count(self, path: str) -> int:
@@ -166,14 +173,19 @@ def test_connection_and_sdk_listings_follow_next_page_token(server: FakeWorkspac
         {"endpoints": second, "next_page_token": "1"},
     ]
     listing = ModelServingConnector.from_option(context()).snapshot().listing()
-    assert listing == {"endpoints": [*first, *second]}
+    assert listing == {"endpoints": [*first, *second], "model_services": []}
     urls = [url for url, _ in server.requests]
-    assert urls == [f"{HOST}{ENDPOINTS_PATH}", f"{HOST}{ENDPOINTS_PATH}?page_token=1"]
+    assert urls == [
+        f"{HOST}{ENDPOINTS_PATH}",
+        f"{HOST}{ENDPOINTS_PATH}?page_token=1",
+        f"{HOST}{MODEL_SERVICES_PATH}?{MODEL_SERVICES_QUERY}",
+    ]
     sdk = FakeSdkClient(server)
     assert ModelServingConnector.from_option(sdk).snapshot().listing() == listing
     assert sdk.calls == [
         ("GET", ENDPOINTS_PATH, None),
         ("GET", ENDPOINTS_PATH, {"page_token": "1"}),
+        ("GET", MODEL_SERVICES_PATH, {"parent": "schemas/system.ai", "view": "FULL"}),
     ]
 
 
@@ -213,7 +225,11 @@ def test_static_context_sends_headers_and_includes_private_models(
         WorkspaceRefreshStatus.current, "id:1234567890123456", True
     )
     urls = [url for url, _ in server.requests]
-    assert urls == [f"{HOST}{ME_PATH}", f"{HOST}{ENDPOINTS_PATH}"]
+    assert urls == [
+        f"{HOST}{ME_PATH}",
+        f"{HOST}{ENDPOINTS_PATH}",
+        f"{HOST}{MODEL_SERVICES_PATH}?{MODEL_SERVICES_QUERY}",
+    ]
     assert all(headers["Authorization"] == "Bearer token-a" for _, headers in server.requests)
 
 

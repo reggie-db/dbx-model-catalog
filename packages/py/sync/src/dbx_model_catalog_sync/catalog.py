@@ -647,13 +647,15 @@ def _catalog_model(
     aliases = [value for value in (documented.endpoint_name, documented.service_name, source.canonical_model_id if source else None, source.id if source else None) if value and value != model_id]
     model_type = _model_type(documented, source)
     status = "deprecated" if documented.deprecated else _status(documented.status)
+    # Databricks documentation first; models.dev adds inputs the documentation omits.
     modalities = {
-        "input": [
+        "input": list(dict.fromkeys(
             _modality(value)
             for value in (
-                source.modalities.input if source else documented.supported_inputs
+                *documented.supported_inputs,
+                *(source.modalities.input if source else ()),
             )
-        ] or ["text"],
+        )) or ["text"],
         "output": [
             _modality(value) for value in (source.modalities.output if source else ["text"])
         ],
@@ -726,10 +728,10 @@ def _catalog_model(
         field_sources,
         ("family",),
         [
-            models_dev_source
-            if source and source.family
-            else documentation_source
+            documentation_source
             if _model_family(documented)
+            else models_dev_source
+            if source and source.family
             else None
         ],
     )
@@ -824,7 +826,7 @@ def _catalog_model(
         "description": documented.description or (source.description if source else documented.name),
         "aliases": list(dict.fromkeys(aliases)),
         "type": model_type if model_type in {"chat", "image", "video", "embedding", "reranking", "decision", "transcription", "speech", "realtime", "extraction", "audio"} else "chat",
-        "family": source.family if source and source.family else _model_family(documented),
+        "family": _model_family(documented) or (source.family if source and source.family else None),
         "publisher": _model_publisher(documented, source),
         "open_weights": source.open_weights if source else None,
         "status": status,
@@ -1462,24 +1464,81 @@ def _add_availability(
             for label, mode in (("priority", "priority_pay_per_token"), ("provisioned throughput", "provisioned_throughput"), ("batch inference", "batch")):
                 if label in sentence.casefold() and mode not in modes:
                     modes.append(mode)
+    requirements = list(dict.fromkeys([
+        *[notice.text for notice in documented.notices],
+        *[paragraph for paragraph in documented.paragraphs if re.search(
+            r"Unity Gateway|Responses API|System One|ADI Service|provider.hosted|cannot be disabled|requires? ",
+            paragraph, re.I,
+        )],
+    ]))
+    gateway = unity_gateway_access(
+        requirements,
+        model=documented.service_name or model_id,
+        endpoint_name=documented.endpoint_name,
+    )
     model["availability"][cloud] = {
         "status": status,
         "serving_modes": modes,
         **({"service_name": documented.service_name} if documented.service_name else {}),
         **({"endpoint_name": documented.endpoint_name} if documented.endpoint_name else {}),
-        "requirements": list(dict.fromkeys([
-            *[notice.text for notice in documented.notices],
-            *[paragraph for paragraph in documented.paragraphs if re.search(
-                r"Unity Gateway|Responses API|System One|ADI Service|provider.hosted|cannot be disabled|requires? ",
-                paragraph, re.I,
-            )],
-        ])),
+        "requirements": requirements,
+        **({"unity_gateway": gateway} if gateway else {}),
     }
     _add_field_sources(
         model["sources"],
         ("availability",),
         [_source_link("Databricks documentation", documentation_url)],
     )
+
+
+_UNITY_GATEWAY_REQUIRED = re.compile(
+    r"\bonly through Unity Gateway\b"
+    r"|\bQuery this model through Unity Gateway\b"
+    r"|\bserving endpoint (?:is|are) not supported\b",
+    re.I,
+)
+_UNITY_GATEWAY_APIS = (
+    (re.compile(r"\bChat Completions\b", re.I), "chat_completions"),
+    (re.compile(r"\b(?:Anthropic )?Messages API\b", re.I), "anthropic_messages"),
+    (re.compile(r"\bResponses API\b", re.I), "responses"),
+    (re.compile(r"\bSystem One API\b", re.I), "system_one"),
+)
+# Conditional guidance ("For tool calling, use the Responses API") names an API
+# for one feature, not the set of APIs the gateway accepts for the model.
+_CONDITIONAL_API_SENTENCE = re.compile(r"^\s*For\b[^.]*,\s*use\b", re.I)
+
+
+def unity_gateway_access(
+    requirements: list[str],
+    *,
+    model: str,
+    endpoint_name: str | None = None,
+) -> dict[str, Any] | None:
+    """Parse Unity Gateway access from documented availability requirements.
+
+    Returns None when no requirement mentions Unity Gateway. A deployment is
+    gateway-only when Databricks says so explicitly, or when it is documented
+    only through Unity Gateway and has no serving endpoint name.
+    """
+    paragraphs = [text for text in requirements if re.search(r"Unity Gateway", text, re.I)]
+    if not paragraphs:
+        return None
+    required = any(_UNITY_GATEWAY_REQUIRED.search(text) for text in paragraphs)
+    if not endpoint_name and any(re.search(r"\bthrough Unity Gateway\b", text, re.I) for text in paragraphs):
+        required = True
+    apis: list[str] = []
+    for text in paragraphs:
+        for sentence in re.split(r"(?<=[.!?])\s+", text):
+            if _CONDITIONAL_API_SENTENCE.search(sentence):
+                continue
+            for pattern, api in _UNITY_GATEWAY_APIS:
+                if pattern.search(sentence) and api not in apis:
+                    apis.append(api)
+    return {
+        "required": required,
+        "model": model,
+        **({"apis": apis} if apis else {}),
+    }
 
 
 def _status(value: str | None) -> str:

@@ -52,6 +52,17 @@ def test_sqlite_publication_preserves_memberships_evidence_and_policy():
             assert tiers == expected
             evidence = [json.loads(row[0]) for row in database.execute('SELECT payload_json FROM evidence WHERE model_id=? ORDER BY id', (identity,))]
             assert evidence == [item.model_dump(mode='json') for item in sorted(model.evidence or [], key=lambda item: item.id)]
+        rows = database.execute(
+            'SELECT model_id, cloud, unity_gateway_required, unity_gateway_model, unity_gateway_apis_json FROM availability'
+        ).fetchall()
+        assert rows
+        for identity, cloud, required, gateway_model, apis in rows:
+            gateway = catalog.models[identity].availability[cloud].unity_gateway
+            expected = (
+                (int(gateway.required), gateway.model, json.dumps([api.value for api in gateway.apis], separators=(',', ':')) if gateway.apis else None)
+                if gateway else (None, None, None)
+            )
+            assert (required, gateway_model, apis) == expected, (identity, cloud)
 
 
 def test_system_one_records_publish_decision_type_without_chat_tiers():

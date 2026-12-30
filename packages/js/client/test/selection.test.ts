@@ -114,6 +114,7 @@ test("workspace selection recomputes tiers for accessible endpoint identities", 
   const catalog = tierCatalog();
   const endpoint: WorkspaceEndpoint = {
     name: "my-sol-endpoint",
+    kind: "serving_endpoint",
     source: "foundation",
     capabilities: {},
     type: "chat",
@@ -154,10 +155,10 @@ test("candidate restrictions recalculate every bucket before tier and limit outp
 test("live aliases, duplicate routes, and undocumented endpoints preserve invocable identities", () => {
   const catalog = tierCatalog();
   const endpoints: WorkspaceEndpoint[] = ["route-a", "route-b"].map(name => ({
-    name, source: "foundation", type: "chat", capabilities: {},
+    name, kind: "serving_endpoint", source: "foundation", type: "chat", capabilities: {},
     identities: [{ kind: "model_service", value: "system.ai.gpt-6-1-sol" }],
   }));
-  endpoints.push({ name: "custom", source: "custom", type: "chat", capabilities: {}, identities: [] });
+  endpoints.push({ name: "custom", kind: "serving_endpoint", source: "custom", type: "chat", capabilities: {}, identities: [] });
   const effective = buildEffectiveCatalog(catalog, endpoints, { status: "current" });
   const access = new Map([["route-a", first], ["route-b", first], ["custom", null]]);
   const index = createModelCatalogIndex(effective.catalog, searchIndex);
@@ -209,6 +210,7 @@ test("connected selection excludes routes explicitly marked not ready", async ()
     let listings = 0;
     const fetcher = Object.assign(async (input: Parameters<typeof fetch>[0]) => {
       if (new URL(String(input)).pathname.endsWith("/Me")) return Response.json({ id: "selection-test" });
+      if (new URL(String(input)).pathname.endsWith("/model-services")) return Response.json({ model_services: [] });
       listings++;
       return Response.json({ endpoints: [
         { name: first, task: "llm/v1/chat", state: { ready: "NOT_READY" } },

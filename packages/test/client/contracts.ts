@@ -192,3 +192,49 @@ export const clientSources = {
   fromCatalog: async (catalog: ModelCatalog, searchIndex: CatalogSearchIndexPayload, spec: Omit<QuerySpec, "search">) =>
     describeClient(await createModelCatalogClient(catalog, { searchIndex }), spec),
 };
+
+/** One live workspace endpoint as both languages summarize it. */
+export interface LiveEndpoint {
+  readonly name: string;
+  readonly kind: string;
+  readonly match: string | null;
+  readonly function_calling: boolean | null;
+  readonly tools: boolean | null;
+}
+
+/** Live workspace inventory summary: refresh state and every effective endpoint, sorted by name. */
+export interface LiveInventory {
+  readonly status: WorkspaceRefresh["status"];
+  readonly error: string | null;
+  readonly endpoints: LiveEndpoint[];
+}
+
+export const liveWorkspace = {
+  /** Enrich `publicCatalog` from a real workspace through a `{ host, headers }` connection. */
+  async inventory(
+    publicCatalog: unknown,
+    publicIndex: unknown,
+    connection: { host: string; headers: Record<string, string> },
+  ): Promise<LiveInventory> {
+    const client = await createModelCatalogClient(parseModelCatalog(publicCatalog), {
+      searchIndex: parseCatalogSearchIndex(publicIndex),
+      modelServingClient: connection,
+      workspaceCache: { store: createMemoryWorkspaceCacheStore() },
+    });
+    try {
+      const effective = await client.effectiveCatalog();
+      const endpoints = Object.values(effective.endpoints)
+        .map(endpoint => ({
+          name: endpoint.name,
+          kind: endpoint.kind,
+          match: endpoint.match?.id ?? null,
+          function_calling: endpoint.capabilities.function_calling ?? null,
+          tools: effective.catalog.models[endpoint.name]?.capabilities.tools ?? null,
+        }))
+        .sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
+      return { status: effective.workspace.status, error: effective.workspace.error ?? null, endpoints };
+    } finally {
+      await client.close();
+    }
+  },
+};

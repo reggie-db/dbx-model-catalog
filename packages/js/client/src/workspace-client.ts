@@ -60,8 +60,10 @@ const NODE_MODEL_SERVING_FORMS =
 
 /**
  * Normalize a Node `modelServingClient` option once. A `WorkspaceClient` lends its host,
- * authentication, and transport (including SCIM `Me`); a modular `ModelServingClient` lists
- * through `listInferenceEndpoints` and, exposing no host or principal, stays session-only.
+ * authentication, and transport (including SCIM `Me`) and lists both Serving Endpoints and Unity
+ * Gateway model services; a modular `ModelServingClient` lists only through
+ * `listInferenceEndpoints` (it has no generic request for model services) and, exposing no host
+ * or principal, stays session-only.
  */
 export function connectModelServing(
   source: ModelServingClientOption,

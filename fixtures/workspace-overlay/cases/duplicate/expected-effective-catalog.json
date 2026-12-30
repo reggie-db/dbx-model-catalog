@@ -1,5 +1,5 @@
 {
-  "contract_version": 1,
+  "contract_version": 2,
   "catalog": {
     "schema_version": 16,
     "updated_at": "2026-12-03T18:16:40.015612Z",
@@ -1977,6 +1977,7 @@
   "endpoints": {
     "claude-sonnet-pt": {
       "name": "claude-sonnet-pt",
+      "kind": "serving_endpoint",
       "task": "llm/v1/chat",
       "type": "chat",
       "modalities": {
@@ -2016,6 +2017,7 @@
     },
     "databricks-claude-sonnet-4-5": {
       "name": "databricks-claude-sonnet-4-5",
+      "kind": "serving_endpoint",
       "display_name": "Claude Sonnet 4.5",
       "description": "Hybrid reasoning model from Anthropic served by Databricks.",
       "task": "llm/v1/chat",

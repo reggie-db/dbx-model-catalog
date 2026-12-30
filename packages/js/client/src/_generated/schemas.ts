@@ -16,6 +16,7 @@ export interface Availability {
   service_name?: string | null;
   endpoint_name?: string | null;
   requirements?: Array<string> | null;
+  unity_gateway?: UnityGatewayAccess | null;
 }
 
 /** Normalized Databricks price in one currency. */
@@ -180,8 +181,10 @@ export type DefaultEffort = "none" | "minimal" | "low" | "medium" | "high" | "xh
 
 /** Accessible endpoint: normalized live metadata, public match, and field provenance. */
 export interface EffectiveEndpoint {
-  /** Invocable serving endpoint name. */
+  /** Invocable name: the serving endpoint name, or the model service's three-part name (catalog.schema.service) to send as the Unity Gateway model. */
   name: string;
+  /** serving_endpoint: query through /serving-endpoints. model_service: query through Unity Gateway (/ai-gateway) with name as the model. */
+  kind: "serving_endpoint" | "model_service";
   display_name?: string | null;
   description?: string | null;
   /** Databricks serving task, such as llm/v1/chat. */
@@ -197,6 +200,8 @@ export interface EffectiveEndpoint {
   capabilities: WorkspaceEndpointCapabilities;
   profile?: WorkspaceModelProfile | null;
   identities: Array<IdentityCandidate>;
+  /** Unity Gateway API types a model service supports, such as mlflow/v1/responses. */
+  api_types?: Array<string> | null;
   match?: MatchedPublicIdentity | null;
   /** Origin of each overlay or placeholder field (dotted path). Matched records inherit every unlisted field from the public record, attributed by the record's sources; placeholder values are schema-required, not facts. */
   fields: Record<string, FieldOrigin>;
@@ -223,6 +228,15 @@ export interface EvidenceSourceStatus {
   citation?: string | null;
   license?: string | null;
   metadata?: Record<string, unknown> | null;
+}
+
+export interface ExternalDestinationConfig {
+  model_provider_service?: string | null;
+  target?: ExternalDestinationTarget | null;
+}
+
+export interface ExternalDestinationTarget {
+  model?: string | null;
 }
 
 /** External model provider and name reported for a served entity. */
@@ -336,7 +350,7 @@ export interface Modalities {
 
 /** Published Databricks model catalog with identity, capabilities, availability, pricing, lifecycle, rankings, and benchmarks. */
 export interface ModelCatalog {
-  schema_version: 16 | 18 | 19;
+  schema_version: 16 | 18 | 19 | 20;
   updated_at: string;
   models: Record<string, CatalogModel>;
   selection?: SelectionMetadata | null;
@@ -384,6 +398,41 @@ export interface ModelSearchResults {
   models: Array<ModelSummary>;
 }
 
+/** One Unity Gateway model service from ``GET /api/2.1/unity-catalog/model-services``. */
+export interface ModelService {
+  name?: string | null;
+  id?: string | null;
+  comment?: string | null;
+  supported_api_types?: Array<string>;
+  capabilities?: ModelServiceCapabilities | null;
+  config?: ModelServiceConfig | null;
+}
+
+/** Explicit model service capabilities reported by Unity Gateway. */
+export interface ModelServiceCapabilities {
+  function_calling?: boolean | null;
+  image_input?: boolean | null;
+  reasoning?: boolean | null;
+}
+
+export interface ModelServiceConfig {
+  routing?: ModelServiceRouting | null;
+}
+
+/** One routing destination of a model service (listed with ``view=FULL``). */
+export interface ModelServiceDestination {
+  name?: string | null;
+  destination_type?: string | null;
+  traffic_percentage?: number | null;
+  pay_per_token_config?: PayPerTokenDestinationConfig | null;
+  provisioned_throughput_config?: ProvisionedThroughputDestinationConfig | null;
+  external_model_config?: ExternalDestinationConfig | null;
+}
+
+export interface ModelServiceRouting {
+  destinations?: Array<ModelServiceDestination>;
+}
+
 /** The fields needed to compare models, without sources, rankings or evidence. */
 export interface ModelSummary {
   id: string;
@@ -420,6 +469,10 @@ export interface OverlayServingEndpointsResponse {
   payload: EffectiveModelCatalog;
 }
 
+export interface PayPerTokenDestinationConfig {
+  model?: string | null;
+}
+
 /** Normalized Databricks price in one currency. */
 export interface Price {
   unit: Unit;
@@ -440,6 +493,10 @@ export interface ProblemDetails {
   instance?: string;
   /** The validation failures, when type is validation-failed. */
   errors?: Array<ValidationFailure>;
+}
+
+export interface ProvisionedThroughputDestinationConfig {
+  model_serving_endpoint?: string | null;
 }
 
 /** Competitive ranking based on human preference ratings. */
@@ -528,7 +585,7 @@ export interface SearchModelsResponse {
 }
 
 export interface SelectionFeed {
-  schema_version: 16 | 18 | 19;
+  schema_version: 16 | 18 | 19 | 20;
   updated_at: string;
   selection?: SelectionMetadata | null;
   models: Record<string, SelectionModel>;
@@ -605,6 +662,8 @@ export interface ServingEndpoint {
 /** Explicit endpoint capabilities reported by the workspace. */
 export interface ServingEndpointCapabilities {
   function_calling?: boolean | null;
+  image_input?: boolean | null;
+  reasoning?: boolean | null;
 }
 
 /** Served entities and legacy served models for one endpoint. */
@@ -625,9 +684,10 @@ export interface ServingEndpointTag {
   value?: string | null;
 }
 
-/** Raw ``GET /api/2.0/serving-endpoints`` response body. */
+/** Raw workspace inventory: the ``GET /api/2.0/serving-endpoints`` body plus model services. ``model_services`` holds every Unity Gateway model service listed for the configured parents; it is absent from the Serving Endpoints response itself. */
 export interface ServingEndpointsResponse {
   endpoints?: Array<ServingEndpoint>;
+  model_services?: Array<ModelService>;
 }
 
 /** Databricks serving mode available for the model. */
@@ -697,6 +757,19 @@ export type Type = "chat" | "image" | "video" | "embedding" | "reranking" | "dec
 /** Quantity to which the rates apply. */
 export type Unit = "per_million_tokens" | "per_hour" | "per_hour_per_50_model_units";
 
+/** How to reach this cloud-provider deployment through Unity Gateway. */
+export interface UnityGatewayAccess {
+  /** True when Databricks documents the deployment as queryable only through Unity Gateway. Direct queries to the endpoint_name serving endpoint are rejected. */
+  required: boolean;
+  /** Model service name to send as the model in Unity Gateway requests. */
+  model: string;
+  /** Query APIs Databricks documents for Unity Gateway requests. Absent when not documented. */
+  apis?: Array<UnityGatewayApi> | null;
+}
+
+/** Query API that Databricks documents for Unity Gateway requests. */
+export type UnityGatewayApi = "chat_completions" | "anthropic_messages" | "responses" | "system_one";
+
 /** One validation failure, shaped like RFC 9457's validation example. */
 export interface ValidationFailure {
   /** The JSON Schema keyword that failed, or custom. */
@@ -739,6 +812,10 @@ export interface Variant2 {
 /** Capabilities the workspace states explicitly; ``None`` means unknown. */
 export interface WorkspaceEndpointCapabilities {
   function_calling?: boolean | null;
+  /** Accepts image input, as Unity Gateway reports it. */
+  image_input?: boolean | null;
+  /** Reasoning model, as Unity Gateway reports it. */
+  reasoning?: boolean | null;
 }
 
 /** How the workspace serves the endpoint's model. */
