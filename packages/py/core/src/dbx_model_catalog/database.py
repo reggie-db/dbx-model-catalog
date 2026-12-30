@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from .models import ModelCatalog
 from .search import CatalogSearchIndexPayload
 
-CATALOG_DATABASE_SCHEMA_VERSION = 3
+CATALOG_DATABASE_SCHEMA_VERSION = 4
 _APPLICATION_ID = 0x4442584D
 
 
@@ -81,9 +81,8 @@ def _create_schema(connection: sqlite3.Connection) -> None:
             status TEXT NOT NULL,
             serving_modes_json TEXT NOT NULL,
             details TEXT,
-            unity_gateway_required INTEGER,
-            unity_gateway_model TEXT,
-            unity_gateway_apis_json TEXT,
+            service_name TEXT,
+            endpoint_name TEXT,
             PRIMARY KEY (model_id, cloud)
         ) WITHOUT ROWID;
 
@@ -214,8 +213,8 @@ def _populate_database(
             """
             INSERT INTO availability(
                 model_id, cloud, status, serving_modes_json, details,
-                unity_gateway_required, unity_gateway_model, unity_gateway_apis_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                service_name, endpoint_name
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 (
@@ -224,15 +223,8 @@ def _populate_database(
                     availability.status.value,
                     _json([mode.value for mode in availability.serving_modes]),
                     availability.details,
-                    *(
-                        (
-                            int(gateway.required),
-                            gateway.model,
-                            _json([api.value for api in gateway.apis]) if gateway.apis else None,
-                        )
-                        if (gateway := availability.unity_gateway)
-                        else (None, None, None)
-                    ),
+                    availability.service_name,
+                    availability.endpoint_name,
                 )
                 for cloud, availability in sorted(model.availability.items())
             ],

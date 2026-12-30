@@ -15,7 +15,7 @@ cross-language parity.
   identity resolution.
 - `cases/<name>/case.json`: the case `description`, the `refresh` state
   (`WorkspaceRefresh`) to attach, and the `search` queries, `filters`, and
-  `resolve` identities to run.
+  `resolve` identities, and optional `routes` (`{identity, api_type?}`) to run.
 - `cases/<name>/serving-endpoints.json`: the raw workspace inventory: a
   `GET /api/2.0/serving-endpoints` response, plus an optional `model_services`
   array holding `GET /api/2.1/unity-catalog/model-services` results. Cases
@@ -24,7 +24,8 @@ cross-language parity.
 - `cases/<name>/expected-effective-catalog.json`: the `EffectiveModelCatalog`.
 - `cases/<name>/expected-search-index.json`: the effective search index.
 - `cases/<name>/expected-queries.json`: record ids from `search` (limit 5),
-  `filters`, `resolve` (`null` for no match), and the sorted `accessible` ids.
+  `filters`, `resolve` (`null` for no match), the sorted `accessible` ids, and the
+  invocation `routes` (`null` for no route).
 
 ## Checking a case
 

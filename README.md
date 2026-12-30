@@ -275,9 +275,9 @@ options: [Node](packages/js/client/README.md) and
 Download the JSON catalog or the SQLite database directly:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v20/catalog.json \
+curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v21/catalog.json \
   -o catalog.json
-curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v20/catalog.sqlite \
+curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v21/catalog.sqlite \
   -o catalog.sqlite
 sqlite3 catalog.sqlite "SELECT id, name FROM models WHERE status = 'active' ORDER BY name"
 ```
@@ -302,7 +302,7 @@ Run the published static explorer image:
 docker run --rm -p 8080:8080 ghcr.io/reggie-db/dbx-model-catalog:latest
 ```
 
-Open <http://localhost:8080>. The browser fetches the schema-v20 catalog and
+Open <http://localhost:8080>. The browser fetches the schema-v21 catalog and
 search index from the repository's `main` branch at runtime. See
 [Catalog explorer and WebSocket server](#catalog-explorer-and-websocket-server)
 for the local server and container options.
@@ -326,7 +326,7 @@ flowchart LR
     openrouter["OpenRouter metadata and optional Data API"]
   end
   public --> action["refresh-catalog.yml scheduled GitHub Action, no workspace credentials"]
-  action --> artifacts["Schema v20 catalog.json, search-index.json, and catalog.sqlite on main"]
+  action --> artifacts["Schema v21 catalog.json, search-index.json, and catalog.sqlite on main"]
   artifacts --> download["Client download: Node, Python, or explorer"]
   download --> baseline["Public catalog"]
   endpoints["Your workspace: GET /api/2.0/serving-endpoints"] -->|"optional modelServingClient"| overlay["Workspace overlay, cached per workspace and principal"]
@@ -344,10 +344,10 @@ latest publication.
 | Artifact                 | URL                                                                                                              |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | Schema registry          | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/index.json>           |
-| Schema v20 JSON          | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v20/catalog.json>     |
-| Schema v20 search index  | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v20/search-index.json> |
-| Schema v20 SQLite        | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v20/catalog.sqlite>   |
-| Schema v20 selection     | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v20/selection.json> |
+| Schema v21 JSON          | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v21/catalog.json>     |
+| Schema v21 search index  | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v21/search-index.json> |
+| Schema v21 SQLite        | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v21/catalog.sqlite>   |
+| Schema v21 selection     | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v21/selection.json> |
 | Latest JSON alias        | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog.json>                 |
 
 Raw GitHub URLs don't require GitHub API authentication. The catalog has this
@@ -513,7 +513,7 @@ client also caches the published catalog download for one hour.
 
 ## Effective catalog contract
 
-`catalog()` returns the merged schema-v20 `ModelCatalog`, keyed by invocable
+`catalog()` returns the merged schema-v21 `ModelCatalog`, keyed by invocable
 endpoint name for workspace records. `effectiveCatalog()` (Node) and
 `effective_catalog()` (Python) return the runtime envelope. These types are not
 part of the published artifacts.
@@ -675,37 +675,68 @@ responses.
 ### Unity Gateway access
 
 Some Databricks models are queryable only through Unity Gateway. Their
-`databricks-*` serving endpoint is listed but rejects queries with a 403. The
-sync parses the supported-models documentation into each cloud's
-`availability.<cloud>.unity_gateway`:
+`databricks-*` serving endpoint can still be listed, but it rejects queries with
+a 403. When the supported-models documentation says a deployment is reachable
+only through Unity Gateway, the sync publishes its `service_name` and no
+`endpoint_name` for that cloud:
 
 ```json
-"unity_gateway": {
-  "required": true,
-  "model": "system.ai.gemini-4-neon",
-  "apis": ["chat_completions", "anthropic_messages", "responses"]
+"availability": {
+  "aws": {
+    "status": "active",
+    "serving_modes": ["pay_per_token"],
+    "service_name": "system.ai.gemini-4-neon",
+    "requirements": ["This model is available only through Unity Gateway. ..."]
+  }
 }
 ```
 
-- `required` is `true` when the documentation says the model is available only
-  through Unity Gateway, or documents it through Unity Gateway with no serving
-  endpoint.
-- `model` is the service name to send as the Unity Gateway `model`.
-- `apis` lists the query APIs the documentation names, when it names them.
-  Feature-specific guidance such as "For tool calling, use the Responses API"
-  doesn't count.
+A deployment with an `endpoint_name` can be called directly or through Unity
+Gateway with its `service_name`. A deployment with only a `service_name` must
+go through Unity Gateway. The documented endpoint name stays in `aliases`, so
+`resolve("databricks-gemini-4-neon")` still finds the record, and the original
+text stays in `requirements`. `catalog.sqlite` stores both names in the
+`availability` table's `service_name` and `endpoint_name` columns.
 
-The field is absent when the documentation doesn't mention Unity Gateway. The
-original text stays in `requirements`. `catalog.sqlite` stores the same values
-in the `availability` table's `unity_gateway_required`, `unity_gateway_model`,
-and `unity_gateway_apis_json` columns.
+With a workspace connection, the documentation wins over the Serving Endpoints
+listing: a listed serving endpoint named like a gateway-only record's documented
+name is dropped, and the workspace's Unity Gateway model service is the
+invocable entry. Endpoints that serve the model under another name, such as a
+provisioned-throughput endpoint, are kept.
+
+### Invocation routes
+
+`invocationRoute(identity, { apiType?, cloud? })` (Node) and
+`invocation_route(identity, api_type=None, cloud=None)` (Python) return where to
+send a request, without sending it:
+
+```json
+{ "via": "unity_gateway", "name": "system.ai.gemini-4-neon",
+  "path": "/ai-gateway/mlflow/v1/chat/completions", "api_type": "mlflow/v1/chat/completions" }
+{ "via": "serving_endpoint", "name": "databricks-meta-llama-3-3-70b-instruct",
+  "path": "/serving-endpoints/databricks-meta-llama-3-3-70b-instruct/invocations" }
+```
+
+For `unity_gateway`, send `name` as the request `model`. With a workspace
+inventory, the route comes from the workspace's endpoints for the model: Unity
+Gateway model services first, using the requested API type when the service
+supports it, else the type's default (`mlflow/v1/chat/completions`, then
+`mlflow/v1/responses` for chat; `mlflow/v1/embeddings` for embeddings), else the
+service's first supported API type. Then serving endpoints. It returns no route
+when the workspace lists nothing that fits. Without a workspace connection, the
+route comes from published availability: `service_name` through Unity Gateway
+first, then `endpoint_name`. `recordRoute`/`record_route` and
+`endpointRoute`/`endpoint_route` expose the same rules for one record or one
+workspace endpoint.
 
 ### Model tiers and selection
 
 Schema v19 added four overlapping **model tiers**, task-pattern guidance
-and a versioned `selection.json` feed. Schema v20 adds `unity_gateway` to each
-cloud's availability (see [Unity Gateway access](#unity-gateway-access)).
-Schema v15 through v19 artifacts remain unchanged.
+and a versioned `selection.json` feed. Schema v20 added a
+`unity_gateway` availability field; schema v21 replaces it by publishing no
+`endpoint_name` for gateway-only deployments (see
+[Unity Gateway access](#unity-gateway-access)). Schema v15 through v20 artifacts
+remain unchanged.
 Filter with `tier`; memberships are published in `tiers`.
 
 | Tier | Choose it for | Reproducible membership |

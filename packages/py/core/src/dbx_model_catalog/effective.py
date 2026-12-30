@@ -139,6 +139,12 @@ def build_effective_catalog(
     Rules, in order:
 
     * Endpoints are processed by name; a repeated name keeps its first entry.
+    * The documentation wins for gateway-only models: a serving endpoint named
+      like its matched record's documented name is dropped when the record
+      publishes that name as no cloud's ``endpoint_name`` and documents an
+      active deployment reachable only through Unity Gateway (a
+      ``service_name`` without an ``endpoint_name``). Direct queries to it are
+      rejected; the model service is the invocable entry.
     * An endpoint matches the first of its identity candidates that the public
       identity index resolves exactly (case-insensitive) or by normalized identity.
     * Endpoints for the same model are peers: those matching the same public
@@ -170,6 +176,8 @@ def build_effective_catalog(
     unique: dict[str, WorkspaceEndpoint] = {}
     for endpoint in endpoints:
         unique.setdefault(endpoint.name, endpoint)
+    for name in [name for name, endpoint in unique.items() if _gateway_only(endpoint, public, index)]:
+        del unique[name]
     claimed = {
         identity.lower()
         for model_id, model in public.models.items()
@@ -292,6 +300,23 @@ def _match(
                     id=resolved.record.id, kind=candidate.kind, value=candidate.value
                 )
     return match
+
+
+def _gateway_only(endpoint: WorkspaceEndpoint, public: ModelCatalog, index: CatalogIdentityIndex) -> bool:
+    """True for a serving endpoint the documentation makes unusable: see ``build_effective_catalog``."""
+    if endpoint.kind != "serving_endpoint" or (match := _match(endpoint, index)) is None:
+        return False
+    record = public.models[match.id]
+    name = endpoint.name.lower()
+    if name not in {value.lower() for value in (match.id, *record.aliases)}:
+        return False
+    deployments = record.availability.values()
+    if any(item.endpoint_name and item.endpoint_name.lower() == name for item in deployments):
+        return False
+    return any(
+        item.service_name and not item.endpoint_name and item.status.value != "retired"
+        for item in deployments
+    )
 
 
 def _peer_groups(

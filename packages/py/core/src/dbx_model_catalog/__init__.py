@@ -47,6 +47,7 @@ from .search import (
     CatalogSearchResult,
     CatalogSearchScores,
 )
+from .routes import InvocationRoute, InvocationVia, endpoint_route, record_route
 from .serving_endpoints import (
     IdentityCandidate,
     WorkspaceEndpointCapabilities,
@@ -114,6 +115,10 @@ __all__ = [
     "WorkspaceModelProfile",
     "WorkspaceOptions",
     "WorkspaceRefresh",
+    "InvocationRoute",
+    "InvocationVia",
+    "endpoint_route",
+    "record_route",
     "WorkspaceRefreshStatus",
     "create_model_catalog_client",
 ]

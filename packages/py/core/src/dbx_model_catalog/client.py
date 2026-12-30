@@ -17,12 +17,14 @@ from platformdirs import user_cache_path
 from .effective import (
     EffectiveModelCatalog,
     WorkspaceRefresh,
+    WorkspaceRefreshStatus,
     build_effective_catalog,
     effective_search_index,
 )
 from .filters import CatalogFilters
 from .identity import CatalogIdentityIndex, CatalogIdentityMatch
 from .models import MODEL_CATALOG_SCHEMA_VERSION, CatalogModelRecord, ModelCatalog, SelectionFeed
+from .routes import InvocationRoute, endpoint_route, record_route
 from .selection import build_selection_feed
 from .query import CatalogQuery, CatalogQueryOptions, query_catalog_records
 from .search import (
@@ -30,6 +32,7 @@ from .search import (
     CatalogSearchIndexPayload,
     CatalogSearchResult,
 )
+from .workspace_rules import WORKSPACE_OVERLAY_RULES
 from .workspace import (
     ModelServingClientOption,
     ModelServingConnector,
@@ -257,6 +260,47 @@ class ModelCatalogClient:
     def is_accessible(self, model_id: str) -> bool:
         """True when the connected workspace listed ``model_id`` as an endpoint."""
         return self._current().effective.is_accessible(model_id)
+
+    def invocation_route(
+        self,
+        identity: str,
+        *,
+        api_type: str | None = None,
+        cloud: str | None = None,
+    ) -> InvocationRoute | None:
+        """Where to send a request for the model ``identity`` resolves to.
+
+        With a workspace inventory (``current`` or ``stale``), the route comes from
+        the workspace's endpoints for that model: Unity Gateway model services
+        first, then serving endpoints, each by name; ``None`` when the workspace
+        lists none that fits. Without one (``disabled`` or ``unavailable``), it
+        comes from published availability (:func:`record_route`).
+        """
+        match = self.resolve(identity)
+        if match is None:
+            return None
+        effective = self._current().effective
+        record_id = match.record.id
+        own = effective.endpoints.get(record_id)
+        model_id = own.match.id if own is not None and own.match is not None else record_id
+        if effective.workspace.status in (WorkspaceRefreshStatus.current, WorkspaceRefreshStatus.stale):
+            precedence = {
+                kind: position for position, kind in enumerate(WORKSPACE_OVERLAY_RULES.endpoint_kind_precedence)
+            }
+            candidates = sorted(
+                (
+                    endpoint
+                    for endpoint in effective.endpoints.values()
+                    if endpoint.name == record_id or (endpoint.match is not None and endpoint.match.id == model_id)
+                ),
+                key=lambda endpoint: (precedence.get(endpoint.kind, len(precedence)), endpoint.name),
+            )
+            for endpoint in candidates:
+                if (route := endpoint_route(endpoint, api_type=api_type)) is not None:
+                    return route
+            return None
+        record = effective.catalog.models.get(model_id) or match.record
+        return record_route(record, api_type=api_type, cloud=cloud)
 
     def refresh_workspace(self) -> WorkspaceRefresh:
         """Refresh this workspace and principal's overlay now; failures are reported, not raised."""

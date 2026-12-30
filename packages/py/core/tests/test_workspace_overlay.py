@@ -145,11 +145,22 @@ def queries(client: ModelCatalogClient, spec: dict[str, Any]) -> dict[str, Any]:
         "accessible": sorted(
             record.id for record in client.all() if client.is_accessible(record.id)
         ),
+        "routes": [
+            {
+                **query,
+                "route": (
+                    route.model_dump(mode="json", exclude_none=True)
+                    if (route := client.invocation_route(query["identity"], api_type=query.get("api_type")))
+                    else None
+                ),
+            }
+            for query in spec.get("routes", [])
+        ],
     }
 
 
 def test_public_schema_excludes_workspace_state() -> None:
-    assert MODEL_CATALOG_SCHEMA_VERSION == 20
+    assert MODEL_CATALOG_SCHEMA_VERSION == 21
     assert "workspace" not in json.dumps(ModelCatalog.model_json_schema())
     assert set(CatalogModel.model_fields) == {
         "name", "description", "aliases", "type", "family", "publisher", "license",

@@ -22,6 +22,7 @@ import { catalogSearchDocument } from "../../js/client/src/search.js";
 import { endpointIdentityCandidates, normalizeServingEndpoints } from "../../js/client/src/serving-endpoints.js";
 import { parseCatalogSearchIndex, parseModelCatalog } from "../../js/client/src/validation.js";
 import { createMemoryWorkspaceCacheStore } from "../../js/client/src/workspace-cache.js";
+import type { InvocationRoute } from "../../js/client/src/routes.js";
 import {
   type WorkspaceHeaders,
   formatWorkspaceIdentity,
@@ -34,6 +35,8 @@ export interface QuerySpec {
   readonly search: readonly string[];
   readonly filters: readonly CatalogFilters[];
   readonly resolve: readonly string[];
+  /** Identities, with an optional Unity Gateway API type, whose invocation routes to report. */
+  readonly routes?: readonly { readonly identity: string; readonly api_type?: string }[];
 }
 
 /** Record ids each query returned, the sorted accessible ids, and the client's refresh status. */
@@ -42,6 +45,7 @@ export interface QueryResults {
   readonly filters: { filters: CatalogFilters; ids: string[] }[];
   readonly resolve: Record<string, string | null>;
   readonly accessible: string[];
+  readonly routes: { identity: string; api_type?: string; route: InvocationRoute | null }[];
   readonly status: WorkspaceRefresh["status"];
 }
 
@@ -126,7 +130,12 @@ export const overlay = {
       for (const filter of spec.filters) {
         filters.push({ filters: filter, ids: (await client.list(filter)).map(record => record.id) });
       }
-      return { search, filters, resolve, accessible: accessible.sort(), status: (await client.workspaceStatus()).status };
+      const routes = [];
+      for (const query of spec.routes ?? []) {
+        const route = await client.invocationRoute(query.identity, query.api_type === undefined ? {} : { apiType: query.api_type });
+        routes.push({ ...query, route: route ?? null });
+      }
+      return { search, filters, resolve, accessible: accessible.sort(), routes, status: (await client.workspaceStatus()).status };
     } finally {
       await client.close();
     }
@@ -207,6 +216,7 @@ export interface LiveInventory {
   readonly status: WorkspaceRefresh["status"];
   readonly error: string | null;
   readonly endpoints: LiveEndpoint[];
+  readonly routes: Record<string, InvocationRoute | null>;
 }
 
 export const liveWorkspace = {
@@ -215,6 +225,7 @@ export const liveWorkspace = {
     publicCatalog: unknown,
     publicIndex: unknown,
     connection: { host: string; headers: Record<string, string> },
+    identities: readonly string[] = [],
   ): Promise<LiveInventory> {
     const client = await createModelCatalogClient(parseModelCatalog(publicCatalog), {
       searchIndex: parseCatalogSearchIndex(publicIndex),
@@ -232,7 +243,9 @@ export const liveWorkspace = {
           tools: effective.catalog.models[endpoint.name]?.capabilities.tools ?? null,
         }))
         .sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
-      return { status: effective.workspace.status, error: effective.workspace.error ?? null, endpoints };
+      const routes: Record<string, InvocationRoute | null> = {};
+      for (const identity of identities) routes[identity] = (await client.invocationRoute(identity)) ?? null;
+      return { status: effective.workspace.status, error: effective.workspace.error ?? null, endpoints, routes };
     } finally {
       await client.close();
     }

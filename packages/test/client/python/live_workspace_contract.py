@@ -9,7 +9,9 @@ from dbx_model_catalog import ModelCatalog, ModelCatalogClient, ModelServingConn
 __all__ = ["inventory"]
 
 
-def inventory(public_catalog: Any, public_index: Any, connection: dict[str, Any]) -> dict[str, Any]:
+def inventory(
+    public_catalog: Any, public_index: Any, connection: dict[str, Any], identities: list[str] | None = None
+) -> dict[str, Any]:
     """Enrich ``public_catalog`` from a real workspace through a ``{host, headers}`` connection."""
     del public_index
     with ModelCatalogClient(
@@ -36,4 +38,12 @@ def inventory(public_catalog: Any, public_index: Any, connection: dict[str, Any]
             "status": str(effective.workspace.status),
             "error": effective.workspace.error,
             "endpoints": sorted(endpoints, key=lambda item: item["name"]),
+            "routes": {
+                identity: (
+                    route.model_dump(mode="json", exclude_none=True)
+                    if (route := client.invocation_route(identity))
+                    else None
+                )
+                for identity in identities or []
+            },
         }

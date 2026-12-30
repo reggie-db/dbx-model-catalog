@@ -16,7 +16,6 @@ export interface Availability {
   service_name?: string | null;
   endpoint_name?: string | null;
   requirements?: Array<string> | null;
-  unity_gateway?: UnityGatewayAccess | null;
 }
 
 /** Normalized Databricks price in one currency. */
@@ -350,7 +349,7 @@ export interface Modalities {
 
 /** Published Databricks model catalog with identity, capabilities, availability, pricing, lifecycle, rankings, and benchmarks. */
 export interface ModelCatalog {
-  schema_version: 16 | 18 | 19 | 20;
+  schema_version: 16 | 18 | 19 | 20 | 21;
   updated_at: string;
   models: Record<string, CatalogModel>;
   selection?: SelectionMetadata | null;
@@ -585,7 +584,7 @@ export interface SearchModelsResponse {
 }
 
 export interface SelectionFeed {
-  schema_version: 16 | 18 | 19 | 20;
+  schema_version: 16 | 18 | 19 | 20 | 21;
   updated_at: string;
   selection?: SelectionMetadata | null;
   models: Record<string, SelectionModel>;
@@ -756,19 +755,6 @@ export type Type = "chat" | "image" | "video" | "embedding" | "reranking" | "dec
 
 /** Quantity to which the rates apply. */
 export type Unit = "per_million_tokens" | "per_hour" | "per_hour_per_50_model_units";
-
-/** How to reach this cloud-provider deployment through Unity Gateway. */
-export interface UnityGatewayAccess {
-  /** True when Databricks documents the deployment as queryable only through Unity Gateway. Direct queries to the endpoint_name serving endpoint are rejected. */
-  required: boolean;
-  /** Model service name to send as the model in Unity Gateway requests. */
-  model: string;
-  /** Query APIs Databricks documents for Unity Gateway requests. Absent when not documented. */
-  apis?: Array<UnityGatewayApi> | null;
-}
-
-/** Query API that Databricks documents for Unity Gateway requests. */
-export type UnityGatewayApi = "chat_completions" | "anthropic_messages" | "responses" | "system_one";
 
 /** One validation failure, shaped like RFC 9457's validation example. */
 export interface ValidationFailure {

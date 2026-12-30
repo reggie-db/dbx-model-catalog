@@ -108,6 +108,14 @@ class ModelServiceRules(_Rules):
 EndpointKind = Literal["serving_endpoint", "model_service"]
 
 
+class InvocationRules(_Rules):
+    """Request paths for invoking a model, and the Unity Gateway API types tried by catalog type."""
+
+    serving_endpoint_path: str
+    unity_gateway_path: str
+    default_api_types: dict[str, tuple[str, ...]]
+
+
 class WorkspaceOverlayRules(_Rules):
     contract_version: int
     serving_endpoints_path: str
@@ -115,6 +123,7 @@ class WorkspaceOverlayRules(_Rules):
     # Overlay values merge per field: the first kind listed that supplies a value wins,
     # and later kinds fill fields earlier kinds leave empty, before the public record.
     endpoint_kind_precedence: tuple[EndpointKind, ...]
+    invocation: InvocationRules
     principal: PrincipalRules
     cache: CacheRules
     identity_fields: tuple[IdentityFieldRule, ...]

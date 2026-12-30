@@ -26,6 +26,10 @@ type Json = Record<string, unknown>;
  * the Python reference (`build_effective_catalog`) and the shared `WORKSPACE_OVERLAY_RULES`:
  *
  * - A repeated endpoint name keeps its first entry.
+ * - The documentation wins for gateway-only models: a serving endpoint named like its matched
+ *   record's documented name is dropped when the record publishes that name as no cloud's
+ *   `endpoint_name` and documents an active deployment reachable only through Unity Gateway (a
+ *   `service_name` without an `endpoint_name`). The model service is the invocable entry.
  * - An endpoint matches the first identity candidate the public index resolves exactly
  *   (case-insensitive) or by normalized identity; never fuzzy.
  * - Endpoints for the same model are peers: those matching the same public record, or, when
@@ -51,6 +55,7 @@ export function buildEffectiveCatalog(
   const index = new CatalogIdentityIndex(catalogRecords(publicCatalog));
   const unique = new Map<string, WorkspaceEndpoint>();
   for (const endpoint of endpoints) if (!unique.has(endpoint.name)) unique.set(endpoint.name, endpoint);
+  for (const [name, endpoint] of [...unique]) if (gatewayOnly(endpoint, publicCatalog, index)) unique.delete(name);
   const claimed = new Set<string>([
     ...Object.entries(publicCatalog.models).flatMap(([id, model]) => [id, ...model.aliases]),
     ...unique.keys(),
@@ -145,6 +150,19 @@ function matchEndpoint(endpoint: WorkspaceEndpoint, index: CatalogIdentityIndex)
     }
   }
   return match;
+}
+
+/** True for a serving endpoint the documentation makes unusable; see `buildEffectiveCatalog`. */
+function gatewayOnly(endpoint: WorkspaceEndpoint, publicCatalog: ModelCatalog, index: CatalogIdentityIndex): boolean {
+  if (endpoint.kind !== "serving_endpoint") return false;
+  const match = matchEndpoint(endpoint, index);
+  if (!match) return false;
+  const record = publicCatalog.models[match.id]!;
+  const name = endpoint.name.toLowerCase();
+  if (![match.id, ...record.aliases].some(value => value.toLowerCase() === name)) return false;
+  const deployments = Object.values(record.availability);
+  if (deployments.some(item => item.endpoint_name?.toLowerCase() === name)) return false;
+  return deployments.some(item => item.service_name && !item.endpoint_name && item.status !== "retired");
 }
 
 /**

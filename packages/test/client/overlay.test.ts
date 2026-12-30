@@ -30,7 +30,7 @@ duet(
       for (const name of fixtureCases) {
         it(`${name}: normalization, effective catalog, search index, and queries`, async () => {
           const directory = `cases/${name}/`;
-          const { refresh, search, filters, resolve } = fixture(`${directory}case.json`);
+          const { refresh, search, filters, resolve, routes } = fixture(`${directory}case.json`);
           const raw = listing(name);
           if (raw !== null) {
             assert.deepEqual(plain(await normalizeServingEndpoints(raw)), plain(fixture(`${directory}expected-endpoints.json`)));
@@ -47,6 +47,7 @@ duet(
             search,
             filters,
             resolve,
+            ...(routes ? { routes } : {}),
           });
           assert.deepEqual(queries, fixture(`${directory}expected-queries.json`));
           // A served overlay is freshly fetched, so a fixture's stale state reads as current.

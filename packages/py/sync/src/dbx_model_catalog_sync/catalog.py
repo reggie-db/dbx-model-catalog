@@ -1471,18 +1471,19 @@ def _add_availability(
             paragraph, re.I,
         )],
     ]))
-    gateway = unity_gateway_access(
-        requirements,
-        model=documented.service_name or model_id,
-        endpoint_name=documented.endpoint_name,
+    # A gateway-only deployment rejects direct serving endpoint queries, so its documented
+    # endpoint name stays an alias for resolution but is not published as invocable.
+    endpoint_name = (
+        None
+        if unity_gateway_only(requirements, endpoint_name=documented.endpoint_name)
+        else documented.endpoint_name
     )
     model["availability"][cloud] = {
         "status": status,
         "serving_modes": modes,
         **({"service_name": documented.service_name} if documented.service_name else {}),
-        **({"endpoint_name": documented.endpoint_name} if documented.endpoint_name else {}),
+        **({"endpoint_name": endpoint_name} if endpoint_name else {}),
         "requirements": requirements,
-        **({"unity_gateway": gateway} if gateway else {}),
     }
     _add_field_sources(
         model["sources"],
@@ -1491,54 +1492,23 @@ def _add_availability(
     )
 
 
-_UNITY_GATEWAY_REQUIRED = re.compile(
+_UNITY_GATEWAY_ONLY = re.compile(
     r"\bonly through Unity Gateway\b"
     r"|\bQuery this model through Unity Gateway\b"
     r"|\bserving endpoint (?:is|are) not supported\b",
     re.I,
 )
-_UNITY_GATEWAY_APIS = (
-    (re.compile(r"\bChat Completions\b", re.I), "chat_completions"),
-    (re.compile(r"\b(?:Anthropic )?Messages API\b", re.I), "anthropic_messages"),
-    (re.compile(r"\bResponses API\b", re.I), "responses"),
-    (re.compile(r"\bSystem One API\b", re.I), "system_one"),
-)
-# Conditional guidance ("For tool calling, use the Responses API") names an API
-# for one feature, not the set of APIs the gateway accepts for the model.
-_CONDITIONAL_API_SENTENCE = re.compile(r"^\s*For\b[^.]*,\s*use\b", re.I)
 
 
-def unity_gateway_access(
-    requirements: list[str],
-    *,
-    model: str,
-    endpoint_name: str | None = None,
-) -> dict[str, Any] | None:
-    """Parse Unity Gateway access from documented availability requirements.
+def unity_gateway_only(requirements: list[str], *, endpoint_name: str | None = None) -> bool:
+    """True when the documentation makes the deployment queryable only through Unity Gateway.
 
-    Returns None when no requirement mentions Unity Gateway. A deployment is
-    gateway-only when Databricks says so explicitly, or when it is documented
-    only through Unity Gateway and has no serving endpoint name.
+    Databricks says so explicitly, or documents the deployment through Unity
+    Gateway without a serving endpoint name.
     """
-    paragraphs = [text for text in requirements if re.search(r"Unity Gateway", text, re.I)]
-    if not paragraphs:
-        return None
-    required = any(_UNITY_GATEWAY_REQUIRED.search(text) for text in paragraphs)
-    if not endpoint_name and any(re.search(r"\bthrough Unity Gateway\b", text, re.I) for text in paragraphs):
-        required = True
-    apis: list[str] = []
-    for text in paragraphs:
-        for sentence in re.split(r"(?<=[.!?])\s+", text):
-            if _CONDITIONAL_API_SENTENCE.search(sentence):
-                continue
-            for pattern, api in _UNITY_GATEWAY_APIS:
-                if pattern.search(sentence) and api not in apis:
-                    apis.append(api)
-    return {
-        "required": required,
-        "model": model,
-        **({"apis": apis} if apis else {}),
-    }
+    if any(_UNITY_GATEWAY_ONLY.search(text) for text in requirements):
+        return True
+    return not endpoint_name and any(re.search(r"\bthrough Unity Gateway\b", text, re.I) for text in requirements)
 
 
 def _status(value: str | None) -> str:

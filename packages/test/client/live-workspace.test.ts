@@ -55,18 +55,27 @@ duet(
   (implementation, language) => {
     describe.skipIf(!connection)(`live workspace (${language})`, () => {
       it("lists serving endpoints and Unity Gateway model services and merges them", async () => {
-        const { status, error, endpoints } = await implementation.inventory(catalog, searchIndex, connection!);
+        const identities = ["databricks-gemini-4-neon", "databricks-claude-sonnet-4-6"];
+        const { status, error, endpoints, routes } = await implementation.inventory(catalog, searchIndex, connection!, identities);
         assert.equal(status, "current", error ?? undefined);
         const services = endpoints.filter(endpoint => endpoint.kind === "model_service");
         assert.ok(endpoints.some(endpoint => endpoint.kind === "serving_endpoint"), "no serving endpoints listed");
         assert.ok(services.length > 0, "no Unity Gateway model services listed in system.ai");
         assert.ok(services.every(endpoint => endpoint.name.startsWith("system.ai.")));
-
-        // Every published gateway-only model the workspace lists as a service is accessible by that name.
         const listed = new Map(services.map(endpoint => [endpoint.name, endpoint]));
-        for (const [id, record] of Object.entries(catalog.models) as [string, { availability: Record<string, { unity_gateway?: { required: boolean; model: string } }> }][]) {
-          for (const access of Object.values(record.availability)) {
-            const service = access.unity_gateway?.required ? listed.get(access.unity_gateway.model) : undefined;
+
+        // Gateway-only models: the documented serving endpoint is dropped and the model service is listed.
+        const names = new Set(endpoints.map(endpoint => endpoint.name));
+        type Deployment = { service_name?: string; endpoint_name?: string; status: string };
+        for (const [id, record] of Object.entries(catalog.models) as [string, { aliases: string[]; availability: Record<string, Deployment> }][]) {
+          const deployments = Object.values(record.availability);
+          if (!deployments.some(item => item.service_name && !item.endpoint_name && item.status !== "retired")) continue;
+          const published = new Set(deployments.flatMap(item => (item.endpoint_name ? [item.endpoint_name] : [])));
+          for (const alias of record.aliases.filter(alias => alias.startsWith("databricks-") && !published.has(alias))) {
+            assert.ok(!names.has(alias), `${alias} is gateway-only and should be dropped`);
+          }
+          for (const item of deployments) {
+            const service = item.service_name && !item.endpoint_name ? listed.get(item.service_name) : undefined;
             if (service) assert.equal(service.match, id, `${service.name} should match ${id}`);
           }
         }
@@ -77,6 +86,14 @@ duet(
           if (service) assert.equal(endpoint.tools, service.function_calling, endpoint.name);
         }
 
+        // A gateway-only model routes through its listed Unity Gateway model service.
+        const neon = routes["databricks-gemini-4-neon"];
+        if (listed.has("system.ai.gemini-4-neon")) {
+          assert.equal(neon?.via, "unity_gateway");
+          assert.equal(neon?.name, "system.ai.gemini-4-neon");
+          assert.ok(neon?.path.startsWith("/ai-gateway/"));
+        }
+        sameAcrossLanguages(language, "live routes", routes);
         sameAcrossLanguages(
           language,
           "live inventory",

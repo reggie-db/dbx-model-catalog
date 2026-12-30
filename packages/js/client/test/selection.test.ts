@@ -44,11 +44,11 @@ function tierCatalog(): ModelCatalog {
     { tier: "economy", reason: "average cutoff", evidence: [], reference_cost_usd: 0.003 },
   ];
   catalog.models[first]!.availability = {
-    aws: { status: "active", serving_modes: ["pay_per_token"], service_name: "system.ai.gpt-6-1-sol" },
-    azure: { status: "active", serving_modes: ["pay_per_token"], service_name: "system.ai.gpt-6-1-sol" },
+    aws: { status: "active", serving_modes: ["pay_per_token"], service_name: "system.ai.gpt-6-1-sol", endpoint_name: first },
+    azure: { status: "active", serving_modes: ["pay_per_token"], service_name: "system.ai.gpt-6-1-sol", endpoint_name: first },
   };
   catalog.models[second]!.availability = {
-    aws: { status: "active", serving_modes: ["pay_per_token"], service_name: "system.ai.claude-sonnet-4-5" },
+    aws: { status: "active", serving_modes: ["pay_per_token"], service_name: "system.ai.claude-sonnet-4-5", endpoint_name: second },
     azure: { status: "retired", serving_modes: [] },
   };
   catalog.models[first]!.price = {

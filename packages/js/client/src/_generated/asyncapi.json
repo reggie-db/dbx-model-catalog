@@ -449,17 +449,6 @@
             ],
             "default": null,
             "title": "Requirements"
-          },
-          "unity_gateway": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UnityGatewayAccess"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
           }
         },
         "required": [
@@ -2577,7 +2566,8 @@
               16,
               18,
               19,
-              20
+              20,
+              21
             ],
             "title": "Schema Version",
             "type": "integer"
@@ -3956,7 +3946,8 @@
               16,
               18,
               19,
-              20
+              20,
+              21
             ],
             "title": "Schema Version",
             "type": "integer"
@@ -5006,57 +4997,6 @@
           "per_hour_per_50_model_units"
         ],
         "title": "Unit",
-        "type": "string"
-      },
-      "UnityGatewayAccess": {
-        "additionalProperties": false,
-        "description": "How to reach this cloud-provider deployment through Unity Gateway.",
-        "properties": {
-          "required": {
-            "description": "True when Databricks documents the deployment as queryable only through Unity Gateway. Direct queries to the endpoint_name serving endpoint are rejected.",
-            "title": "Required",
-            "type": "boolean"
-          },
-          "model": {
-            "description": "Model service name to send as the model in Unity Gateway requests.",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Model",
-            "type": "string"
-          },
-          "apis": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/UnityGatewayApi"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Query APIs Databricks documents for Unity Gateway requests. Absent when not documented.",
-            "title": "Apis"
-          }
-        },
-        "required": [
-          "required",
-          "model"
-        ],
-        "title": "UnityGatewayAccess",
-        "type": "object"
-      },
-      "UnityGatewayApi": {
-        "description": "Query API that Databricks documents for Unity Gateway requests.",
-        "enum": [
-          "chat_completions",
-          "anthropic_messages",
-          "responses",
-          "system_one"
-        ],
-        "title": "UnityGatewayApi",
         "type": "string"
       },
       "ValidationFailure": {

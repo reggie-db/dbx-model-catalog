@@ -50,5 +50,6 @@
   "accessible": [
     "databricks-gpt-5-2",
     "databricks-gpt-6-3"
-  ]
+  ],
+  "routes": []
 }

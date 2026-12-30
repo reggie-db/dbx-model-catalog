@@ -10,7 +10,8 @@ test("shows Gemini's shared identities and requirements once with the Azure exce
     clouds: ["aws", "azure", "gcp"], status: "active", serving_modes: ["pay_per_token"],
   }]);
   expect(summary.services).toEqual([{ text: "system.ai.gemini-4-neon", clouds: ["aws", "azure", "gcp"] }]);
-  expect(summary.endpoints).toEqual([{ text: "databricks-gemini-4-neon", clouds: ["aws", "azure", "gcp"] }]);
+  // Gateway-only: the documentation rejects direct serving endpoint queries, so no endpoint name is published.
+  expect(summary.endpoints).toEqual([]);
   expect(summary.notes).toHaveLength(4);
   expect(summary.notes.find(note => note.text.includes("ADI Service"))?.clouds).toEqual(["azure"]);
 });

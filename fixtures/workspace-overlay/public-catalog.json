@@ -82,19 +82,22 @@
           "status": "active",
           "serving_modes": [
             "pay_per_token"
-          ]
+          ],
+          "service_name": "system.ai.gpt-6-1-sol"
         },
         "azure": {
           "status": "active",
           "serving_modes": [
             "pay_per_token"
-          ]
+          ],
+          "service_name": "system.ai.gpt-6-1-sol"
         },
         "gcp": {
           "status": "active",
           "serving_modes": [
             "pay_per_token"
-          ]
+          ],
+          "service_name": "system.ai.gpt-6-1-sol"
         }
       },
       "price": {
@@ -918,19 +921,22 @@
           "status": "active",
           "serving_modes": [
             "pay_per_token"
-          ]
+          ],
+          "endpoint_name": "databricks-meta-llama-3-3-70b-instruct"
         },
         "azure": {
           "status": "active",
           "serving_modes": [
             "pay_per_token"
-          ]
+          ],
+          "endpoint_name": "databricks-meta-llama-3-3-70b-instruct"
         },
         "gcp": {
           "status": "active",
           "serving_modes": [
             "pay_per_token"
-          ]
+          ],
+          "endpoint_name": "databricks-meta-llama-3-3-70b-instruct"
         }
       },
       "price": {

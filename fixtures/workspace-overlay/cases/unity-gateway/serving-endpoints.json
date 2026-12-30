@@ -47,6 +47,26 @@
         }
       ],
       "description": "Private model description from the serving endpoint."
+    },
+    {
+      "name": "databricks-gpt-6-1-sol",
+      "state": {
+        "ready": "READY"
+      },
+      "config": {
+        "served_entities": [
+          {
+            "name": "databricks-gpt-6-1-sol",
+            "entity_name": "system.ai.gpt-6-1-sol",
+            "foundation_model": {
+              "name": "system.ai.gpt-6-1-sol",
+              "display_name": "GPT 6.1 Sol"
+            }
+          }
+        ]
+      },
+      "task": "llm/v1/chat",
+      "tags": []
     }
   ],
   "model_services": [
@@ -113,6 +133,21 @@
       "supported_api_types": [
         "typesafe/v1/systemone"
       ]
+    },
+    {
+      "name": "model-services/system.ai.gpt-6-1-sol",
+      "capabilities": {
+        "function_calling": true,
+        "image_input": true,
+        "reasoning": true
+      },
+      "supported_api_types": [
+        "mlflow/v1/responses",
+        "openai/v1/responses"
+      ],
+      "config": {
+        "routing": {}
+      }
     }
   ]
 }

@@ -16,5 +16,20 @@
   ],
   "resolve": [
     "openai/gpt-5.2"
+  ],
+  "routes": [
+    {
+      "identity": "databricks-gpt-6-1-sol"
+    },
+    {
+      "identity": "databricks-gpt-6-1-sol",
+      "api_type": "mlflow/v1/responses"
+    },
+    {
+      "identity": "databricks-meta-llama-3-3-70b-instruct"
+    },
+    {
+      "identity": "databricks-gte-large-en"
+    }
   ]
 }

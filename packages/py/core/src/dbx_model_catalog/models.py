@@ -9,8 +9,8 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, confloat, conint, constr, create_model
 
 
-MODEL_CATALOG_SCHEMA_VERSION = 20
-ModelCatalogSchemaVersion = Literal[16, 18, 19, 20]
+MODEL_CATALOG_SCHEMA_VERSION = 21
+ModelCatalogSchemaVersion = Literal[16, 18, 19, 20, 21]
 
 
 class Type(StrEnum):
@@ -371,40 +371,6 @@ class ServingMode(StrEnum):
     batch = 'batch'
 
 
-class UnityGatewayApi(StrEnum):
-    """
-    Query API that Databricks documents for Unity Gateway requests.
-    """
-
-    chat_completions = 'chat_completions'
-    anthropic_messages = 'anthropic_messages'
-    responses = 'responses'
-    system_one = 'system_one'
-
-
-class UnityGatewayAccess(BaseModel):
-    """
-    How to reach this cloud-provider deployment through Unity Gateway.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    required: bool = Field(
-        description=(
-            'True when Databricks documents the deployment as queryable only through Unity Gateway. '
-            'Direct queries to the endpoint_name serving endpoint are rejected.'
-        ),
-    )
-    model: constr(min_length=1, pattern=r'\S') = Field(
-        description='Model service name to send as the model in Unity Gateway requests.',
-    )
-    apis: list[UnityGatewayApi] | None = Field(
-        default=None,
-        description='Query APIs Databricks documents for Unity Gateway requests. Absent when not documented.',
-    )
-
-
 class Availability(BaseModel):
     """
     Model availability on one Databricks cloud provider.
@@ -427,11 +393,11 @@ class Availability(BaseModel):
     """
     service_name: str | None = None
     endpoint_name: str | None = None
+    """
+    Invocable serving endpoint name. Absent when Databricks documents the deployment as queryable
+    only through Unity Gateway: send service_name as the Unity Gateway model instead.
+    """
     requirements: list[str] | None = None
-    unity_gateway: UnityGatewayAccess | None = None
-    """
-    Unity Gateway access parsed from the Databricks documentation. Absent when the documentation does not mention Unity Gateway.
-    """
 
 
 class Unit(StrEnum):

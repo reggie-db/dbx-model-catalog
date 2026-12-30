@@ -31,5 +31,6 @@
   "accessible": [
     "team-mistral-large",
     "team-openai-gpt"
-  ]
+  ],
+  "routes": []
 }

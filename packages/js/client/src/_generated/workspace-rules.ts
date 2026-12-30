@@ -1,6 +1,6 @@
 // Generated from the Python-owned workspace overlay rules. Do not edit.
 export const WORKSPACE_OVERLAY_RULES = {
-  "contract_version": 2,
+  "contract_version": 3,
   "serving_endpoints_path": "/api/2.0/serving-endpoints",
   "model_services": {
     "path": "/api/2.1/unity-catalog/model-services",
@@ -91,6 +91,19 @@ export const WORKSPACE_OVERLAY_RULES = {
     "model_service",
     "serving_endpoint"
   ],
+  "invocation": {
+    "serving_endpoint_path": "/serving-endpoints/{name}/invocations",
+    "unity_gateway_path": "/ai-gateway/{api_type}",
+    "default_api_types": {
+      "chat": [
+        "mlflow/v1/chat/completions",
+        "mlflow/v1/responses"
+      ],
+      "embedding": [
+        "mlflow/v1/embeddings"
+      ]
+    }
+  },
   "principal": {
     "path": "/api/2.0/preview/scim/v2/Me",
     "fields": [

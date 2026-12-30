@@ -110,5 +110,16 @@ def workspace_queries(
         "accessible": sorted(
             record.id for record in client.all() if client.is_accessible(record.id)
         ),
+        "routes": [
+            {
+                **query,
+                "route": (
+                    route.model_dump(mode="json", exclude_none=True)
+                    if (route := client.invocation_route(query["identity"], api_type=query.get("api_type")))
+                    else None
+                ),
+            }
+            for query in spec.get("routes", [])
+        ],
         "status": client.workspace_status().status.value,
     }

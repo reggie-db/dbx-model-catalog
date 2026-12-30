@@ -50,14 +50,18 @@ duet(
         sameAcrossLanguages(language, "published filters", plain(await filter(catalog, searchIndex, filterCases)));
       });
 
-      it("published records carry parsed Unity Gateway access per cloud", async () => {
+      it("gateway-only deployments publish a service name and no endpoint name", async () => {
         const [records] = await filter(catalog, searchIndex, [{ limit: null }]);
         const neon = records!.find(record => record.id === "system.ai.gemini-4-neon");
-        assert.deepEqual(plain(neon?.availability.aws?.unity_gateway), { required: true, model: "system.ai.gemini-4-neon" });
+        assert.deepEqual(
+          [neon?.availability.aws?.service_name, neon?.availability.aws?.endpoint_name ?? null],
+          ["system.ai.gemini-4-neon", null],
+        );
+        assert.ok(neon?.aliases.includes("databricks-gemini-4-neon"));
         const sonnet = records!.find(record => record.id === "system.ai.claude-sonnet-4-6");
-        assert.equal(sonnet?.availability.aws?.unity_gateway ?? null, null);
+        assert.equal(sonnet?.availability.aws?.endpoint_name, "databricks-claude-sonnet-4-6");
         const gatewayOnly = records!
-          .filter(record => Object.values(record.availability).some(item => item.unity_gateway?.required))
+          .filter(record => Object.values(record.availability).some(item => item.service_name && !item.endpoint_name && item.status !== "retired"))
           .map(record => record.id)
           .sort();
         sameAcrossLanguages(language, "gateway-only records", gatewayOnly);
