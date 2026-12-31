@@ -1342,66 +1342,54 @@ def test_python_utilities() -> None:
     assert stringify_json({"count": 30801, "nested": [9007199254740993]}) == '{"count":30801,"nested":[9007199254740993]}'
 
 
-def test_forced_tool_choice_probe_requests_force_one_tool_per_api() -> None:
-    from dbx_model_catalog_sync.probes import PROBE_MAX_OUTPUT_TOKENS, PROBE_PROMPT, probe_request
+def test_forced_tool_choice_probe_requests_force_one_tool() -> None:
+    from dbx_model_catalog_sync.probes import PROBE_API_TYPES, PROBE_MAX_OUTPUT_TOKENS, PROBE_PROMPT, probe_request
 
-    anthropic = probe_request("anthropic/v1/messages", "system.ai.m", "forced")
-    assert anthropic["tool_choice"] == {"type": "any"}
-    assert probe_request("anthropic/v1/messages", "system.ai.m", "named")["tool_choice"] == {"type": "tool", "name": "get_weather"}
-    assert anthropic["max_tokens"] == PROBE_MAX_OUTPUT_TOKENS and anthropic["messages"][0]["content"] == PROBE_PROMPT
-    chat = probe_request("mlflow/v1/chat/completions", "system.ai.m", "forced")
-    assert chat["tool_choice"] == "required" and chat["max_tokens"] == PROBE_MAX_OUTPUT_TOKENS
-    assert probe_request("mlflow/v1/chat/completions", "system.ai.m", "named")["tool_choice"] == {
-        "type": "function", "function": {"name": "get_weather"},
-    }
-    for api_type in ("mlflow/v1/responses", "codex/v1/responses"):
-        responses = probe_request(api_type, "system.ai.m", "forced")
-        assert responses["tool_choice"] == "required" and responses["max_output_tokens"] == PROBE_MAX_OUTPUT_TOKENS
-        assert probe_request(api_type, "system.ai.m", "named")["tool_choice"] == {"type": "function", "name": "get_weather"}
+    assert PROBE_API_TYPES == ("mlflow/v1/responses", "codex/v1/responses", "openai/v1/responses")
+    forced = probe_request("system.ai.m", "forced")
+    assert forced["tool_choice"] == "required" and forced["max_output_tokens"] == PROBE_MAX_OUTPUT_TOKENS
+    assert forced["input"] == PROBE_PROMPT
+    assert probe_request("system.ai.m", "named")["tool_choice"] == {"type": "function", "name": "get_weather"}
 
 
 def test_forced_tool_choice_probe_classification() -> None:
     from dbx_model_catalog_sync.probes import classify_probe, combine_probes
 
     rejected = '{"error_code":"BAD_REQUEST","message":"tool_choice: type \\"tool\\" and \\"any\\" are not supported for this model."}'
-    assert classify_probe("anthropic/v1/messages", 400, rejected) == "rejected"
-    assert classify_probe("anthropic/v1/messages", 400, '{"message": "max_tokens is too large"}') is None
-    assert classify_probe("anthropic/v1/messages", 429, "rate limited") is None
-    assert classify_probe("anthropic/v1/messages", 500, "tool_choice failed") is None
-    assert classify_probe("anthropic/v1/messages", 200, {"content": [{"type": "tool_use", "name": "get_weather"}]}) == "supported"
-    assert classify_probe("anthropic/v1/messages", 200, {"content": [{"type": "text", "text": "Hi"}]}) == "ignored"
-    chat_call = {"choices": [{"message": {"tool_calls": [{"function": {"name": "get_weather"}}]}}]}
-    assert classify_probe("mlflow/v1/chat/completions", 200, chat_call) == "supported"
-    assert classify_probe("mlflow/v1/chat/completions", 200, {"choices": [{"finish_reason": "length", "message": {"content": "Hi"}}]}) == "ignored"
-    assert classify_probe("mlflow/v1/responses", 200, {"output": [{"type": "function_call", "name": "get_weather"}]}) == "supported"
-    assert classify_probe("codex/v1/responses", 200, {"output": [{"type": "function_call", "name": "other"}]}) == "ignored"
-    assert classify_probe("mlflow/v1/responses", 200, "not json") is None
+    assert classify_probe(400, rejected) == "rejected"
+    assert classify_probe(400, '{"message": "max_tokens is too large"}') is None
+    assert classify_probe(429, "rate limited") is None
+    assert classify_probe(500, "tool_choice failed") is None
+    assert classify_probe(200, {"output": [{"type": "function_call", "name": "get_weather"}]}) == "supported"
+    assert classify_probe(200, {"output": [{"type": "function_call", "name": "other"}]}) == "ignored"
+    assert classify_probe(200, {"output": [{"type": "message"}], "status": "incomplete"}) == "ignored"
+    assert classify_probe(200, "not json") is None
     assert combine_probes(["supported", "supported"]) == "supported"
     assert combine_probes(["supported", "ignored"]) == "ignored"
     assert combine_probes(["ignored", "rejected"]) == "rejected"
     assert combine_probes(["supported", None]) is None
 
 
-def test_forced_tool_choice_probe_service_probes_only_listed_apis() -> None:
+def test_forced_tool_choice_probe_service_probes_only_listed_responses_apis() -> None:
     from dbx_model_catalog_sync.probes import probe_service
 
     calls: list[str] = []
 
     def post(path: str, payload) -> tuple[int, object]:
         calls.append(path)
-        if path.endswith("anthropic/v1/messages"):
+        if path.endswith("codex/v1/responses"):
             return 400, "tool_choice is not supported for this model"
-        return 200, {"choices": [{"message": {"tool_calls": [{"function": {"name": "get_weather"}}]}}]}
+        return 200, {"output": [{"type": "function_call", "name": "get_weather"}]}
 
-    results = probe_service("system.ai.m", ["anthropic/v1/messages", "mlflow/v1/chat/completions", "mlflow/v1/embeddings"], post)
-    assert results == {
-        "anthropic/v1/messages": {"result": "rejected", "forced": "rejected", "named": "rejected"},
-        "mlflow/v1/chat/completions": {"result": "supported", "forced": "supported", "named": "supported"},
+    apis = ["anthropic/v1/messages", "mlflow/v1/chat/completions", "mlflow/v1/responses", "codex/v1/responses"]
+    assert probe_service("system.ai.m", apis, post) == {
+        "mlflow/v1/responses": {"result": "supported", "forced": "supported", "named": "supported"},
+        "codex/v1/responses": {"result": "rejected", "forced": "rejected", "named": "rejected"},
     }
-    assert calls.count("/ai-gateway/anthropic/v1/messages") == 2 and not any("embeddings" in path for path in calls)
+    assert sorted(set(calls)) == ["/ai-gateway/codex/v1/responses", "/ai-gateway/mlflow/v1/responses"]
 
 
-def test_forced_tool_choice_probes_publish_per_api_values_and_summary() -> None:
+def test_forced_tool_choice_probes_fill_only_undocumented_responses_values() -> None:
     from dbx_model_catalog_sync.catalog import apply_forced_tool_choice_probes
 
     def record(service: str, forced: bool | None = None) -> dict:
@@ -1415,9 +1403,11 @@ def test_forced_tool_choice_probes_publish_per_api_values_and_summary() -> None:
         }
 
     models = {
-        "system.ai.mixed": record("system.ai.mixed", forced=True),
+        "system.ai.mixed": record("system.ai.mixed"),
         "databricks-legacy": record("system.ai.all-supported"),
-        "system.ai.unprobed": record("system.ai.unprobed", forced=False),
+        "system.ai.documented": record("system.ai.documented", forced=False),
+        "system.ai.accepts": record("system.ai.accepts", forced=True),
+        "system.ai.chat-only": record("system.ai.chat-only"),
     }
     probes = {
         "probed_at": "2026-12-30T00:00:00Z",
@@ -1425,24 +1415,109 @@ def test_forced_tool_choice_probes_publish_per_api_values_and_summary() -> None:
         "models": {
             "system.ai.mixed": {
                 "mlflow/v1/responses": {"result": "supported", "forced": "supported", "named": "supported"},
-                "mlflow/v1/chat/completions": {"result": "ignored", "forced": "ignored", "named": "supported"},
+                "codex/v1/responses": {"result": "ignored", "forced": "ignored", "named": "supported"},
+                "mlflow/v1/chat/completions": {"result": "rejected"},
             },
-            "system.ai.all-supported": {"anthropic/v1/messages": {"result": "supported"}},
+            "system.ai.all-supported": {"openai/v1/responses": {"result": "supported"}},
+            "system.ai.documented": {"mlflow/v1/responses": {"result": "supported"}},
+            "system.ai.accepts": {"mlflow/v1/responses": {"result": "ignored"}},
+            "system.ai.chat-only": {"anthropic/v1/messages": {"result": "rejected"}},
         },
     }
     apply_forced_tool_choice_probes(models, probes)
     mixed = models["system.ai.mixed"]
+    # Only Responses API types are published; other committed APIs are ignored.
     assert mixed["capabilities"]["forced_tool_choice_by_api"] == {
-        "mlflow/v1/chat/completions": "ignored", "mlflow/v1/responses": "supported",
+        "codex/v1/responses": "ignored", "mlflow/v1/responses": "supported",
     }
     assert mixed["capabilities"]["forced_tool_choice"] is False
-    # A changed summary drops the documentation sources it no longer reflects.
     assert [source["label"] for source in mixed["sources"]["capabilities.forced_tool_choice"]] == [
         "Unity Gateway forced tool choice probe (2026-12-30, aws)",
     ]
     assert models["databricks-legacy"]["capabilities"]["forced_tool_choice"] is True
-    unprobed = models["system.ai.unprobed"]
-    assert "forced_tool_choice_by_api" not in unprobed["capabilities"] and unprobed["capabilities"]["forced_tool_choice"] is False
+    # A documented true only means the parameter is accepted; the probe replaces it and its sources.
+    accepts = models["system.ai.accepts"]
+    assert accepts["capabilities"]["forced_tool_choice"] is False
+    assert [source["label"] for source in accepts["sources"]["capabilities.forced_tool_choice"]] == [
+        "Unity Gateway forced tool choice probe (2026-12-30, aws)",
+    ]
+    # A documented false is settled and wins over the probe.
+    documented = models["system.ai.documented"]
+    assert "forced_tool_choice_by_api" not in documented["capabilities"]
+    assert documented["capabilities"]["forced_tool_choice"] is False
+    assert [source["label"] for source in documented["sources"]["capabilities.forced_tool_choice"]] == ["Docs"]
+    # Without a Responses result, the fields stay absent.
+    chat_only = models["system.ai.chat-only"]["capabilities"]
+    assert "forced_tool_choice" not in chat_only and "forced_tool_choice_by_api" not in chat_only
+
+
+def test_forced_tool_choice_probe_api_types_include_responses_for_chat_services() -> None:
+    from dbx_model_catalog_sync.probes import service_probe_api_types
+
+    # Some chat services serve mlflow/v1/responses without listing it.
+    assert service_probe_api_types(["mlflow/v1/chat/completions"]) == ["mlflow/v1/responses"]
+    assert service_probe_api_types(["mlflow/v1/chat/completions", "openai/v1/responses"]) == [
+        "mlflow/v1/responses", "openai/v1/responses",
+    ]
+    assert service_probe_api_types(["codex/v1/responses", "mlflow/v1/responses", "anthropic/v1/messages"]) == [
+        "mlflow/v1/responses", "codex/v1/responses",
+    ]
+    assert service_probe_api_types(["mlflow/v1/embeddings"]) == []
+    assert service_probe_api_types(["typesafe/v1/systemone"]) == []
+
+
+def test_catalog_cache_key_follows_probe_file(tmp_path: Path) -> None:
+    from dbx_model_catalog_sync.catalog import _probes_digest
+
+    path = tmp_path / "probes.json"
+    assert _probes_digest(path) == "none"
+    path.write_text('{"models": {}}', encoding="utf-8")
+    first = _probes_digest(path)
+    path.write_text('{"models": {"system.ai.m": {}}}', encoding="utf-8")
+    assert _probes_digest(path) != first
+
+
+def test_forced_tool_choice_probe_cache_is_fresh_for_seven_days() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from dbx_model_catalog_sync.probes import PROBE_CACHE_TTL, probes_are_fresh
+
+    now = datetime(2027, 1, 8, tzinfo=UTC)
+    assert PROBE_CACHE_TTL == timedelta(days=7)
+    assert probes_are_fresh({"probed_at": "2027-01-02T00:00:00Z"}, now)
+    assert not probes_are_fresh({"probed_at": "2027-01-01T00:00:00Z"}, now)
+    assert not probes_are_fresh({}, now)
+    assert not probes_are_fresh({"probed_at": "not a date"}, now)
+
+
+def test_forced_tool_choice_probe_merge_keeps_previous_result_on_failure() -> None:
+    from dbx_model_catalog_sync.probes import merge_probes
+
+    ok = {"mlflow/v1/responses": {"result": "supported"}}
+    old = {"mlflow/v1/responses": {"result": "ignored"}}
+    previous = {"system.ai.failed": old, "system.ai.refreshed": old, "system.ai.documented-now": old}
+    results = {"system.ai.failed": {}, "system.ai.refreshed": ok, "system.ai.new": ok, "system.ai.never": {}}
+    assert merge_probes(previous, results) == {
+        "system.ai.failed": old, "system.ai.new": ok, "system.ai.refreshed": ok,
+    }
+    # --only keeps the services it did not probe.
+    assert merge_probes(previous, {"system.ai.refreshed": ok}, keep=["system.ai.failed", "system.ai.documented-now"]) == {
+        "system.ai.documented-now": old, "system.ai.failed": old, "system.ai.refreshed": ok,
+    }
+
+
+def test_forced_tool_choice_probe_retries_wait_for_retry_after() -> None:
+    from dbx_model_catalog_sync.probes import with_retries
+
+    waits: list[float] = []
+    replies = iter([(429, "slow down", 90.0), (503, "unavailable", None), (0, None, None), (200, {"output": []}, None)])
+    assert with_retries(lambda: next(replies), delays=(15.0, 30.0, 60.0), sleep=waits.append) == (200, {"output": []})
+    assert waits == [90.0, 30.0, 60.0]
+    waits.clear()
+    assert with_retries(lambda: (429, "slow down", None), delays=(15.0, 30.0), sleep=waits.append) == (429, "slow down")
+    assert waits == [15.0, 30.0]
+    assert with_retries(lambda: (400, "tool_choice rejected", None), delays=(15.0,), sleep=waits.append) == (400, "tool_choice rejected")
+    assert waits == [15.0, 30.0]
 
 
 def test_forced_tool_choice_probe_samples_require_every_call() -> None:
@@ -1455,5 +1530,5 @@ def test_forced_tool_choice_probe_samples_require_every_call() -> None:
     assert next(replies) == (200, call)  # stopped after the first ignored sample
     assert sample_probe("mlflow/v1/responses", "m", "forced", lambda path, body: (200, call), 3) == "supported"
     rejected = iter([(400, "tool_choice not supported")])
-    assert sample_probe("anthropic/v1/messages", "m", "forced", lambda path, body: next(rejected), 3) == "rejected"
+    assert sample_probe("codex/v1/responses", "m", "forced", lambda path, body: next(rejected), 3) == "rejected"
 

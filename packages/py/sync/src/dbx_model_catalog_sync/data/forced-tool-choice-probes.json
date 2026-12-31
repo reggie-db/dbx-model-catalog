@@ -1,312 +1,121 @@
 {
   "schema_version": 1,
-  "probed_at": "2026-12-31T00:06:00Z",
+  "probed_at": "2026-12-31T06:40:18Z",
   "cloud": "aws",
   "prompt": "Hi, how are you today?",
   "max_output_tokens": 600,
   "samples": 3,
+  "api_types": [
+    "mlflow/v1/responses",
+    "codex/v1/responses",
+    "openai/v1/responses"
+  ],
   "models": {
     "system.ai.amazon-ergo-1-0": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
-      "mlflow/v1/chat/completions": {
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.claude-fable-5-1-pre-efs-zdr": {
-      "anthropic/v1/messages": {
-        "result": "rejected",
-        "forced": "rejected",
-        "named": "rejected"
-      },
       "mlflow/v1/responses": {
-        "result": "rejected",
-        "forced": "rejected",
-        "named": "rejected"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "rejected",
         "forced": "rejected",
         "named": "rejected"
       }
     },
     "system.ai.claude-fable-5-2-pre-efs-zdr": {
-      "anthropic/v1/messages": {
-        "result": "rejected",
-        "forced": "rejected",
-        "named": "rejected"
-      },
       "mlflow/v1/responses": {
-        "result": "rejected",
-        "forced": "rejected",
-        "named": "rejected"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "rejected",
         "forced": "rejected",
         "named": "rejected"
       }
     },
     "system.ai.claude-haiku-4-5": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.claude-haiku-5-5": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.claude-opus-4-1": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.claude-opus-4-5": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.claude-opus-4-6": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.claude-opus-4-7": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.claude-opus-4-8": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.claude-opus-5": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      }
-    },
-    "system.ai.claude-opus-5-5": {
-      "anthropic/v1/messages": {
-        "result": "rejected",
-        "forced": "rejected",
-        "named": "rejected"
-      },
-      "mlflow/v1/responses": {
-        "result": "rejected",
-        "forced": "rejected",
-        "named": "rejected"
-      },
-      "mlflow/v1/chat/completions": {
-        "result": "rejected",
-        "forced": "rejected",
-        "named": "rejected"
-      }
-    },
-    "system.ai.claude-opus-5-6": {
-      "anthropic/v1/messages": {
-        "result": "rejected",
-        "forced": "rejected",
-        "named": "rejected"
-      },
-      "mlflow/v1/responses": {
-        "result": "rejected",
-        "forced": "rejected",
-        "named": "rejected"
-      },
-      "mlflow/v1/chat/completions": {
-        "result": "rejected",
-        "forced": "rejected",
-        "named": "rejected"
       }
     },
     "system.ai.claude-sonnet-4-5": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.claude-sonnet-4-6": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.claude-sonnet-5": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.claude-sonnet-5-5": {
-      "anthropic/v1/messages": {
-        "result": "rejected",
-        "forced": "rejected",
-        "named": "rejected"
-      },
       "mlflow/v1/responses": {
-        "result": "rejected",
-        "forced": "rejected",
-        "named": "rejected"
-      },
-      "mlflow/v1/chat/completions": {
-        "result": "rejected",
-        "forced": "rejected",
-        "named": "rejected"
-      }
-    },
-    "system.ai.claude-sonnet-5-6": {
-      "anthropic/v1/messages": {
-        "result": "rejected",
-        "forced": "rejected",
-        "named": "rejected"
-      },
-      "mlflow/v1/responses": {
-        "result": "rejected",
-        "forced": "rejected",
-        "named": "rejected"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "rejected",
         "forced": "rejected",
         "named": "rejected"
@@ -318,46 +127,26 @@
         "forced": "ignored",
         "named": "supported"
       },
-      "mlflow/v1/chat/completions": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "codex/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
+        "result": "ignored",
+        "forced": "ignored",
+        "named": "ignored"
       }
     },
     "system.ai.deepseek-v4-1-flash-1214-fast": {
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "ignored",
         "forced": "ignored",
         "named": "supported"
       },
       "codex/v1/responses": {
         "result": "ignored",
-        "forced": "ignored",
-        "named": "supported"
+        "forced": "supported",
+        "named": "ignored"
       }
     },
     "system.ai.gemini-3-1-flash-lite": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
@@ -369,17 +158,7 @@
       }
     },
     "system.ai.gemini-3-5-flash": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
@@ -391,17 +170,7 @@
       }
     },
     "system.ai.gemini-3-8-flash": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
@@ -413,39 +182,19 @@
       }
     },
     "system.ai.gemini-4-argon": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
       "codex/v1/responses": {
-        "result": "ignored",
+        "result": "supported",
         "forced": "supported",
-        "named": "ignored"
+        "named": "supported"
       }
     },
     "system.ai.gemini-4-carbon": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
@@ -457,24 +206,14 @@
       }
     },
     "system.ai.gemini-4-hydrogen": {
-      "mlflow/v1/chat/completions": {
+      "mlflow/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.gemini-4-neon": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
@@ -486,7 +225,7 @@
       }
     },
     "system.ai.gemini-helium": {
-      "mlflow/v1/chat/completions": {
+      "mlflow/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
@@ -497,25 +236,10 @@
         "result": "supported",
         "forced": "supported",
         "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
       }
     },
     "system.ai.glm-5-2": {
-      "anthropic/v1/messages": {
-        "result": "ignored",
-        "forced": "ignored",
-        "named": "ignored"
-      },
       "mlflow/v1/responses": {
-        "result": "ignored",
-        "forced": "ignored",
-        "named": "ignored"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "ignored",
         "forced": "ignored",
         "named": "ignored"
@@ -527,17 +251,7 @@
       }
     },
     "system.ai.glm-5-3": {
-      "anthropic/v1/messages": {
-        "result": "ignored",
-        "forced": "ignored",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "ignored",
         "forced": "ignored",
         "named": "ignored"
@@ -545,50 +259,30 @@
       "codex/v1/responses": {
         "result": "ignored",
         "forced": "ignored",
-        "named": "ignored"
+        "named": "supported"
       }
     },
     "system.ai.glm-5-3-flash": {
-      "anthropic/v1/messages": {
-        "result": "ignored",
-        "forced": "ignored",
-        "named": "ignored"
-      },
       "mlflow/v1/responses": {
         "result": "ignored",
-        "forced": "ignored",
-        "named": "ignored"
-      },
-      "mlflow/v1/chat/completions": {
-        "result": "ignored",
-        "forced": "ignored",
+        "forced": "supported",
         "named": "ignored"
       },
       "codex/v1/responses": {
         "result": "ignored",
-        "forced": "supported",
+        "forced": "ignored",
         "named": "ignored"
       }
     },
     "system.ai.glm-5-4": {
-      "anthropic/v1/messages": {
-        "result": "ignored",
-        "forced": "ignored",
-        "named": "ignored"
-      },
       "mlflow/v1/responses": {
-        "result": "ignored",
-        "forced": "ignored",
-        "named": "ignored"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "ignored",
         "forced": "ignored",
         "named": "ignored"
       },
       "codex/v1/responses": {
         "result": "ignored",
-        "forced": "ignored",
+        "forced": "supported",
         "named": "ignored"
       }
     },
@@ -598,12 +292,12 @@
         "forced": "supported",
         "named": "supported"
       },
-      "mlflow/v1/chat/completions": {
+      "codex/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
-      "codex/v1/responses": {
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
@@ -615,12 +309,12 @@
         "forced": "supported",
         "named": "supported"
       },
-      "mlflow/v1/chat/completions": {
+      "codex/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
-      "codex/v1/responses": {
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
@@ -632,12 +326,12 @@
         "forced": "supported",
         "named": "supported"
       },
-      "mlflow/v1/chat/completions": {
+      "codex/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
-      "codex/v1/responses": {
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
@@ -649,12 +343,12 @@
         "forced": "supported",
         "named": "supported"
       },
-      "mlflow/v1/chat/completions": {
+      "codex/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
-      "codex/v1/responses": {
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
@@ -666,12 +360,12 @@
         "forced": "supported",
         "named": "supported"
       },
-      "mlflow/v1/chat/completions": {
+      "codex/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
-      "codex/v1/responses": {
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
@@ -683,12 +377,12 @@
         "forced": "supported",
         "named": "supported"
       },
-      "mlflow/v1/chat/completions": {
+      "codex/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
-      "codex/v1/responses": {
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
@@ -704,190 +398,195 @@
         "result": "supported",
         "forced": "supported",
         "named": "supported"
-      }
-    },
-    "system.ai.gpt-5-6-luna": {
-      "anthropic/v1/messages": {
+      },
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
-      },
+      }
+    },
+    "system.ai.gpt-5-6-luna": {
       "mlflow/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
       "codex/v1/responses": {
+        "result": "supported",
+        "forced": "supported",
+        "named": "supported"
+      },
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.gpt-5-6-sol": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
       "codex/v1/responses": {
+        "result": "supported",
+        "forced": "supported",
+        "named": "supported"
+      },
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.gpt-5-6-terra": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
       "codex/v1/responses": {
+        "result": "supported",
+        "forced": "supported",
+        "named": "supported"
+      },
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.gpt-6-1-sol": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
       "codex/v1/responses": {
+        "result": "supported",
+        "forced": "supported",
+        "named": "supported"
+      },
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.gpt-6-1-terra": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
       "codex/v1/responses": {
+        "result": "supported",
+        "forced": "supported",
+        "named": "supported"
+      },
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.gpt-6-2-astra": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
       "codex/v1/responses": {
+        "result": "supported",
+        "forced": "supported",
+        "named": "supported"
+      },
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.gpt-6-2-sol": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
       "codex/v1/responses": {
+        "result": "supported",
+        "forced": "supported",
+        "named": "supported"
+      },
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.gpt-6-3-astra": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
       "codex/v1/responses": {
+        "result": "supported",
+        "forced": "supported",
+        "named": "supported"
+      },
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.gpt-6-astra": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
       "codex/v1/responses": {
+        "result": "supported",
+        "forced": "supported",
+        "named": "supported"
+      },
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.gpt-6-luna": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
       "codex/v1/responses": {
+        "result": "supported",
+        "forced": "supported",
+        "named": "supported"
+      },
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       }
     },
     "system.ai.gpt-6-sol": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
       "codex/v1/responses": {
+        "result": "supported",
+        "forced": "supported",
+        "named": "supported"
+      },
+      "openai/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
@@ -898,11 +597,6 @@
         "result": "supported",
         "forced": "supported",
         "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
       }
     },
     "system.ai.gpt-oss-20b": {
@@ -910,41 +604,36 @@
         "result": "ignored",
         "forced": "ignored",
         "named": "ignored"
-      },
-      "mlflow/v1/chat/completions": {
-        "result": "ignored",
-        "forced": "ignored",
-        "named": "ignored"
       }
     },
     "system.ai.grok-4-6": {
-      "mlflow/v1/chat/completions": {
+      "mlflow/v1/responses": {
         "result": "ignored",
-        "forced": "supported",
+        "forced": "ignored",
         "named": "ignored"
-      }
-    },
-    "system.ai.grok-4-7": {
-      "mlflow/v1/chat/completions": {
-        "result": "supported",
-        "forced": "supported",
+      },
+      "openai/v1/responses": {
+        "result": "ignored",
+        "forced": "ignored",
         "named": "supported"
       }
     },
-    "system.ai.kimi-k3": {
-      "anthropic/v1/messages": {
-        "result": "ignored",
-        "forced": "supported",
-        "named": "ignored"
-      },
+    "system.ai.grok-4-7": {
       "mlflow/v1/responses": {
         "result": "ignored",
         "forced": "ignored",
         "named": "supported"
       },
-      "mlflow/v1/chat/completions": {
+      "openai/v1/responses": {
         "result": "ignored",
-        "forced": "supported",
+        "forced": "ignored",
+        "named": "supported"
+      }
+    },
+    "system.ai.kimi-k3": {
+      "mlflow/v1/responses": {
+        "result": "ignored",
+        "forced": "ignored",
         "named": "ignored"
       },
       "codex/v1/responses": {
@@ -954,17 +643,7 @@
       }
     },
     "system.ai.kimi-k3-1-pro": {
-      "anthropic/v1/messages": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
@@ -976,25 +655,15 @@
       }
     },
     "system.ai.kimi-k3-1-pro-fast": {
-      "anthropic/v1/messages": {
-        "result": "ignored",
-        "forced": "supported",
-        "named": "ignored"
-      },
       "mlflow/v1/responses": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"
       },
-      "mlflow/v1/chat/completions": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
       "codex/v1/responses": {
-        "result": "supported",
+        "result": "ignored",
         "forced": "supported",
-        "named": "supported"
+        "named": "ignored"
       }
     },
     "system.ai.llama-4-maverick": {
@@ -1002,25 +671,20 @@
         "result": "supported",
         "forced": "supported",
         "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
       }
     },
     "system.ai.meta-llama-3-1-8b-instruct": {
-      "mlflow/v1/chat/completions": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
+      "mlflow/v1/responses": {
+        "result": "rejected",
+        "forced": "rejected",
+        "named": "rejected"
       }
     },
     "system.ai.meta-llama-3-3-70b-instruct": {
-      "mlflow/v1/chat/completions": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
+      "mlflow/v1/responses": {
+        "result": "rejected",
+        "forced": "rejected",
+        "named": "rejected"
       }
     },
     "system.ai.qwen3-next-80b-a3b-instruct": {
@@ -1028,20 +692,10 @@
         "result": "supported",
         "forced": "supported",
         "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
       }
     },
     "system.ai.qwen35-122b-a10b": {
       "mlflow/v1/responses": {
-        "result": "supported",
-        "forced": "supported",
-        "named": "supported"
-      },
-      "mlflow/v1/chat/completions": {
         "result": "supported",
         "forced": "supported",
         "named": "supported"

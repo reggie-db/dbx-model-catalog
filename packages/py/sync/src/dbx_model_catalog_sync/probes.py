@@ -4,13 +4,19 @@ Run locally with Databricks CLI authentication (``databricks auth token`` and
 ``databricks auth describe``; set ``DATABRICKS_CONFIG_PROFILE`` to choose a
 profile). The probes write :data:`FORCED_TOOL_CHOICE_PROBES_PATH`, a committed
 file that the catalog build merges into ``capabilities.forced_tool_choice_by_api``.
-Publication never calls a workspace; CI reuses the committed results.
+Publication never calls a workspace; CI reuses the committed results. A release
+reruns the probes when the file is older than :data:`PROBE_CACHE_TTL`.
+
+Only the Responses API types in :data:`PROBE_API_TYPES` are probed, and only for
+model services the documentation sources don't settle. A documented ``false``
+is settled; a documented ``true`` only says the parameter is accepted, so it is
+probed, and the probe result replaces it.
 
 Each probe sends a prompt that does not invite tool use, one function tool, and
-a forced choice: ``required`` (Chat Completions and Responses) or
-``{"type": "any"}`` (Anthropic Messages), then a named tool. A response that
-calls the tool is ``supported``; a 4xx response naming ``tool_choice`` is
-``rejected``; any other success is ``ignored``. Other errors record nothing.
+a forced choice: ``required``, then a named tool. A response that calls the tool
+is ``supported``; a 4xx response naming ``tool_choice`` is ``rejected``; any
+other success is ``ignored``. Other errors record nothing, and the previous
+result for that model service, if any, is kept.
 
 Models are nondeterministic, so each probe repeats up to ``samples`` times: it
 is ``supported`` only when every sample calls the tool, and stops at the first
@@ -27,7 +33,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
@@ -39,11 +45,14 @@ FORCED_TOOL_CHOICE_PROBES_URL = (
     "packages/py/sync/src/dbx_model_catalog_sync/data/forced-tool-choice-probes.json"
 )
 PROBE_API_TYPES = (
-    "anthropic/v1/messages",
     "mlflow/v1/responses",
-    "mlflow/v1/chat/completions",
     "codex/v1/responses",
+    "openai/v1/responses",
 )
+PROBE_CACHE_TTL = timedelta(days=7)
+# Seconds to wait before each retry of a rate-limited, unavailable, or timed-out request.
+PROBE_RETRY_DELAYS = (15.0, 30.0, 60.0, 120.0, 240.0)
+PROBE_RETRY_STATUSES = frozenset({0, 429, 500, 502, 503, 504})
 PROBE_PROMPT = "Hi, how are you today?"
 PROBE_MAX_OUTPUT_TOKENS = 600
 PROBE_TOOL = {
@@ -59,27 +68,13 @@ MODEL_SERVICES_PATH = "/api/2.1/unity-catalog/model-services"
 MODEL_SERVICE_PARENT = "schemas/system.ai"
 
 Post = Callable[[str, Mapping[str, Any]], tuple[int, Any]]
+# One attempt: status (0 for a transport failure), body, and the Retry-After seconds, if any.
+Attempt = Callable[[], tuple[int, Any, float | None]]
 
 
-def probe_request(api_type: str, model: str, mode: Literal["forced", "named"]) -> dict[str, Any]:
-    """Request body for one probe."""
+def probe_request(model: str, mode: Literal["forced", "named"]) -> dict[str, Any]:
+    """Responses request body for one probe."""
     name = PROBE_TOOL["name"]
-    if api_type == "anthropic/v1/messages":
-        return {
-            "model": model,
-            "max_tokens": PROBE_MAX_OUTPUT_TOKENS,
-            "messages": [{"role": "user", "content": PROBE_PROMPT}],
-            "tools": [{"name": name, "description": PROBE_TOOL["description"], "input_schema": PROBE_TOOL["parameters"]}],
-            "tool_choice": {"type": "any"} if mode == "forced" else {"type": "tool", "name": name},
-        }
-    if api_type == "mlflow/v1/chat/completions":
-        return {
-            "model": model,
-            "max_tokens": PROBE_MAX_OUTPUT_TOKENS,
-            "messages": [{"role": "user", "content": PROBE_PROMPT}],
-            "tools": [{"type": "function", "function": PROBE_TOOL}],
-            "tool_choice": "required" if mode == "forced" else {"type": "function", "function": {"name": name}},
-        }
     return {
         "model": model,
         "max_output_tokens": PROBE_MAX_OUTPUT_TOKENS,
@@ -89,31 +84,17 @@ def probe_request(api_type: str, model: str, mode: Literal["forced", "named"]) -
     }
 
 
-def classify_probe(api_type: str, status: int, body: Any) -> ForcedToolChoiceSupport | None:
-    """Classify one probe response; ``None`` when it failed for another reason."""
+def classify_probe(status: int, body: Any) -> ForcedToolChoiceSupport | None:
+    """Classify one Responses probe reply; ``None`` when it failed for another reason."""
     if 400 <= status < 500:
         text = body if isinstance(body, str) else json.dumps(body)
         return "rejected" if "tool_choice" in text.casefold() else None
     if not 200 <= status < 300 or not isinstance(body, Mapping):
         return None
-    name = PROBE_TOOL["name"]
-    if api_type == "anthropic/v1/messages":
-        called = any(
-            isinstance(block, Mapping) and block.get("type") == "tool_use" and block.get("name") == name
-            for block in body.get("content") or []
-        )
-    elif api_type == "mlflow/v1/chat/completions":
-        called = any(
-            isinstance(call, Mapping) and (call.get("function") or {}).get("name") == name
-            for choice in body.get("choices") or []
-            if isinstance(choice, Mapping)
-            for call in (choice.get("message") or {}).get("tool_calls") or []
-        )
-    else:
-        called = any(
-            isinstance(item, Mapping) and item.get("type") == "function_call" and item.get("name") == name
-            for item in body.get("output") or []
-        )
+    called = any(
+        isinstance(item, Mapping) and item.get("type") == "function_call" and item.get("name") == PROBE_TOOL["name"]
+        for item in body.get("output") or []
+    )
     return "supported" if called else "ignored"
 
 
@@ -133,8 +114,8 @@ def sample_probe(
     """Repeat one probe: supported only if every sample calls the tool; stop at the first other result."""
     result: ForcedToolChoiceSupport | None = None
     for _ in range(max(1, samples)):
-        status, body = post(f"/ai-gateway/{api_type}", probe_request(api_type, name, mode))
-        result = classify_probe(api_type, status, body)
+        status, body = post(f"/ai-gateway/{api_type}", probe_request(name, mode))
+        result = classify_probe(status, body)
         if result != "supported":
             return result
     return result
@@ -143,7 +124,7 @@ def sample_probe(
 def probe_service(
     name: str, api_types: Sequence[str], post: Post, *, samples: int = 1
 ) -> dict[str, dict[str, Any]]:
-    """Probe every probe-able API a model service lists."""
+    """Probe every Responses API type a model service lists."""
     results: dict[str, dict[str, Any]] = {}
     for api_type in [api for api in PROBE_API_TYPES if api in api_types]:
         probes: dict[str, Any] = {}
@@ -165,33 +146,67 @@ def _workspace() -> tuple[str, str]:
     return host, token
 
 
+def with_retries(
+    attempt: Attempt,
+    *,
+    delays: Sequence[float] = PROBE_RETRY_DELAYS,
+    sleep: Callable[[float], None] = time.sleep,
+) -> tuple[int, Any]:
+    """Retry rate-limited, unavailable, and failed requests, waiting at least Retry-After."""
+    for delay in (*delays, None):
+        status, body, retry_after = attempt()
+        if status not in PROBE_RETRY_STATUSES or delay is None:
+            return status, body
+        sleep(max(delay, retry_after or 0.0))
+    raise AssertionError("unreachable")
+
+
+def _retry_after(error: urllib.error.HTTPError) -> float | None:
+    try:
+        return float(error.headers.get("Retry-After", ""))
+    except (TypeError, ValueError):
+        return None
+
+
 def _requester(host: str, token: str) -> tuple[Callable[[str], Any], Post]:
-    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json", "anthropic-version": "2023-06-01"}
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
     def get(path: str) -> Any:
         with urllib.request.urlopen(urllib.request.Request(f"{host}{path}", headers=headers), timeout=60) as response:
             return json.loads(response.read())
 
     def post(path: str, payload: Mapping[str, Any]) -> tuple[int, Any]:
-        for attempt in range(4):
-            request = urllib.request.Request(f"{host}{path}", data=json.dumps(payload).encode(), headers=headers, method="POST")
+        data = json.dumps(payload).encode()
+
+        def attempt() -> tuple[int, Any, float | None]:
+            request = urllib.request.Request(f"{host}{path}", data=data, headers=headers, method="POST")
             try:
                 with urllib.request.urlopen(request, timeout=180) as response:
-                    return response.status, json.loads(response.read() or b"{}")
+                    return response.status, json.loads(response.read() or b"{}"), None
             except urllib.error.HTTPError as error:
-                if error.code == 429 and attempt < 3:
-                    time.sleep(5 * (attempt + 1))
-                    continue
-                return error.code, error.read().decode(errors="replace")[:2000]
+                return error.code, error.read().decode(errors="replace")[:2000], _retry_after(error)
             except (TimeoutError, urllib.error.URLError, json.JSONDecodeError):
-                return 0, None
-        return 0, None
+                return 0, None, None
+
+        return with_retries(attempt)
 
     return get, post
 
 
-def chat_model_services(get: Callable[[str], Any]) -> list[tuple[str, list[str]]]:
-    """``system.ai`` model services listing at least one probe-able API, with those APIs."""
+def service_probe_api_types(supported_api_types: Sequence[str]) -> list[str]:
+    """Responses API types to probe for a model service, from the types it lists.
+
+    A chat model service gets ``mlflow/v1/responses`` even when it lists only
+    Chat Completions, because some such services serve it anyway; one that
+    rejects the request records nothing. Other Responses types need a listing.
+    """
+    listed = set(supported_api_types)
+    chat = "mlflow/v1/chat/completions" in listed or bool(listed & set(PROBE_API_TYPES))
+    return [api for api in PROBE_API_TYPES if api in listed or (chat and api == "mlflow/v1/responses")]
+
+
+def responses_model_services(get: Callable[[str], Any]) -> list[tuple[str, list[str]]]:
+    """``system.ai`` chat model services, each with the Responses API types to probe."""
     services: list[tuple[str, list[str]]] = []
     token: str | None = None
     while True:
@@ -199,7 +214,7 @@ def chat_model_services(get: Callable[[str], Any]) -> list[tuple[str, list[str]]
         page = get(MODEL_SERVICES_PATH + query)
         for service in page.get("model_services") or []:
             name = str(service.get("name") or "").removeprefix("model-services/")
-            apis = [api for api in service.get("supported_api_types") or [] if api in PROBE_API_TYPES]
+            apis = service_probe_api_types(service.get("supported_api_types") or [])
             if name and apis:
                 services.append((name, apis))
         token = page.get("next_page_token")
@@ -207,20 +222,88 @@ def chat_model_services(get: Callable[[str], Any]) -> list[tuple[str, list[str]]
             return sorted(services)
 
 
-def run_probes(*, cloud: str, workers: int = 6, samples: int = 3, only: Sequence[str] = ()) -> dict[str, Any]:
+def probes_are_fresh(probes: Mapping[str, Any], now: datetime, ttl: timedelta = PROBE_CACHE_TTL) -> bool:
+    """True when ``probed_at`` is younger than ``ttl``."""
+    try:
+        probed_at = datetime.fromisoformat(str(probes.get("probed_at") or "").replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return now - probed_at < ttl
+
+
+def merge_probes(
+    previous: Mapping[str, Mapping[str, Any]],
+    results: Mapping[str, Mapping[str, Any]],
+    *,
+    keep: Sequence[str] = (),
+) -> dict[str, dict[str, Any]]:
+    """New results per model service; a service whose probes all failed keeps its previous result.
+
+    Services in ``results`` with no result and no previous result are omitted, as
+    is every previous service not in ``results`` unless it is named in ``keep``.
+    """
+    merged = {name: dict(previous[name]) for name in keep if name in previous}
+    for name, apis in results.items():
+        if apis:
+            merged[name] = dict(apis)
+        elif name in previous:
+            merged[name] = dict(previous[name])
+    return dict(sorted(merged.items()))
+
+
+def documented_forced_tool_choice_services() -> set[str]:
+    """Model ids and service names the documentation sources settle: ``forced_tool_choice`` is false.
+
+    A documented true only says the parameter is accepted, so those are probed.
+    """
+    from .catalog import CatalogSync, build_model_catalog
+
+    catalog = build_model_catalog(CatalogSync().sync_sources(), forced_tool_choice_probes={"models": {}})
+    names: set[str] = set()
+    for model_id, model in catalog.model_dump(mode="json", by_alias=True)["models"].items():
+        if (model.get("capabilities") or {}).get("forced_tool_choice") is not False:
+            continue
+        names.add(model_id)
+        names.update(
+            item["service_name"] for item in (model.get("availability") or {}).values() if item.get("service_name")
+        )
+    return names
+
+
+def run_probes(
+    *,
+    cloud: str,
+    previous: Mapping[str, Any],
+    workers: int = 3,
+    samples: int = 3,
+    only: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Probe undocumented Responses model services and merge them into ``previous``."""
+    skip = set() if only else documented_forced_tool_choice_services()
     host, token = _workspace()
     get, post = _requester(host, token)
-    services = [item for item in chat_model_services(get) if not only or item[0] in only]
+    services = [
+        item for item in responses_model_services(get)
+        if (item[0] in only if only else item[0] not in skip)
+    ]
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        results = list(pool.map(lambda item: (item[0], probe_service(item[0], item[1], post, samples=samples)), services))
+        results = dict(pool.map(lambda item: (item[0], probe_service(item[0], item[1], post, samples=samples)), services))
+    if services and not any(results.values()):
+        raise RuntimeError(f"Every probe of {len(services)} model services failed; nothing was written.")
+    previous_models: Mapping[str, Mapping[str, Any]] = previous.get("models") or {}
+    keep = [name for name in previous_models if name not in results] if only else []
     return {
         "schema_version": 1,
-        "probed_at": datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+        "probed_at": (
+            previous.get("probed_at") if only and previous.get("probed_at")
+            else datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        ),
         "cloud": cloud,
         "prompt": PROBE_PROMPT,
         "max_output_tokens": PROBE_MAX_OUTPUT_TOKENS,
         "samples": samples,
-        "models": {name: apis for name, apis in sorted(results) if apis},
+        "api_types": list(PROBE_API_TYPES),
+        "models": merge_probes(previous_models, results, keep=keep),
     }
 
 
@@ -232,17 +315,30 @@ def load_forced_tool_choice_probes(path: Path = FORCED_TOOL_CHOICE_PROBES_PATH) 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="dbx-model-catalog-probe-tool-choice",
-        description="Probe forced tool choice on every Unity Gateway chat model service and API.",
+        description=(
+            "Probe forced tool choice on the Unity Gateway Responses APIs of model services the documentation "
+            f"leaves unstated. Skips when the results file is younger than {PROBE_CACHE_TTL.days} days."
+        ),
     )
     parser.add_argument("--cloud", default="aws", help="Cloud of the probed workspace (recorded, not the host).")
-    parser.add_argument("--output", default=str(FORCED_TOOL_CHOICE_PROBES_PATH), help="Results file to write.")
-    parser.add_argument("--workers", type=int, default=6, help="Concurrent model services.")
+    parser.add_argument("--output", default=str(FORCED_TOOL_CHOICE_PROBES_PATH), help="Results file to read and write.")
+    parser.add_argument("--workers", type=int, default=3, help="Concurrent model services.")
     parser.add_argument("--samples", type=int, default=3, help="Repeats per probe; supported needs every sample to call the tool.")
-    parser.add_argument("--only", action="append", default=[], help="Probe only this model service; repeatable.")
+    parser.add_argument(
+        "--only", action="append", default=[],
+        help="Probe only this model service, even if documented or fresh; repeatable. Keeps the other results.",
+    )
     options = parser.parse_args(argv)
-    payload = run_probes(cloud=options.cloud, workers=options.workers, samples=options.samples, only=options.only)
-    Path(options.output).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    print(f"Probed {len(payload['models'])} model services into {options.output}.")
+    output = Path(options.output)
+    previous = load_forced_tool_choice_probes(output)
+    if not options.only and probes_are_fresh(previous, datetime.now(UTC)):
+        print(f"Probe results from {previous['probed_at']} are younger than {PROBE_CACHE_TTL.days} days; skipping.")
+        return 0
+    payload = run_probes(
+        cloud=options.cloud, previous=previous, workers=options.workers, samples=options.samples, only=options.only,
+    )
+    output.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    print(f"Wrote probe results for {len(payload['models'])} model services to {output}.")
     return 0
 
 
@@ -255,11 +351,18 @@ __all__ = [
     "FORCED_TOOL_CHOICE_PROBES_URL",
     "ForcedToolChoiceSupport",
     "PROBE_API_TYPES",
+    "PROBE_CACHE_TTL",
+    "PROBE_RETRY_DELAYS",
     "classify_probe",
     "combine_probes",
+    "documented_forced_tool_choice_services",
     "load_forced_tool_choice_probes",
     "main",
+    "merge_probes",
     "probe_request",
     "probe_service",
+    "probes_are_fresh",
     "sample_probe",
+    "service_probe_api_types",
+    "with_retries",
 ]

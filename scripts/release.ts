@@ -8,6 +8,8 @@ type Increment = "major" | "minor" | "patch";
 const ROOT = path.resolve(import.meta.dir, "..");
 const REMOTE = "origin";
 const RELEASE_BRANCH = "main";
+// Rewritten by `bun run probe:tool-choice`, which skips when the file is younger than 7 days.
+const FORCED_TOOL_CHOICE_PROBES = "packages/py/sync/src/dbx_model_catalog_sync/data/forced-tool-choice-probes.json";
 
 const { f, z } = await createOptionKit({
   environmentPrefix: "DBX_MODEL_CATALOG",
@@ -24,7 +26,7 @@ await f
     ),
     dryRun: z.boolean().default(false).describe("Run every check without committing, tagging, or pushing."),
     liveTests: z.boolean().default(true).describe(
-      "Require the live workspace tests; --no-live-tests lets them skip.",
+      "Require the live workspace tests and refresh tool-choice probes older than 7 days; --no-live-tests skips both.",
     ),
   }).readonly())
   .output(z.void())
@@ -41,7 +43,7 @@ const versionFiles = await discoverVersionFiles();
 const generatedFiles = (await git(["ls-files", "packages/js/client/src/_generated"]))
   .split(/\r?\n/u)
   .filter(Boolean);
-const releaseFiles = [...new Set([...versionFiles, ...generatedFiles])].sort();
+const releaseFiles = [...new Set([...versionFiles, ...generatedFiles, FORCED_TOOL_CHOICE_PROBES])].sort();
 const snapshots = new Map<string, string>();
 for (const filename of releaseFiles) {
   snapshots.set(filename, await readFile(path.join(ROOT, filename), "utf8"));
@@ -74,6 +76,8 @@ try {
   console.log(`${dryRun ? "Dry run" : "Release"}: ${currentVersion} -> ${nextVersion} (${tag}).`);
   await updateVersions(versionFiles, nextVersion);
   await run(["bun", "install"]);
+  // Live probes need the same workspace authentication as the live tests.
+  if (liveTests) await run(["bun", "run", "probe:tool-choice"]);
   await run(["bun", "run", "check"]);
 
   const changed = await changedPaths();

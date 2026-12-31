@@ -4,6 +4,24 @@ Notable changes to the published catalog schema and the Node and Python
 clients. Release assets and package versions are on the
 [GitHub releases](https://github.com/reggie-db/dbx-model-catalog/releases) page.
 
+## Unreleased
+
+### Changed
+
+- Forced tool choice probes cover only the Responses API types
+  (`mlflow/v1/responses`, `codex/v1/responses`, `openai/v1/responses`), so
+  `capabilities.forced_tool_choice_by_api` no longer publishes
+  `anthropic/v1/messages` or `mlflow/v1/chat/completions`. Every chat model
+  service gets an `mlflow/v1/responses` probe, even when it lists only Chat
+  Completions.
+- A documented `forced_tool_choice: false` is final, and those models are no
+  longer probed. A probe result replaces a documented `true`, which only says
+  the parameter is accepted.
+- `bun run probe:tool-choice` does nothing when its results are younger than 7
+  days, keeps a model service's previous result when its probe fails, and
+  retries rate-limited requests longer (15 to 240 seconds, or `Retry-After`).
+  `bun run release` runs it unless `--no-live-tests` is passed.
+
 ## 0.12.0
 
 ### Added

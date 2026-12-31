@@ -64,8 +64,13 @@ duet(
           assert.equal(capabilities.forced_tool_choice, values.every(value => value === "supported"), record.id);
           assert.ok(record.sources["capabilities.forced_tool_choice_by_api"]?.length, record.id);
         }
-        const opus = probed.find(([record]) => record.id === "system.ai.claude-opus-5-6");
-        assert.equal(opus?.[1].forced_tool_choice_by_api?.["anthropic/v1/messages"], "rejected");
+        // Only Responses API types are probed.
+        const responsesApis = ["mlflow/v1/responses", "codex/v1/responses", "openai/v1/responses"];
+        for (const [record, capabilities] of probed) {
+          assert.ok(Object.keys(capabilities.forced_tool_choice_by_api!).every(api => responsesApis.includes(api)), record.id);
+        }
+        // A documented false is settled, so Claude Opus 5.6 is not probed.
+        assert.ok(!probed.some(([record]) => record.id === "system.ai.claude-opus-5-6"));
         sameAcrossLanguages(language, "forced tool choice by API", probed.map(([record, capabilities]) => [record.id, capabilities.forced_tool_choice_by_api]));
       });
 

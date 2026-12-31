@@ -724,14 +724,14 @@ value comes only from documentation that states it, with provenance under
 states it.
 
 - `capabilities.forced_tool_choice`: whether a request can force a tool call
-  (`tool_choice` `required`, `any`, or a named tool). With
-  [per-API probe results](#forced-tool-choice-per-api), it is their summary.
-  Otherwise it is `false` when a
+  (`tool_choice` `required`, `any`, or a named tool). It is `false` when a
   Databricks page says forcing is rejected, or when the provider documents
   that forced tool calls fail while thinking is on (Anthropic's extended
   thinking documentation) and Databricks documents that the model's thinking
-  can't be disabled. Otherwise it comes from modelparams.dev `tool_choice`
-  values.
+  can't be disabled. A documented `false` is final. Otherwise
+  [probe results](#forced-tool-choice-per-api) decide it, and without them it
+  comes from modelparams.dev `tool_choice` values, which only say the
+  parameter is accepted.
 - `capabilities.reasoning.mode`: `adaptive` (Anthropic `thinking.type: adaptive`
   with `output_config.effort`; enabled thinking with `budget_tokens` is rejected
   or deprecated), `budget` (`thinking.type: enabled` with `budget_tokens`), or
@@ -742,14 +742,13 @@ states it.
 
 ### Forced tool choice per API
 
-`capabilities.forced_tool_choice_by_api` maps each probed Unity Gateway API type
-to how it handles a request that forces a tool call:
+`capabilities.forced_tool_choice_by_api` maps each probed Unity Gateway
+Responses API type to how it handles a request that forces a tool call:
 
 ```json
 "forced_tool_choice_by_api": {
-  "anthropic/v1/messages": "rejected",
-  "mlflow/v1/chat/completions": "rejected",
-  "mlflow/v1/responses": "rejected"
+  "codex/v1/responses": "ignored",
+  "mlflow/v1/responses": "supported"
 }
 ```
 
@@ -761,20 +760,30 @@ to how it handles a request that forces a tool call:
 An API is absent when it wasn't probed or a probe failed for another reason.
 With probe results, `capabilities.forced_tool_choice` is the summary: `false`
 when any probed API rejects or ignores a forced call, and `true` when every
-probed API supports it. Both fields cite the probe under `sources`.
+probed API supports it. Both fields cite the probe under `sources`. Both are
+absent when neither the documentation nor a probe settles the value.
 
-The values come from live probes, not documentation, because APIs differ and
-some ignore a forced choice silently. `bun run probe:tool-choice` probes every
-`system.ai` chat model service and each API it lists (`anthropic/v1/messages`,
-`mlflow/v1/responses`, `mlflow/v1/chat/completions`, `codex/v1/responses`) with
-Databricks CLI authentication (`DATABRICKS_CONFIG_PROFILE` selects the
-profile).
+The values come from live probes because some models ignore a forced choice
+silently, and documentation and model databases such as LiteLLM, OpenRouter,
+and models.dev only say whether `tool_choice` is accepted. Only the Responses
+API types are probed: `mlflow/v1/responses` for every `system.ai` chat model
+service, even one that lists only Chat Completions, and `codex/v1/responses`
+and `openai/v1/responses` where the service lists them. Model services whose
+documented `forced_tool_choice` is `false` are skipped.
+
+`bun run probe:tool-choice` runs the probes with Databricks CLI authentication
+(`DATABRICKS_CONFIG_PROFILE` selects the profile). It does nothing when the
+results are younger than 7 days, and `bun run release` runs it unless
+`--no-live-tests` is passed. `--only <model service>` probes one service
+regardless, and keeps the other results. A probe that fails keeps the
+service's previous result; rate-limited and unavailable requests retry after
+15, 30, 60, 120, and 240 seconds, or longer when the gateway sends
+`Retry-After`.
 
 Each probe sends "Hi, how are you today?" with one function tool and an output
 cap of 600 tokens. It forces the call two ways: with `tool_choice: "required"`
-(Chat Completions and Responses) or `{"type": "any"}` (Anthropic), and with the
-named tool. Each probe repeats up to three times, because models are
-nondeterministic. It writes
+and with the named tool. Each probe repeats up to three times, because models
+are nondeterministic. It writes
 `packages/py/sync/src/dbx_model_catalog_sync/data/forced-tool-choice-probes.json`,
 which records the cloud but not the workspace. The catalog build publishes that
 committed file, so publication never calls a workspace.

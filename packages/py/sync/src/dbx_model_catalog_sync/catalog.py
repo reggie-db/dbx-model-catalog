@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+import hashlib
 import re
 from dataclasses import dataclass, fields
 from datetime import UTC, date, datetime
@@ -21,7 +22,12 @@ from dbx_model_catalog.models import (
 from dbx_model_catalog.identity import normalize_model_identity
 from .openrouter import OpenRouterData, OpenRouterSyncClient, enrich_openrouter
 from dbx_model_catalog.tiers import add_existing_evidence, classify_tiers
-from .probes import FORCED_TOOL_CHOICE_PROBES_URL, load_forced_tool_choice_probes
+from .probes import (
+    FORCED_TOOL_CHOICE_PROBES_PATH,
+    FORCED_TOOL_CHOICE_PROBES_URL,
+    PROBE_API_TYPES,
+    load_forced_tool_choice_probes,
+)
 from .clients import (
     DATABRICKS_RATE_LIMITS_URL,
     DATABRICKS_RESPONSES_URL,
@@ -196,7 +202,8 @@ class CatalogSync:
 
         with Cache(_catalog_cache_directory(self.options)) as cache:
             load_catalog = cache.memoize(
-                name=f"dbx-model-catalog.schema-{MODEL_CATALOG_SCHEMA_VERSION}",
+                # The committed probe file is an input too, so a refreshed file rebuilds the catalog.
+                name=f"dbx-model-catalog.schema-{MODEL_CATALOG_SCHEMA_VERSION}.probes-{_probes_digest()}",
                 expire=self.options.cache_ttl,
                 tag="normalized-catalog",
             )(
@@ -224,6 +231,10 @@ def _camel_case(value: str) -> str:
     return first + "".join(part.title() for part in remaining)
 
 
+def _probes_digest(path: Path = FORCED_TOOL_CHOICE_PROBES_PATH) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:16] if path.is_file() else "none"
+
+
 def _catalog_cache_directory(options: SyncClientOptions) -> Path:
     return sync_client_cache_path(
         options.cache_name or "catalog",
@@ -243,9 +254,12 @@ def _clear_source_cache(client: object) -> None:
 def apply_forced_tool_choice_probes(models: dict[str, dict[str, Any]], probes: Mapping[str, Any]) -> None:
     """Publish committed probe results as ``capabilities.forced_tool_choice_by_api``.
 
-    A record takes the probe entry for its id or any documented service name.
-    The summary ``forced_tool_choice`` becomes false when any probed API rejects
-    or ignores a forced call, and true when every probed API supports it.
+    A record takes the probe entry for its id or any documented service name,
+    limited to the probed Responses API types. A documented ``false`` is settled
+    and keeps its sources; a documented ``true`` only says the parameter is
+    accepted, so a probe result replaces it. The summary ``forced_tool_choice``
+    becomes false when any probed API rejects or ignores a forced call, and true
+    when every probed API supports it.
     """
     entries: Mapping[str, Any] = probes.get("models") or {}
     if not entries:
@@ -256,6 +270,9 @@ def apply_forced_tool_choice_probes(models: dict[str, dict[str, Any]], probes: M
     )
     source = _source_link(label, FORCED_TOOL_CHOICE_PROBES_URL)
     for model_id, model in models.items():
+        capabilities = model["capabilities"]
+        if capabilities.get("forced_tool_choice") is False:
+            continue
         names = [model_id, *(item.get("service_name") for item in model.get("availability", {}).values())]
         entry = next((entries[name] for name in names if name and name in entries), None)
         if not entry:
@@ -263,16 +280,17 @@ def apply_forced_tool_choice_probes(models: dict[str, dict[str, Any]], probes: M
         by_api = {
             api_type: result["result"]
             for api_type, result in sorted(entry.items())
-            if isinstance(result, Mapping) and result.get("result") in {"supported", "rejected", "ignored"}
+            if api_type in PROBE_API_TYPES
+            and isinstance(result, Mapping)
+            and result.get("result") in {"supported", "rejected", "ignored"}
         }
         if not by_api:
             continue
-        capabilities = model["capabilities"]
         summary = all(value == "supported" for value in by_api.values())
         capabilities["forced_tool_choice_by_api"] = by_api
         _add_field_sources(model["sources"], ("capabilities.forced_tool_choice_by_api",), [source])
-        if capabilities.get("forced_tool_choice") != summary:
-            model["sources"].pop("capabilities.forced_tool_choice", None)
+        # The probe replaces a documented true, so its sources no longer apply.
+        model["sources"].pop("capabilities.forced_tool_choice", None)
         capabilities["forced_tool_choice"] = summary
         _add_field_sources(model["sources"], ("capabilities.forced_tool_choice",), [source])
 
