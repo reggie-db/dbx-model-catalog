@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-15T02:40:35Z'
+updated_date: '2026-12-31T08:07:20Z'
 labels: []
 dependencies: []
 references:
@@ -37,3 +38,15 @@ Because `dbx-model-catalog` ingests frequently updated real-world third-party ev
 - [ ] #5 Precomputed bucket memberships and per-bucket ordering are persisted in the generated SQLite database (`catalog.sqlite`) and exposed through the published catalog/index schemas and Python/TypeScript client contracts.
 - [ ] #6 Python, TypeScript, and polyglot contract tests verify deterministic bucket assignment and ordering across multi-family and unscored-workspace-profile fixtures.
 <!-- AC:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+created: 2026-12-31T08:07:20Z
+
+---
+
+Reviewed 2026-12-31: superseded, archived without implementing the persona buckets. The catalog publishes Frontier, Advanced, Fast and Economy tiers built from third-party intelligence, latency and price evidence, stored in catalog.sqlite and exposed by the Python and TypeScript clients (TASK-2). dbx-tools TASK-112 moved its selectors to those tiers, and dbx-tools 0.11.80 removed the Prophet, Elite, Jackal and Grunt selectors. Per-selector ordering and LMArena/LiveBench-based ranking were not built; open a new task if a consumer needs them.
+
+---
+<!-- COMMENTS:END -->
