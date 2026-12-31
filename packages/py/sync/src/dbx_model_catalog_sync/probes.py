@@ -36,6 +36,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlencode
+
+from dbx_model_catalog.serving_endpoints import model_service_name
+from dbx_model_catalog.workspace_rules import WORKSPACE_OVERLAY_RULES
 
 ForcedToolChoiceSupport = Literal["supported", "rejected", "ignored"]
 
@@ -64,9 +68,6 @@ PROBE_TOOL = {
         "required": ["city"],
     },
 }
-MODEL_SERVICES_PATH = "/api/2.1/unity-catalog/model-services"
-MODEL_SERVICE_PARENT = "schemas/system.ai"
-
 Post = Callable[[str, Mapping[str, Any]], tuple[int, Any]]
 # One attempt: status (0 for a transport failure), body, and the Retry-After seconds, if any.
 Attempt = Callable[[], tuple[int, Any, float | None]]
@@ -207,19 +208,22 @@ def service_probe_api_types(supported_api_types: Sequence[str]) -> list[str]:
 
 def responses_model_services(get: Callable[[str], Any]) -> list[tuple[str, list[str]]]:
     """``system.ai`` chat model services, each with the Responses API types to probe."""
+    rules = WORKSPACE_OVERLAY_RULES.model_services
     services: list[tuple[str, list[str]]] = []
-    token: str | None = None
-    while True:
-        query = f"?parent={MODEL_SERVICE_PARENT}&view=FULL" + (f"&page_token={token}" if token else "")
-        page = get(MODEL_SERVICES_PATH + query)
-        for service in page.get("model_services") or []:
-            name = str(service.get("name") or "").removeprefix("model-services/")
-            apis = service_probe_api_types(service.get("supported_api_types") or [])
-            if name and apis:
-                services.append((name, apis))
-        token = page.get("next_page_token")
-        if not token:
-            return sorted(services)
+    for parent in rules.parents:
+        token: str | None = None
+        while True:
+            query = {"parent": parent, **rules.query, **({"page_token": token} if token else {})}
+            page = get(f"{rules.path}?{urlencode(query, safe='/')}")
+            for service in page.get("model_services") or []:
+                name = model_service_name(service.get("name"))
+                apis = service_probe_api_types(service.get("supported_api_types") or [])
+                if name and apis:
+                    services.append((name, apis))
+            token = page.get("next_page_token")
+            if not token:
+                break
+    return sorted(services)
 
 
 def probes_are_fresh(probes: Mapping[str, Any], now: datetime, ttl: timedelta = PROBE_CACHE_TTL) -> bool:

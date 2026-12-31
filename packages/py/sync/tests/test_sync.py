@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import re
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
 
 from diskcache import Cache
 from dbx_model_catalog_sync.openrouter import OpenRouterData
@@ -91,7 +93,10 @@ def test_cache_coalesces_and_uses_stable_names(tmp_path) -> None:
 
     assert values == ["value-1"] * 3
     assert client.calls == 1
-    assert sync_client_cache_path("ModelsDevSyncClient", tmp_path).name == "models-dev.json"
+    assert sync_client_cache_path("ModelsDevSyncClient", tmp_path).name == "models-dev"
+
+    client.clear_cache()
+    assert client.read() == "value-2"
 
 
 def test_supported_models_parser_normalizes_notices() -> None:
@@ -715,6 +720,23 @@ def test_catalog_sync_caches_normalized_catalog_and_refreshes(tmp_path) -> None:
     assert databricks.calls == 2
     with Cache(tmp_path / "catalog") as cache:
         assert len(cache) == 1
+
+
+def test_catalog_sync_gives_each_source_client_its_cache_options(tmp_path) -> None:
+    options = SyncClientOptions(
+        cache_directory=tmp_path, cache_enabled=False, cache_name="catalog", cache_ttl=60
+    )
+    sync = CatalogSync(options=options)
+
+    for client in (
+        sync.models_dev,
+        sync.model_params,
+        sync.lm_arena,
+        sync.live_bench,
+        sync.databricks,
+        sync.openrouter,
+    ):
+        assert client.options == replace(options, cache_name=None)
 
 
 RATE_LIMITS_HTML = """
@@ -1475,6 +1497,36 @@ def test_catalog_cache_key_follows_probe_file(tmp_path: Path) -> None:
     first = _probes_digest(path)
     path.write_text('{"models": {"system.ai.m": {}}}', encoding="utf-8")
     assert _probes_digest(path) != first
+
+
+def test_responses_model_services_follows_pages_with_the_overlay_rules() -> None:
+    from dbx_model_catalog_sync.probes import responses_model_services
+
+    pages = iter([
+        {
+            "model_services": [{
+                "name": "model-services/system.ai.b",
+                "supported_api_types": ["openai/v1/responses"],
+            }],
+            "next_page_token": "a b",
+        },
+        {"model_services": [{
+            "name": "model-services/system.ai.a",
+            "supported_api_types": ["mlflow/v1/chat/completions"],
+        }]},
+    ])
+    paths: list[str] = []
+
+    def get(path: str) -> object:
+        paths.append(path)
+        return next(pages)
+
+    assert responses_model_services(get) == [
+        ("system.ai.a", ["mlflow/v1/responses"]),
+        ("system.ai.b", ["mlflow/v1/responses", "openai/v1/responses"]),
+    ]
+    listing = "/api/2.1/unity-catalog/model-services?parent=schemas/system.ai&view=FULL"
+    assert paths == [listing, f"{listing}&page_token=a+b"]
 
 
 def test_forced_tool_choice_probe_cache_is_fresh_for_seven_days() -> None:

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from dbx_model_catalog.identity import normalize_model_identity
 from dbx_model_catalog.models import EvidenceSourceStatus, ModelCatalog, ModelEvidence, SourceLink
-from .clients import Fetcher, SyncClient, SyncClientOptions, fetch_url
+from .clients import FetchSyncClient
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 OPENROUTER_DOCS_URL = "https://openrouter.ai/docs/cookbook/administration/data-api"
@@ -28,12 +28,8 @@ class OpenRouterData(BaseModel):
     sources: list[EvidenceSourceStatus] = Field(default_factory=list)
 
 
-class OpenRouterSyncClient(SyncClient[OpenRouterData]):
+class OpenRouterSyncClient(FetchSyncClient[OpenRouterData]):
     model = OpenRouterData
-
-    def __init__(self, fetcher: Fetcher | None = None, options: SyncClientOptions | None = None) -> None:
-        super().__init__(options)
-        self.fetcher = fetcher or fetch_url
 
     def read(self) -> OpenRouterData:
         now = datetime.now(UTC)

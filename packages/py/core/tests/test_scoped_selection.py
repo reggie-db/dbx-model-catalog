@@ -37,7 +37,7 @@ def workspace(catalog, endpoints):
             raise endpoints
         return {"endpoints": endpoints}
 
-    sdk = SimpleNamespace(config=SimpleNamespace(host="https://workspace.example", authenticate=lambda: {}), api_client=SimpleNamespace(do=request))
+    sdk = SimpleNamespace(config=SimpleNamespace(host="https://workspace.example", authenticate=dict), api_client=SimpleNamespace(do=request))
     return ModelCatalogClient(catalog, model_serving_client=sdk, workspace_cache=WorkspaceCacheOptions(persistent=False))
 
 

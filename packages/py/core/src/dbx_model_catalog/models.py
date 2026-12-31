@@ -558,7 +558,7 @@ class ReasoningEffort(StrEnum):
     default = 'default'
 
 
-class ReasoningMode(StrEnum):
+class VariantReasoningMode(StrEnum):
     """
     Reasoning execution mode used by the evaluated variant.
     """
@@ -583,7 +583,7 @@ class Variant(BaseModel):
     """
     Reasoning effort used by the evaluated variant.
     """
-    reasoning_mode: ReasoningMode | None = None
+    reasoning_mode: VariantReasoningMode | None = None
     """
     Reasoning execution mode used by the evaluated variant.
     """
@@ -672,7 +672,7 @@ class Variant1(BaseModel):
     """
     Reasoning effort used by the evaluated variant.
     """
-    reasoning_mode: ReasoningMode | None = None
+    reasoning_mode: VariantReasoningMode | None = None
     """
     Reasoning execution mode used by the evaluated variant.
     """
@@ -761,7 +761,7 @@ class Variant2(BaseModel):
     """
     Reasoning effort used by the evaluated variant.
     """
-    reasoning_mode: ReasoningMode | None = None
+    reasoning_mode: VariantReasoningMode | None = None
     """
     Reasoning execution mode used by the evaluated variant.
     """

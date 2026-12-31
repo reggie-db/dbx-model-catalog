@@ -5,8 +5,6 @@ import json
 import os
 import re
 import tempfile
-import threading
-import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -18,6 +16,7 @@ from urllib.parse import quote, urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 from bs4 import BeautifulSoup, Tag
+from diskcache import Cache, JSONDisk, Lock
 from pydantic import BaseModel, TypeAdapter
 
 from .models import (
@@ -39,6 +38,9 @@ from .models import (
 
 T = TypeVar("T")
 Fetcher = Callable[[str, Mapping[str, str]], bytes]
+_CACHE_MISS = object()
+# Releases the cross-process load lock left behind by a process that died mid-fetch.
+_CACHE_LOCK_SECONDS = 300
 
 MODELS_DEV_URL = "https://models.dev/api.json"
 MODEL_PARAMS_URL = "https://modelparams.dev/api/v1/models.json"
@@ -94,12 +96,11 @@ class SyncClientOptions:
 def sync_client_cache_path(client_name: str, directory: str | Path | None = None) -> Path:
     value = re.sub(r"(?<!^)(?=[A-Z])", "-", client_name.removesuffix("SyncClient"))
     name = re.sub(r"[^a-zA-Z0-9]+", "-", value).strip("-").lower() or "sync"
-    return Path(directory or SyncClientOptions.cache_directory) / f"{name}.json"
+    return Path(directory or SyncClientOptions.cache_directory) / name
 
 
 class SyncClient(Generic[T]):
     model: type[BaseModel] | TypeAdapter[Any]
-    _locks: dict[Path, threading.Lock] = {}
 
     def __init__(self, options: SyncClientOptions | None = None) -> None:
         self.options = options or SyncClientOptions()
@@ -114,31 +115,43 @@ class SyncClient(Generic[T]):
         return validator.model_validate(value)  # type: ignore[return-value]
 
     def cache_get_or_set(self, key: str, loader: Callable[[], T]) -> T:
+        """Return the cached value for ``key``, letting one caller at a time load it."""
         if not self.options.cache_enabled:
             return loader()
-        path = sync_client_cache_path(
+        with (
+            self._cache() as cache,
+            Lock(cache, f"lock:{key}", expire=_CACHE_LOCK_SECONDS),
+        ):
+            value = cache.get(key, default=_CACHE_MISS)
+            if value is _CACHE_MISS:
+                value = loader()
+                cache.set(key, value, expire=self.options.cache_ttl)
+            return value  # type: ignore[return-value]
+
+    def clear_cache(self) -> None:
+        if not self.options.cache_enabled:
+            return
+        with self._cache() as cache:
+            cache.clear(retry=True)
+
+    def _cache(self) -> Cache:
+        directory = sync_client_cache_path(
             self.options.cache_name or type(self).__name__, self.options.cache_directory
         )
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.with_suffix(path.suffix + ".lock").touch(exist_ok=True)
-        lock = self._locks.setdefault(path, threading.Lock())
-        with lock:
-            cache = _read_cache(path)
-            item = cache.get(key)
-            if item and time.time() - item["stored_at"] < self.options.cache_ttl:
-                return item["value"]  # type: ignore[return-value]
-            value = loader()
-            cache[key] = {"stored_at": time.time(), "value": value}
-            path.write_text(json.dumps(cache, default=_json_default), encoding="utf-8")
-            return value
+        # Source responses are JSON, so reading a shared temp directory never unpickles.
+        return Cache(directory, disk=JSONDisk)
 
 
-class JsonSyncClient(SyncClient[T]):
-    url: str
+class FetchSyncClient(SyncClient[T]):
+    """A source read over HTTP through a replaceable fetcher."""
 
     def __init__(self, fetcher: Fetcher | None = None, options: SyncClientOptions | None = None) -> None:
         super().__init__(options)
         self.fetcher = fetcher or fetch_url
+
+
+class JsonSyncClient(FetchSyncClient[T]):
+    url: str
 
     def read(self) -> T:
         value = self.cache_get_or_set(
@@ -162,13 +175,8 @@ class LMArenaSyncClient(SyncClient[LMArenaCatalogData]):
     model = LMArenaCatalogData
 
     def read(self) -> LMArenaCatalogData:
-        try:
-            import pyarrow.parquet as parquet
-            from huggingface_hub import HfApi, hf_hub_download
-        except ImportError as error:
-            raise RuntimeError(
-                "LMArena sync requires dbx-model-catalog[sync]"
-            ) from error
+        import pyarrow.parquet as parquet
+        from huggingface_hub import HfApi, hf_hub_download
 
         token = _hf_token()
         files = [
@@ -216,12 +224,8 @@ class LMArenaSyncClient(SyncClient[LMArenaCatalogData]):
         )
 
 
-class LiveBenchSyncClient(SyncClient[LiveBenchCatalogData]):
+class LiveBenchSyncClient(FetchSyncClient[LiveBenchCatalogData]):
     model = LiveBenchCatalogData
-
-    def __init__(self, fetcher: Fetcher | None = None, options: SyncClientOptions | None = None) -> None:
-        super().__init__(options)
-        self.fetcher = fetcher or fetch_url
 
     def read(self) -> LiveBenchCatalogData:
         base = f"https://raw.githubusercontent.com/{LIVEBENCH_REPOSITORY}/{LIVEBENCH_BRANCH}/public"
@@ -280,12 +284,8 @@ class LiveBenchSyncClient(SyncClient[LiveBenchCatalogData]):
         )
 
 
-class DatabricksSyncClient(SyncClient[DatabricksCatalogData]):
+class DatabricksSyncClient(FetchSyncClient[DatabricksCatalogData]):
     model = DatabricksCatalogData
-
-    def __init__(self, fetcher: Fetcher | None = None, options: SyncClientOptions | None = None) -> None:
-        super().__init__(options)
-        self.fetcher = fetcher or fetch_url
 
     def read(self) -> DatabricksCatalogData:
         providers: dict[str, DatabricksCloudProviderData] = {}
@@ -1029,21 +1029,6 @@ def _hf_token(start: str | Path | None = None) -> str | None:
                 return token or None
         return None
     return None
-
-
-def _read_cache(path: Path) -> dict[str, Any]:
-    if not path.exists():
-        return {}
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return {}
-
-
-def _json_default(value: object) -> object:
-    if isinstance(value, BaseModel):
-        return value.model_dump(mode="json", by_alias=True)
-    raise TypeError(type(value).__name__)
 
 
 def _text(tag: Tag | None) -> str:

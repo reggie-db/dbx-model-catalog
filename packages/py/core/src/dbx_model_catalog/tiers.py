@@ -2,21 +2,16 @@
 
 from __future__ import annotations
 
-import json
-from importlib.resources import files
 from collections import defaultdict
 from datetime import datetime
 from statistics import quantiles
 from urllib.parse import urlsplit
 
 from .models import (
+    _TIER_RULES as _RULES,
     CatalogModel, ModelCatalog, ModelEvidence, SelectionMetadata,
     TierDefinition, TierMembership, TierThreshold,
 )
-
-# Python owns this data table; the generator exports the same table for TypeScript.
-_RULES = json.loads(files(__package__).joinpath("schema", "selection-rules.json").read_text())
-TIER_RULES = {item["id"]: item["rule"] for item in _RULES["definitions"]}
 
 
 def classify_tiers(catalog: ModelCatalog, metadata: SelectionMetadata) -> None:
@@ -46,9 +41,8 @@ def classify_tiers(catalog: ModelCatalog, metadata: SelectionMetadata) -> None:
                 intelligence[key] = evidence
             measured = evidence.rank is not None or evidence.score is not None
             if measured and evidence.dataset == "latency":
-                # Different releases, units and measurement directions are separate evaluations.
-                publication = None if evidence.dataset == "latency" else evidence.published_at
-                cohort = cohorts[(evidence.dataset, evidence.name, publication, evidence.unit, evidence.direction)]
+                # Units and measurement directions are separate evaluations.
+                cohort = cohorts[(evidence.dataset, evidence.name, evidence.unit, evidence.direction)]
                 prior = cohort.get(key)
                 if prior is None or _better(evidence, prior):
                     cohort[key] = evidence
@@ -77,7 +71,7 @@ def classify_tiers(catalog: ModelCatalog, metadata: SelectionMetadata) -> None:
                         evidence.metadata["capability_level"] = max(evidence.metadata["capability_level"], rule["capability_level"])
                     _join(eligible[key], tier, evidence, f"Intelligence index {evidence.score:g} meets the Databricks cohort cutoff {cutoff:g}.")
 
-    for (dataset, name, published_at, unit, direction), cohort in sorted(cohorts.items(), key=lambda pair: tuple(str(value or "") for value in pair[0])):
+    for (dataset, name, _unit, _direction), cohort in sorted(cohorts.items(), key=lambda pair: tuple(str(value or "") for value in pair[0])):
         tier = "fast"
         ranks = all(e.rank is not None for e in cohort.values())
         lower = ranks or next(iter(cohort.values())).direction == "lower"
@@ -85,7 +79,6 @@ def classify_tiers(catalog: ModelCatalog, metadata: SelectionMetadata) -> None:
         cutoff = _quartile(list(values.values()), 1 if lower else 3)
         metadata.thresholds.append(TierThreshold(
             tier=tier, dataset=f"{dataset}/{name}", sample_count=len(cohort), cohort=sorted(cohort),
-            published_at=published_at,
             values={"maximum_rank" if ranks else "maximum_score" if lower else "minimum_score": cutoff},
         ))
         for key, evidence in cohort.items():

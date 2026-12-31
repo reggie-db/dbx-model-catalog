@@ -7,7 +7,7 @@ import type {
   WorkspaceModelProfile,
 } from "./_generated/schemas.js";
 import { WORKSPACE_OVERLAY_RULES } from "./_generated/workspace-rules.js";
-import { parseModelService, parseServingEndpoint, parseServingEndpointsResponse } from "./validation.js";
+import { parseServingEndpoint, parseServingEndpointsResponse } from "./validation.js";
 
 /** Catalog-owned normalized Serving Endpoints record; absent values stay absent (unknown). */
 export type WorkspaceEndpoint = Omit<EffectiveEndpoint, "match" | "fields" | "model_service">;
@@ -35,27 +35,11 @@ export function normalizeServingEndpoints(response: ServingEndpointsResponse | u
   return [...endpoints.keys()].sort(compareCodePoints).map(name => endpoints.get(name)!);
 }
 
-/** Validate a raw `GET /api/2.1/unity-catalog/model-services` listing and normalize every named service. */
-export function normalizeModelServices(response: { model_services?: readonly unknown[] } | unknown): WorkspaceEndpoint[] {
-  const services = isObject(response) && Array.isArray(response.model_services) ? response.model_services : [];
-  return normalizeServingEndpoints({ model_services: services });
-}
-
-/** Normalize one raw Unity Gateway model service through the shared `WORKSPACE_OVERLAY_RULES` table. */
-export function normalizeModelService(service: ModelService | unknown): WorkspaceEndpoint {
-  return normalizeService(parseModelService(service));
-}
-
 /** Three-part model service name from a `model-services/<catalog>.<schema>.<service>` resource name. */
 export function modelServiceName(value: unknown): string | undefined {
   const name = text(value);
   const prefix = RULES.model_services.name_prefix;
   return name?.startsWith(prefix) ? text(name.slice(prefix.length)) : name;
-}
-
-/** Normalize one raw endpoint through the shared `WORKSPACE_OVERLAY_RULES` table. */
-export function normalizeServingEndpoint(endpoint: ServingEndpoint | unknown): WorkspaceEndpoint {
-  return normalizeEndpoint(parseServingEndpoint(endpoint));
 }
 
 /** Exact identities in rule order, deduplicated by value; `system.ai.` entities are model services. */
@@ -64,7 +48,7 @@ export function endpointIdentityCandidates(endpoint: ServingEndpoint | unknown):
 }
 
 /** Lowercase slug matching published catalog family values. */
-export function normalizeFamily(value: string): string | undefined {
+function normalizeFamily(value: string): string | undefined {
   return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || undefined;
 }
 

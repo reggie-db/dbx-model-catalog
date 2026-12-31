@@ -1620,7 +1620,7 @@
         "mode": {
           "anyOf": [
             {
-              "$ref": "#/$defs/dbx_model_catalog__models__ReasoningMode__1"
+              "$ref": "#/$defs/ReasoningMode"
             },
             {
               "type": "null"
@@ -1648,6 +1648,16 @@
         "default"
       ],
       "title": "ReasoningEffort",
+      "type": "string"
+    },
+    "ReasoningMode": {
+      "description": "Documented way to control reasoning in a request.",
+      "enum": [
+        "adaptive",
+        "budget",
+        "effort"
+      ],
+      "title": "ReasoningMode",
       "type": "string"
     },
     "Retirement": {
@@ -2148,7 +2158,7 @@
         "reasoning_mode": {
           "anyOf": [
             {
-              "$ref": "#/$defs/dbx_model_catalog__models__ReasoningMode__2"
+              "$ref": "#/$defs/VariantReasoningMode"
             },
             {
               "type": "null"
@@ -2216,7 +2226,7 @@
         "reasoning_mode": {
           "anyOf": [
             {
-              "$ref": "#/$defs/dbx_model_catalog__models__ReasoningMode__2"
+              "$ref": "#/$defs/VariantReasoningMode"
             },
             {
               "type": "null"
@@ -2284,7 +2294,7 @@
         "reasoning_mode": {
           "anyOf": [
             {
-              "$ref": "#/$defs/dbx_model_catalog__models__ReasoningMode__2"
+              "$ref": "#/$defs/VariantReasoningMode"
             },
             {
               "type": "null"
@@ -2322,23 +2332,13 @@
       "title": "Variant2",
       "type": "object"
     },
-    "dbx_model_catalog__models__ReasoningMode__1": {
-      "description": "Documented way to control reasoning in a request.",
-      "enum": [
-        "adaptive",
-        "budget",
-        "effort"
-      ],
-      "title": "ReasoningMode",
-      "type": "string"
-    },
-    "dbx_model_catalog__models__ReasoningMode__2": {
+    "VariantReasoningMode": {
       "description": "Reasoning execution mode used by the evaluated variant.",
       "enum": [
         "auto",
         "thinking"
       ],
-      "title": "ReasoningMode",
+      "title": "VariantReasoningMode",
       "type": "string"
     }
   },

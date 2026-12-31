@@ -933,10 +933,12 @@ tier = tier_adapter.validate_python("advanced")
 routing_json_schema = tier_adapter.json_schema()
 ```
 
-Membership evidence and migration details are in
-[docs/tier-membership-review.md](docs/tier-membership-review.md).
-Availability smoke results and reasoning-setting recommendations are in
-[docs/workspace-selection-review.md](docs/workspace-selection-review.md).
+Two dated reviews from 2026-12-15 (schema v18) record how the policy was
+checked; current memberships are in the published catalog.
+[docs/tier-membership-review.md](docs/tier-membership-review.md) covers
+membership evidence and migration, and
+[docs/workspace-selection-review.md](docs/workspace-selection-review.md) covers
+availability smoke results and reasoning settings.
 
 ## Cross-language tests
 

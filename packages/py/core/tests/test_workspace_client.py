@@ -240,9 +240,7 @@ def test_generator_runs_each_refresh_and_reports_missing_host(
     contexts: list[Any] = []
 
     def generate() -> Any:
-        if not contexts:
-            contexts.append(context(next(tokens)))
-        elif len(contexts) == 1:
+        if len(contexts) < 2:
             contexts.append(context(next(tokens)))
         else:
             contexts.append({"headers": {"Authorization": "Bearer token-a"}})

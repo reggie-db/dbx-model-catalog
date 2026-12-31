@@ -31,12 +31,6 @@ export function modelProviderFamily(value: string): string | undefined {
   return providerFamilies.find(family => tokens.includes(family));
 }
 
-/** Return up to three numeric version components from a model identity. */
-export function modelVersion(value: string): readonly number[] {
-  const match = /(?:^|[^a-z0-9])(\d+)(?:[.\-_](\d+))?(?:[.\-_](\d+))?(?![a-z0-9])/i.exec(value);
-  return match ? match.slice(1).filter(Boolean).map(Number) : [];
-}
-
 /** Classify every published identity without losing the existing aliases array. */
 export function modelIdentities(record: CatalogModelRecord): readonly ModelIdentity[] {
   const identities = [record.id, ...record.aliases];

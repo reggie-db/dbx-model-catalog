@@ -236,9 +236,10 @@ def _matches_operators(
     ):
         return False
 
-    if "$size" in operators:
-        if not isinstance(actual, list) or len(actual) != operators["$size"]:
-            return False
+    if "$size" in operators and (
+        not isinstance(actual, list) or len(actual) != operators["$size"]
+    ):
+        return False
 
     if "$contains" in operators:
         operand = operators["$contains"]

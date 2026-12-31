@@ -5167,7 +5167,7 @@
           "reasoning_mode": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/dbx_model_catalog__models__ReasoningMode__2"
+                "$ref": "#/components/schemas/VariantReasoningMode"
               },
               {
                 "type": "null"
@@ -5235,7 +5235,7 @@
           "reasoning_mode": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/dbx_model_catalog__models__ReasoningMode__2"
+                "$ref": "#/components/schemas/VariantReasoningMode"
               },
               {
                 "type": "null"
@@ -5303,7 +5303,7 @@
           "reasoning_mode": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/dbx_model_catalog__models__ReasoningMode__2"
+                "$ref": "#/components/schemas/VariantReasoningMode"
               },
               {
                 "type": "null"
@@ -5340,6 +5340,15 @@
         },
         "title": "Variant2",
         "type": "object"
+      },
+      "VariantReasoningMode": {
+        "description": "Reasoning execution mode used by the evaluated variant.",
+        "enum": [
+          "auto",
+          "thinking"
+        ],
+        "title": "VariantReasoningMode",
+        "type": "string"
       },
       "WorkspaceEndpointCapabilities": {
         "additionalProperties": false,
@@ -5539,25 +5548,6 @@
           "unavailable"
         ],
         "title": "WorkspaceRefreshStatus",
-        "type": "string"
-      },
-      "dbx_model_catalog__models__ReasoningMode__1": {
-        "description": "Documented way to control reasoning in a request.",
-        "enum": [
-          "adaptive",
-          "budget",
-          "effort"
-        ],
-        "title": "ReasoningMode",
-        "type": "string"
-      },
-      "dbx_model_catalog__models__ReasoningMode__2": {
-        "description": "Reasoning execution mode used by the evaluated variant.",
-        "enum": [
-          "auto",
-          "thinking"
-        ],
-        "title": "ReasoningMode",
         "type": "string"
       }
     },

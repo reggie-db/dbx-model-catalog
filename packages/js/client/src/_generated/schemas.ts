@@ -788,7 +788,7 @@ export interface ValidationFailure {
 export interface Variant {
   reasoning?: boolean | null;
   reasoning_effort?: ReasoningEffort | null;
-  reasoning_mode?: dbx_model_catalog__models__ReasoningMode__2 | null;
+  reasoning_mode?: VariantReasoningMode | null;
   harness?: string | null;
   context?: number | null;
 }
@@ -797,7 +797,7 @@ export interface Variant {
 export interface Variant1 {
   reasoning?: boolean | null;
   reasoning_effort?: ReasoningEffort | null;
-  reasoning_mode?: dbx_model_catalog__models__ReasoningMode__2 | null;
+  reasoning_mode?: VariantReasoningMode | null;
   harness?: string | null;
   context?: number | null;
 }
@@ -806,10 +806,13 @@ export interface Variant1 {
 export interface Variant2 {
   reasoning?: boolean | null;
   reasoning_effort?: ReasoningEffort | null;
-  reasoning_mode?: dbx_model_catalog__models__ReasoningMode__2 | null;
+  reasoning_mode?: VariantReasoningMode | null;
   harness?: string | null;
   context?: number | null;
 }
+
+/** Reasoning execution mode used by the evaluated variant. */
+export type VariantReasoningMode = "auto" | "thinking";
 
 /** Capabilities the workspace states explicitly; ``None`` means unknown. */
 export interface WorkspaceEndpointCapabilities {
@@ -850,9 +853,3 @@ export interface WorkspaceRefresh {
 
 /** Whether, and how currently, workspace enrichment applies. */
 export type WorkspaceRefreshStatus = "disabled" | "current" | "stale" | "unavailable";
-
-/** Documented way to control reasoning in a request. */
-export type dbx_model_catalog__models__ReasoningMode__1 = "adaptive" | "budget" | "effort";
-
-/** Reasoning execution mode used by the evaluated variant. */
-export type dbx_model_catalog__models__ReasoningMode__2 = "auto" | "thinking";

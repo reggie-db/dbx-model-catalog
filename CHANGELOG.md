@@ -6,6 +6,23 @@ clients. Release assets and package versions are on the
 
 ## Unreleased
 
+### Fixed
+
+- `CatalogSync` passes its `SyncClientOptions` to every source client, so
+  `cache_enabled`, `cache_directory`, and `cache_ttl` apply to all of them.
+- Python `ModelCatalog` no longer defines `ReasoningMode` twice. The evaluated
+  variant's `auto`/`thinking` enum is `VariantReasoningMode`, and the generated
+  schema and TypeScript types use plain names instead of
+  `dbx_model_catalog__models__ReasoningMode__1` and `__2`.
+
+### Changed
+
+- Python source responses are cached with `diskcache`, one directory per source.
+  `sync_client_cache_path` returns that directory instead of a `.json` file.
+- `dbx-model-catalog` no longer depends on `python-dateutil`.
+
+## 0.13.0
+
 ### Changed
 
 - Forced tool choice probes cover only the Responses API types

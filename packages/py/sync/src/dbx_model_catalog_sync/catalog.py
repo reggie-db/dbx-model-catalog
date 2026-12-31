@@ -4,7 +4,7 @@ from collections.abc import Mapping
 
 import hashlib
 import re
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from datetime import UTC, date, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -29,10 +29,13 @@ from .probes import (
     load_forced_tool_choice_probes,
 )
 from .clients import (
+    ANTHROPIC_EXTENDED_THINKING_URL,
     DATABRICKS_RATE_LIMITS_URL,
+    DATABRICKS_REASONING_URL,
     DATABRICKS_RESPONSES_URL,
     DATABRICKS_RETIRED_MODELS_URL,
     DATABRICKS_WEB_SEARCH_URL,
+    MODEL_PARAMS_URL,
     DatabricksSyncClient,
     LMArenaSyncClient,
     LiveBenchSyncClient,
@@ -165,12 +168,14 @@ class CatalogSync:
         options: SyncClientOptions | None = None,
     ) -> None:
         self.options = options or SyncClientOptions()
-        self.models_dev = models_dev or ModelsDevSyncClient()
-        self.model_params = model_params or ModelParamsSyncClient()
-        self.lm_arena = lm_arena or LMArenaSyncClient()
-        self.live_bench = live_bench or LiveBenchSyncClient()
-        self.databricks = databricks or DatabricksSyncClient()
-        self.openrouter = openrouter or OpenRouterSyncClient(options=self.options)
+        # ``cache_name`` names the normalized catalog; each source keeps its own name.
+        source_options = replace(self.options, cache_name=None)
+        self.models_dev = models_dev or ModelsDevSyncClient(options=source_options)
+        self.model_params = model_params or ModelParamsSyncClient(options=source_options)
+        self.lm_arena = lm_arena or LMArenaSyncClient(options=source_options)
+        self.live_bench = live_bench or LiveBenchSyncClient(options=source_options)
+        self.databricks = databricks or DatabricksSyncClient(options=source_options)
+        self.openrouter = openrouter or OpenRouterSyncClient(options=source_options)
 
     def read(self) -> ModelCatalog:
         return self.sync()
@@ -236,19 +241,12 @@ def _probes_digest(path: Path = FORCED_TOOL_CHOICE_PROBES_PATH) -> str:
 
 
 def _catalog_cache_directory(options: SyncClientOptions) -> Path:
-    return sync_client_cache_path(
-        options.cache_name or "catalog",
-        options.cache_directory,
-    ).with_suffix("")
+    return sync_client_cache_path(options.cache_name or "catalog", options.cache_directory)
 
 
 def _clear_source_cache(client: object) -> None:
-    if not isinstance(client, SyncClient) or not client.options.cache_enabled:
-        return
-    sync_client_cache_path(
-        client.options.cache_name or type(client).__name__,
-        client.options.cache_directory,
-    ).unlink(missing_ok=True)
+    if isinstance(client, SyncClient):
+        client.clear_cache()
 
 
 def apply_forced_tool_choice_probes(models: dict[str, dict[str, Any]], probes: Mapping[str, Any]) -> None:
@@ -522,9 +520,9 @@ def _pricing_match_score(
                 if not identity.startswith(f"{candidate}-"):
                     continue
                 suffix = identity.removeprefix(f"{candidate}-")
-                if re.fullmatch(r"\d{4}|\d{8}", suffix):
-                    score = max(score, 2)
-                elif suffix == "0" and len(re.findall(r"\d+", candidate)) >= 2:
+                if re.fullmatch(r"\d{4}|\d{8}", suffix) or (
+                    suffix == "0" and len(re.findall(r"\d+", candidate)) >= 2
+                ):
                     score = max(score, 2)
                 elif not re.search(r"\d", candidate):
                     score = max(score, 1)
@@ -1085,9 +1083,13 @@ def _model_type(
     identity = normalize_model_identity(
         documented.endpoint_name or documented.service_name or documented.name
     )
-    if any(token in identity.split("-") for token in ("bge", "gte", "embedding")):
+    if _is_embedding_identity(identity):
         return "embedding"
     return (source.type if source else None) or "chat"
+
+
+def _is_embedding_identity(identity: str) -> bool:
+    return not {"bge", "gte", "embedding"}.isdisjoint(identity.split("-"))
 
 
 def _matches_public_set(
@@ -1108,7 +1110,7 @@ def _matches_public_set(
         floors = [
             candidate_version
             for candidate in documented
-            if (candidate_family := _model_version(candidate)[0]) == family
+            if _model_version(candidate)[0] == family
             and (candidate_version := _model_version(candidate)[1])
             and "gpt-oss" not in candidate
         ]
@@ -1201,10 +1203,10 @@ def _add_retired_models(
                 model["status"] = status
             _add_field_sources(model["sources"], ("retirement", "status"), [source])
             continue
-        model_type = "embedding" if any(token in normalize_model_identity(name).split("-") for token in ("bge", "gte", "embedding")) else "chat"
+        model_type = "embedding" if _is_embedding_identity(normalize_model_identity(name)) else "chat"
         models[model_id] = {
             "name": name,
-            "description": f"Retired Databricks model listed in the public model retirement policy.",
+            "description": "Retired Databricks model listed in the public model retirement policy.",
             "aliases": [],
             "type": model_type,
             "family": _model_family_from_name(name),
@@ -1280,9 +1282,7 @@ def _evaluation_identities(value: str) -> set[str]:
     identities = {identity}
     parts = identity.split("-")
     while parts:
-        if re.fullmatch(r"\d+k", parts[-1]):
-            parts.pop()
-        elif parts[-1] in EVALUATION_SUFFIXES:
+        if re.fullmatch(r"\d+k", parts[-1]) or parts[-1] in EVALUATION_SUFFIXES:
             parts.pop()
         else:
             break
@@ -1615,9 +1615,8 @@ _FORCED_TOOL_CHOICE_REJECTED = re.compile(
     re.I,
 )
 _FORCING_TOOL_CHOICES = {"required", "any", "tool", "function"}
-DATABRICKS_REASONING_DOCS_URL = "https://docs.databricks.com/aws/en/machine-learning/model-serving/query-reason-models"
-ANTHROPIC_EXTENDED_THINKING_DOCS_URL = "https://platform.claude.com/docs/en/build-with-claude/extended-thinking"
-MODEL_PARAMS_SOURCE_URL = "https://modelparams.dev/api/v1/models.json"
+# The sync reads the markdown rendering; citations link to the page itself.
+ANTHROPIC_EXTENDED_THINKING_DOCS_URL = ANTHROPIC_EXTENDED_THINKING_URL.removesuffix(".md")
 
 
 def _reasoning_mode_from_text(text: str) -> str | None:
@@ -1659,7 +1658,7 @@ def documented_request_capabilities(
     """
     result: dict[str, Any] = {}
     databricks_source = _source_link("Databricks documentation", documentation_url) if documentation_url else None
-    reasoning_source = _source_link("Databricks reasoning documentation", DATABRICKS_REASONING_DOCS_URL)
+    reasoning_source = _source_link("Databricks reasoning documentation", DATABRICKS_REASONING_URL)
     row_text = ""
     for row in reasoning_rows:
         if any(_evaluation_identities(name.split("/")[-1]) & identities for name in row.get("models", [])):
@@ -1694,7 +1693,7 @@ def documented_request_capabilities(
             else "budget" if "enabled" in values and "adaptive" not in values
             else None
         )
-        mode_sources = [_source_link("modelparams.dev", MODEL_PARAMS_SOURCE_URL)] if mode else []
+        mode_sources = [_source_link("modelparams.dev", MODEL_PARAMS_URL)] if mode else []
     if mode:
         result["reasoning_mode"] = mode
         result["reasoning_mode_sources"] = [item for item in mode_sources if item]
@@ -1729,7 +1728,7 @@ def documented_request_capabilities(
         ]
         if choices:
             result["forced_tool_choice"] = any(values & _FORCING_TOOL_CHOICES for values in choices)
-            result["forced_tool_choice_sources"] = [_source_link("modelparams.dev", MODEL_PARAMS_SOURCE_URL)]
+            result["forced_tool_choice_sources"] = [_source_link("modelparams.dev", MODEL_PARAMS_URL)]
     return result
 
 
