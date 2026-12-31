@@ -9,8 +9,8 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, confloat, conint, constr, create_model
 
 
-MODEL_CATALOG_SCHEMA_VERSION = 22
-ModelCatalogSchemaVersion = Literal[16, 18, 19, 20, 21, 22]
+MODEL_CATALOG_SCHEMA_VERSION = 23
+ModelCatalogSchemaVersion = Literal[16, 18, 19, 20, 21, 22, 23]
 
 
 class Type(StrEnum):
@@ -195,6 +195,16 @@ class Budget(BaseModel):
     """
 
 
+class ForcedToolChoiceSupport(StrEnum):
+    """
+    How one API handles a request that forces a tool call.
+    """
+
+    supported = 'supported'
+    rejected = 'rejected'
+    ignored = 'ignored'
+
+
 class ReasoningMode(StrEnum):
     """
     Documented way to control reasoning in a request.
@@ -264,8 +274,16 @@ class Capabilities(BaseModel):
     """
     forced_tool_choice: bool | None = None
     """
-    Whether a request can force a tool call (tool_choice required, any, or a named tool). False when
-    documentation states forcing is rejected; absent when no documentation states it.
+    Whether a request can force a tool call (tool_choice required, any, or a named tool). With
+    forced_tool_choice_by_api, false when any probed API rejects or ignores it and true when every
+    probed API supports it; otherwise from documentation that states it. Absent when unstated.
+    """
+    forced_tool_choice_by_api: dict[constr(min_length=1, pattern=r'^[a-z0-9_.-]+(/[a-z0-9_.-]+)+$'), ForcedToolChoiceSupport] | None = None
+    """
+    Forced tool choice per Unity Gateway API type (for example anthropic/v1/messages or
+    mlflow/v1/chat/completions), from live probes. supported: the response calls the forced tool.
+    rejected: the request fails with an error naming tool_choice. ignored: the request succeeds without
+    the forced call. An API is absent when it was not probed or the probe failed for another reason.
     """
     structured_output: bool | None = None
     """

@@ -61,6 +61,7 @@
     "serve": "bun run generate && bun run build:client && bun run build:web && DBX_MODEL_CATALOG_PATH=packages/js/web/catalog.json uv run --project packages/py/server uvicorn dbx_model_catalog_server.app:app --host 127.0.0.1 --port 8787",
     "dbx-model-catalog": "bun packages/js/client/src/cli.ts",
     "sync": "uv run --project packages/py/sync dbx-model-catalog-sync",
+    "probe:tool-choice": "uv run --project packages/py/sync dbx-model-catalog-probe-tool-choice",
     "catalog:publish": "uv run --project packages/py/sync dbx-model-catalog-sync --output-directory packages/js/web",
     "typecheck:test": "bun run tsc --noEmit -p packages/test/client/tsconfig.json"
   },

@@ -275,9 +275,9 @@ options: [Node](packages/js/client/README.md) and
 Download the JSON catalog or the SQLite database directly:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v22/catalog.json \
+curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v23/catalog.json \
   -o catalog.json
-curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v22/catalog.sqlite \
+curl -fsSL https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v23/catalog.sqlite \
   -o catalog.sqlite
 sqlite3 catalog.sqlite "SELECT id, name FROM models WHERE status = 'active' ORDER BY name"
 ```
@@ -302,7 +302,7 @@ Run the published static explorer image:
 docker run --rm -p 8080:8080 ghcr.io/reggie-db/dbx-model-catalog:latest
 ```
 
-Open <http://localhost:8080>. The browser fetches the schema-v22 catalog and
+Open <http://localhost:8080>. The browser fetches the schema-v23 catalog and
 search index from the repository's `main` branch at runtime. See
 [Catalog explorer and WebSocket server](#catalog-explorer-and-websocket-server)
 for the local server and container options.
@@ -326,7 +326,7 @@ flowchart LR
     openrouter["OpenRouter metadata and optional Data API"]
   end
   public --> action["refresh-catalog.yml scheduled GitHub Action, no workspace credentials"]
-  action --> artifacts["Schema v22 catalog.json, search-index.json, and catalog.sqlite on main"]
+  action --> artifacts["Schema v23 catalog.json, search-index.json, and catalog.sqlite on main"]
   artifacts --> download["Client download: Node, Python, or explorer"]
   download --> baseline["Public catalog"]
   endpoints["Your workspace: GET /api/2.0/serving-endpoints"] -->|"optional modelServingClient"| overlay["Workspace overlay, cached per workspace and principal"]
@@ -344,10 +344,10 @@ latest publication.
 | Artifact                 | URL                                                                                                              |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | Schema registry          | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/index.json>           |
-| Schema v22 JSON          | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v22/catalog.json>     |
-| Schema v22 search index  | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v22/search-index.json> |
-| Schema v22 SQLite        | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v22/catalog.sqlite>   |
-| Schema v22 selection     | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v22/selection.json> |
+| Schema v23 JSON          | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v23/catalog.json>     |
+| Schema v23 search index  | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v23/search-index.json> |
+| Schema v23 SQLite        | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v23/catalog.sqlite>   |
+| Schema v23 selection     | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v23/selection.json> |
 | Latest JSON alias        | <https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog.json>                 |
 
 Raw GitHub URLs don't require GitHub API authentication. The catalog has this
@@ -513,7 +513,7 @@ client also caches the published catalog download for one hour.
 
 ## Effective catalog contract
 
-`catalog()` returns the merged schema-v22 `ModelCatalog`, keyed by invocable
+`catalog()` returns the merged schema-v23 `ModelCatalog`, keyed by invocable
 endpoint name for workspace records. `effectiveCatalog()` (Node) and
 `effective_catalog()` (Python) return the runtime envelope. These types are not
 part of the published artifacts.
@@ -724,7 +724,9 @@ value comes only from documentation that states it, with provenance under
 states it.
 
 - `capabilities.forced_tool_choice`: whether a request can force a tool call
-  (`tool_choice` `required`, `any`, or a named tool). It is `false` when a
+  (`tool_choice` `required`, `any`, or a named tool). With
+  [per-API probe results](#forced-tool-choice-per-api), it is their summary.
+  Otherwise it is `false` when a
   Databricks page says forcing is rejected, or when the provider documents
   that forced tool calls fail while thinking is on (Anthropic's extended
   thinking documentation) and Databricks documents that the model's thinking
@@ -738,6 +740,45 @@ states it.
   the supported-models text, then unambiguous modelparams.dev `thinking.type`
   values.
 
+### Forced tool choice per API
+
+`capabilities.forced_tool_choice_by_api` maps each probed Unity Gateway API type
+to how it handles a request that forces a tool call:
+
+```json
+"forced_tool_choice_by_api": {
+  "anthropic/v1/messages": "rejected",
+  "mlflow/v1/chat/completions": "rejected",
+  "mlflow/v1/responses": "rejected"
+}
+```
+
+- `supported`: every sample called the forced tool.
+- `rejected`: the request failed with a 4xx error naming `tool_choice`.
+- `ignored`: the request succeeded without the forced call, for example by
+  returning text until the output cap.
+
+An API is absent when it wasn't probed or a probe failed for another reason.
+With probe results, `capabilities.forced_tool_choice` is the summary: `false`
+when any probed API rejects or ignores a forced call, and `true` when every
+probed API supports it. Both fields cite the probe under `sources`.
+
+The values come from live probes, not documentation, because APIs differ and
+some ignore a forced choice silently. `bun run probe:tool-choice` probes every
+`system.ai` chat model service and each API it lists (`anthropic/v1/messages`,
+`mlflow/v1/responses`, `mlflow/v1/chat/completions`, `codex/v1/responses`) with
+Databricks CLI authentication (`DATABRICKS_CONFIG_PROFILE` selects the
+profile).
+
+Each probe sends "Hi, how are you today?" with one function tool and an output
+cap of 600 tokens. It forces the call two ways: with `tool_choice: "required"`
+(Chat Completions and Responses) or `{"type": "any"}` (Anthropic), and with the
+named tool. Each probe repeats up to three times, because models are
+nondeterministic. It writes
+`packages/py/sync/src/dbx_model_catalog_sync/data/forced-tool-choice-probes.json`,
+which records the cloud but not the workspace. The catalog build publishes that
+committed file, so publication never calls a workspace.
+
 ### Model tiers and selection
 
 Schema v19 added four overlapping **model tiers**, task-pattern guidance
@@ -746,8 +787,10 @@ and a versioned `selection.json` feed. Schema v20 added a
 `endpoint_name` for gateway-only deployments (see
 [Unity Gateway access](#unity-gateway-access)). Schema v22 adds
 `capabilities.forced_tool_choice` and `capabilities.reasoning.mode` (see
-[Documented request limits](#documented-request-limits)). Schema v15 through
-v21 artifacts remain unchanged. The catalog no longer computes invocation
+[Documented request limits](#documented-request-limits)), and schema v23 adds
+`capabilities.forced_tool_choice_by_api` (see
+[Forced tool choice per API](#forced-tool-choice-per-api)). Schema v15 through
+v22 artifacts remain unchanged. The catalog no longer computes invocation
 routes; callers such as dbx-tools choose routes from these facts.
 Filter with `tier`; memberships are published in `tiers`.
 

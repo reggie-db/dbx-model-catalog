@@ -47,6 +47,7 @@ export interface Capabilities {
   attachments?: boolean | null;
   tools?: boolean | null;
   forced_tool_choice?: boolean | null;
+  forced_tool_choice_by_api?: Record<string, unknown> | null;
   structured_output?: boolean | null;
   temperature?: boolean | null;
   interleaved_reasoning?: boolean | null;
@@ -251,6 +252,9 @@ export interface ExternalModel {
 /** Where an effective record field value came from. */
 export type FieldOrigin = "workspace" | "public" | "placeholder";
 
+/** How one API handles a request that forces a tool call. */
+export type ForcedToolChoiceSupport = "supported" | "rejected" | "ignored";
+
 /** Foundation model metadata reported for a served entity. */
 export interface FoundationModel {
   name?: string | null;
@@ -360,7 +364,7 @@ export interface Modalities {
 
 /** Published Databricks model catalog with identity, capabilities, availability, pricing, lifecycle, rankings, and benchmarks. */
 export interface ModelCatalog {
-  schema_version: 16 | 18 | 19 | 20 | 21 | 22;
+  schema_version: 16 | 18 | 19 | 20 | 21 | 22 | 23;
   updated_at: string;
   models: Record<string, CatalogModel>;
   selection?: SelectionMetadata | null;
@@ -596,7 +600,7 @@ export interface SearchModelsResponse {
 }
 
 export interface SelectionFeed {
-  schema_version: 16 | 18 | 19 | 20 | 21 | 22;
+  schema_version: 16 | 18 | 19 | 20 | 21 | 22 | 23;
   updated_at: string;
   selection?: SelectionMetadata | null;
   models: Record<string, SelectionModel>;

@@ -358,7 +358,7 @@ already comes from a trusted catalog source and the embedding runtime cannot
 share the package's Zod instance.
 
 The current URL is
-<https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v22/catalog.json>.
+<https://raw.githubusercontent.com/reggie-db/dbx-model-catalog/main/packages/js/web/catalog/v23/catalog.json>.
 Its `updated_at` field records the latest source-fetch timestamp represented by
 the catalog. The npm package does not embed a catalog snapshot.
 

@@ -50,6 +50,25 @@ duet(
         sameAcrossLanguages(language, "published filters", plain(await filter(catalog, searchIndex, filterCases)));
       });
 
+      it("published records carry probed forced tool choice per API", async () => {
+        const [records] = await filter(catalog, searchIndex, [{ limit: null }]);
+        type Capabilities = { forced_tool_choice?: boolean | null; forced_tool_choice_by_api?: Record<string, string> | null };
+        const probed = records!
+          .map(record => [record, record.capabilities as Capabilities] as const)
+          .filter(([, capabilities]) => capabilities.forced_tool_choice_by_api && Object.keys(capabilities.forced_tool_choice_by_api).length);
+        assert.ok(probed.length > 0);
+        for (const [record, capabilities] of probed) {
+          const values = Object.values(capabilities.forced_tool_choice_by_api!);
+          assert.ok(values.every(value => ["supported", "rejected", "ignored"].includes(value)), record.id);
+          // The summary is false when any probed API rejects or ignores a forced call.
+          assert.equal(capabilities.forced_tool_choice, values.every(value => value === "supported"), record.id);
+          assert.ok(record.sources["capabilities.forced_tool_choice_by_api"]?.length, record.id);
+        }
+        const opus = probed.find(([record]) => record.id === "system.ai.claude-opus-5-6");
+        assert.equal(opus?.[1].forced_tool_choice_by_api?.["anthropic/v1/messages"], "rejected");
+        sameAcrossLanguages(language, "forced tool choice by API", probed.map(([record, capabilities]) => [record.id, capabilities.forced_tool_choice_by_api]));
+      });
+
       it("published records carry documented request limits with provenance", async () => {
         const [records] = await filter(catalog, searchIndex, [{ limit: null }]);
         const opus = records!.find(record => record.id === "system.ai.claude-opus-5-6")!;

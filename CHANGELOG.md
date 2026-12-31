@@ -1,0 +1,47 @@
+# Changelog
+
+Notable changes to the published catalog schema and the Node and Python
+clients. Release assets and package versions are on the
+[GitHub releases](https://github.com/reggie-db/dbx-model-catalog/releases) page.
+
+## 0.12.0
+
+### Added
+
+- `capabilities.forced_tool_choice_by_api`: how each Unity Gateway API type
+  handles a forced tool call (`supported`, `rejected`, or `ignored`), from live
+  probes committed in
+  `packages/py/sync/src/dbx_model_catalog_sync/data/forced-tool-choice-probes.json`.
+  `capabilities.forced_tool_choice` summarizes it when present: `false` when any
+  probed API rejects or ignores a forced call.
+- `bun run probe:tool-choice` (`dbx-model-catalog-probe-tool-choice`) records
+  those probes with Databricks CLI authentication.
+
+### Changed
+
+- Catalog schema v23 (`packages/js/web/catalog/v23/`). v22 and earlier are frozen.
+
+## 0.11.0
+
+### Removed
+
+- Invocation routing: `invocationRoute` / `invocation_route`, `recordRoute`,
+  `endpointRoute`, `effectiveRoute`, `record_route`, `endpoint_route`, and the
+  `InvocationRoute`, `InvocationRouteOptions`, and `InvocationVia` types.
+
+### Added
+
+- `EffectiveEndpoint.model_service: { name, api_types }` on matched serving
+  endpoints (overlay contract 4).
+- `capabilities.forced_tool_choice` and `capabilities.reasoning.mode`, from
+  documented sources (catalog schema v22).
+
+## 0.10.0
+
+- Gateway-only deployments publish `service_name` without `endpoint_name`
+  (catalog schema v21); the overlay drops their listed serving endpoints.
+
+## 0.9.0
+
+- Unity Gateway model services join the workspace overlay alongside Serving
+  Endpoints, with model service values preferred per field (catalog schema v20).

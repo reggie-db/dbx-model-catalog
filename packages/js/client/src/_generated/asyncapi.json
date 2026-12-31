@@ -638,6 +638,26 @@
             "default": null,
             "title": "Forced Tool Choice"
           },
+          "forced_tool_choice_by_api": {
+            "anyOf": [
+              {
+                "patternProperties": {
+                  "^[a-z0-9_.-]+(/[a-z0-9_.-]+)+$": {
+                    "$ref": "#/components/schemas/ForcedToolChoiceSupport"
+                  }
+                },
+                "propertyNames": {
+                  "minLength": 1
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Forced Tool Choice By Api"
+          },
           "structured_output": {
             "anyOf": [
               {
@@ -2110,6 +2130,16 @@
         "title": "FieldOrigin",
         "type": "string"
       },
+      "ForcedToolChoiceSupport": {
+        "description": "How one API handles a request that forces a tool call.",
+        "enum": [
+          "supported",
+          "rejected",
+          "ignored"
+        ],
+        "title": "ForcedToolChoiceSupport",
+        "type": "string"
+      },
       "FoundationModel": {
         "description": "Foundation model metadata reported for a served entity.",
         "properties": {
@@ -2625,7 +2655,8 @@
               19,
               20,
               21,
-              22
+              22,
+              23
             ],
             "title": "Schema Version",
             "type": "integer"
@@ -4018,7 +4049,8 @@
               19,
               20,
               21,
-              22
+              22,
+              23
             ],
             "title": "Schema Version",
             "type": "integer"
