@@ -8,10 +8,8 @@ import pytest
 
 from dbx_model_catalog.models import MODEL_CATALOG_SCHEMA_VERSION, ModelCatalog
 from dbx_model_catalog.publishing import CATALOG_ARTIFACT_NAMES
-from dbx_model_catalog_sync.clients import (
-    DatabricksSyncClient,
-    parse_databricks_supported_models_page,
-)
+from dbx_model_catalog_sync.clients import DatabricksSyncClient
+from dbx_model_catalog_sync.databricks_docs import parse_databricks_supported_models_page
 from dbx_model_catalog_sync import publishing
 
 CATALOG_JSON_NAME = CATALOG_ARTIFACT_NAMES[0]

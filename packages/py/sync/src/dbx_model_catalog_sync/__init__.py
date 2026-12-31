@@ -1,16 +1,6 @@
-from .catalog import (
-    CatalogSync,
-    CatalogSyncSources,
-    build_model_catalog,
-    normalize_model_identity,
-    serialize_sources,
-)
+from .catalog import CatalogSync, CatalogSyncSources, build_model_catalog, serialize_sources
+from dbx_model_catalog.identity import normalize_model_identity
 from .clients import (
-    DATABRICKS_CLOUD_PROVIDERS,
-    LIVEBENCH_DATASET,
-    LM_ARENA_DATASET,
-    MODEL_PARAMS_URL,
-    MODELS_DEV_URL,
     DatabricksSyncClient,
     JsonSyncClient,
     LMArenaSyncClient,
@@ -19,17 +9,26 @@ from .clients import (
     ModelsDevSyncClient,
     SyncClient,
     SyncClientOptions,
-    extract_databricks_context_window,
     github_request_headers,
+    sync_client_cache_path,
+)
+from .databricks_docs import (
+    extract_databricks_context_window,
     parse_databricks_capabilities,
     parse_databricks_limit_delegations,
     parse_databricks_output_token_limits,
-    parse_databricks_pricing_catalog,
     parse_databricks_rate_limits,
     parse_databricks_retired_models,
     parse_databricks_supported_models_page,
     parse_model_latency_benchmark,
-    sync_client_cache_path,
+)
+from .databricks_pricing import parse_databricks_pricing_catalog
+from .source_urls import (
+    DATABRICKS_CLOUD_PROVIDERS,
+    LIVEBENCH_DATASET,
+    LM_ARENA_DATASET,
+    MODELS_DEV_URL,
+    MODEL_PARAMS_URL,
 )
 from .models import (
     DatabricksCatalogData,

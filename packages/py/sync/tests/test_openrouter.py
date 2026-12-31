@@ -226,7 +226,7 @@ def test_authenticated_source_metadata_and_attribution_are_preserved(monkeypatch
 
 
 def test_different_evaluation_snapshots_do_not_share_a_base_identity() -> None:
-    from dbx_model_catalog_sync.catalog import _evaluation_identities
+    from dbx_model_catalog_sync.matching import _evaluation_identities
 
     older = _evaluation_identities("gpt-6.2-sol-20261001-high")
     newer = _evaluation_identities("gpt-6.2-sol-20261201-high")
@@ -236,7 +236,7 @@ def test_different_evaluation_snapshots_do_not_share_a_base_identity() -> None:
 
 
 def test_models_dev_match_rejects_a_conflicting_publisher_even_with_exact_model_name() -> None:
-    from dbx_model_catalog_sync.catalog import _best_models_dev_match
+    from dbx_model_catalog_sync.models_dev import _best_models_dev_match
     from dbx_model_catalog_sync.models import DatabricksSupportedModel, ModelsDevProvider
 
     documented = DatabricksSupportedModel(
@@ -256,7 +256,7 @@ def test_models_dev_match_rejects_a_conflicting_publisher_even_with_exact_model_
 
 
 def test_models_dev_shared_display_name_cannot_override_documented_snapshot() -> None:
-    from dbx_model_catalog_sync.catalog import _best_models_dev_match
+    from dbx_model_catalog_sync.models_dev import _best_models_dev_match
     from dbx_model_catalog_sync.models import DatabricksSupportedModel, ModelsDevProvider
 
     documented = DatabricksSupportedModel(

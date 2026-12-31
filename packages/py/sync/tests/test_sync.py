@@ -35,17 +35,15 @@ from dbx_model_catalog_sync import (
     sync_client_cache_path,
     serialize_sources,
 )
-from dbx_model_catalog_sync.catalog import (
-    CatalogSyncSources,
-    _best_models_dev_match,
-    _models_dev_records,
-    delegates_provider_limits,
-    _pricing_match_score,
-    _remove_ambiguous_aliases,
-    documented_request_capabilities,
-    unity_gateway_only,
+from dbx_model_catalog_sync.capabilities import documented_request_capabilities
+from dbx_model_catalog_sync.catalog import CatalogSyncSources, _remove_ambiguous_aliases
+from dbx_model_catalog_sync.models_dev import _best_models_dev_match, _models_dev_records
+from dbx_model_catalog_sync.pricing import _pricing_match_score
+from dbx_model_catalog_sync.records import delegates_provider_limits, unity_gateway_only
+from dbx_model_catalog_sync.databricks_docs import (
+    parse_databricks_reasoning_models,
+    parse_thinking_rejects_forced_tool_choice,
 )
-from dbx_model_catalog_sync.clients import parse_databricks_reasoning_models, parse_thinking_rejects_forced_tool_choice
 from dbx_model_catalog_sync.clients import _hf_token
 from dbx_model_catalog_sync.models import DatabricksCatalogData, DatabricksPricingCatalog, ModelParamsModel
 
@@ -1412,7 +1410,7 @@ def test_forced_tool_choice_probe_service_probes_only_listed_responses_apis() ->
 
 
 def test_forced_tool_choice_probes_fill_only_undocumented_responses_values() -> None:
-    from dbx_model_catalog_sync.catalog import apply_forced_tool_choice_probes
+    from dbx_model_catalog_sync.capabilities import apply_forced_tool_choice_probes
 
     def record(service: str, forced: bool | None = None) -> dict:
         capabilities = {"responses": False, "apply_patch": False, "web_search": False}
@@ -1535,7 +1533,7 @@ def test_forced_tool_choice_probe_cache_is_fresh_for_seven_days() -> None:
     from dbx_model_catalog_sync.probes import PROBE_CACHE_TTL, probes_are_fresh
 
     now = datetime(2027, 1, 8, tzinfo=UTC)
-    assert PROBE_CACHE_TTL == timedelta(days=7)
+    assert timedelta(days=7) == PROBE_CACHE_TTL
     assert probes_are_fresh({"probed_at": "2027-01-02T00:00:00Z"}, now)
     assert not probes_are_fresh({"probed_at": "2027-01-01T00:00:00Z"}, now)
     assert not probes_are_fresh({}, now)

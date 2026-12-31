@@ -20,6 +20,10 @@ clients. Release assets and package versions are on the
 - Python source responses are cached with `diskcache`, one directory per source.
   `sync_client_cache_path` returns that directory instead of a `.json` file.
 - `dbx-model-catalog` no longer depends on `python-dateutil`.
+- The Python `catalog`, `clients`, and `query` modules are split into smaller
+  modules. Imports from the `dbx_model_catalog` and `dbx_model_catalog_sync`
+  packages are unchanged; code that imports helpers directly from those
+  submodules may need the new module path.
 
 ## 0.13.0
 
