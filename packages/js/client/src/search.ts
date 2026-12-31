@@ -5,6 +5,7 @@ import type {
   CatalogSearchQualityScores,
   CatalogSearchWeights,
 } from "./_generated/schemas.js";
+import { isRecord } from "./object.js";
 
 // The fuzzy string scoring formulas follow RapidFuzz's MIT-licensed behavior.
 // Copyright (C) 2022 Max Bachmann and RapidFuzz contributors.
@@ -575,8 +576,4 @@ function compareText(left: string, right: string): number {
   const normalizedLeft = left.toLowerCase();
   const normalizedRight = right.toLowerCase();
   return normalizedLeft < normalizedRight ? -1 : normalizedLeft > normalizedRight ? 1 : 0;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

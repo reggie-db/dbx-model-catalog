@@ -7,6 +7,7 @@ import type {
   WorkspaceModelProfile,
 } from "./_generated/schemas.js";
 import { WORKSPACE_OVERLAY_RULES } from "./_generated/workspace-rules.js";
+import { isRecord } from "./object.js";
 import { parseServingEndpoint, parseServingEndpointsResponse } from "./validation.js";
 
 /** Catalog-owned normalized Serving Endpoints record; absent values stay absent (unknown). */
@@ -148,7 +149,7 @@ function identityCandidates(endpoint: ServingEndpoint): IdentityCandidate[] {
     for (const node of values(endpoint, rule.path)) {
       let value: string | undefined;
       if (join) {
-        const parts = isObject(node) ? join.map(key => text(node[key])) : [undefined];
+        const parts = isRecord(node) ? join.map(key => text(node[key])) : [undefined];
         value = parts.every(Boolean) ? parts.join("/") : undefined;
       } else {
         value = text(node);
@@ -166,7 +167,7 @@ function identityCandidates(endpoint: ServingEndpoint): IdentityCandidate[] {
 function profile(endpoint: ServingEndpoint): WorkspaceModelProfile | undefined {
   for (const path of RULES.profile_fields) {
     for (const node of values(endpoint, path)) {
-      if (!isObject(node)) continue;
+      if (!isRecord(node)) continue;
       const scores: Record<string, number> = {};
       for (const key of RULES.profile_keys) {
         const value = node[key];
@@ -202,15 +203,11 @@ function values(node: unknown, path: readonly string[]): unknown[] {
   if (!path.length) return [node];
   const [head, ...rest] = path;
   if (head === "*") return Array.isArray(node) ? node.flatMap(item => values(item, rest)) : [];
-  return isObject(node) && head! in node ? values(node[head!], rest) : [];
+  return isRecord(node) && head! in node ? values(node[head!], rest) : [];
 }
 
 function text(value: unknown): string | undefined {
   return typeof value === "string" ? value.trim() || undefined : undefined;
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function compact<T extends Record<string, unknown>>(value: T): T {
