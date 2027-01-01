@@ -1,7 +1,34 @@
 @import "@databricks/appkit-ui/styles.css";
-@import "@dbx-tools/ui/styles.css";
-@import "@dbx-tools/ui/branding/styles.css";
-@import "@dbx-tools/ui/table/styles.css";
+/* Deliberately after AppKit: this second preflight sets the border colors and heading weights the explorer uses. */
+@import "tailwindcss";
+
+/* Identity colors and fonts over the AppKit tokens. Neutrals stay AppKit's so both themes work. */
+:root:root {
+  --brand-color-primary: #1b3139;
+  --brand-color-primary-hover: #0e538b;
+  --brand-color-accent: #00a972;
+  --brand-font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --brand-font-mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: var(--brand-font-sans);
+  --font-mono: var(--brand-font-mono);
+  --primary: var(--brand-color-primary);
+  --primary-foreground: #ffffff;
+  --ring: var(--brand-color-primary);
+  --sidebar-primary: var(--brand-color-primary);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: var(--brand-color-primary);
+}
+/* A separate rule: the CSS build keeps only one color-mix() fallback per rule. */
+:root:root { --accent: color-mix(in oklab, var(--brand-color-primary-hover) 12%, var(--background)); }
+/* The navy primary is unreadable on a dark surface, so lift it toward the foreground. */
+:root.dark {
+  --primary: color-mix(in oklab, var(--brand-color-primary-hover) 58%, var(--foreground));
+  --primary-foreground: var(--background);
+  --ring: var(--primary);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--background);
+  --sidebar-ring: var(--primary);
+}
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; overflow: hidden; overscroll-behavior: none; }
@@ -26,15 +53,62 @@ a { color: inherit; }
 
 main { display: grid; min-height: 0; max-width: 100%; grid-template-rows: minmax(0, 1fr); padding-block: 10px 18px; overflow: hidden; }
 
+.catalog-table { display: grid; min-width: 0; min-height: 0; max-width: 100%; height: 100%; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+.table-toolbar { display: flex; min-width: 0; min-height: 58px; align-items: center; justify-content: space-between; gap: 20px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.table-summary { display: grid; min-width: 0; gap: 2px; }
+.table-summary > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table-summary strong { font-size: 0.9rem; }
+.table-summary span { color: var(--muted-foreground); font-size: 0.75rem; }
+.table-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+.table-actions svg { width: 14px; height: 14px; }
+.column-menu { width: 280px; max-height: min(520px, var(--radix-dropdown-menu-content-available-height)); overflow-y: auto; }
 /* Contain stops scroll chaining but still permits the table to rubber-band. */
-.catalog-table .dbx-data-table__viewport { overscroll-behavior: none; }
+.table-viewport { position: relative; width: 100%; min-width: 0; height: 100%; min-height: 0; overflow: auto; overscroll-behavior: none; }
+.table-grid, .table-body { position: relative; min-width: 100%; }
+.table-head { position: sticky; z-index: 20; top: 0; background: var(--card); }
+.table-head-row, .table-row { display: flex; width: 100%; }
+.header-cell, .table-cell { min-width: 0; flex: 0 0 auto; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.header-cell:last-child, .table-cell:last-child { border-right: 0; }
+.header-cell { position: relative; display: flex; min-height: 42px; align-items: stretch; background: var(--card); font-size: 0.75rem; font-weight: 650; white-space: nowrap; }
+.header-cell[data-dragging] { opacity: 0.48; }
+.header-cell[data-drop-position="before"]::before, .header-cell[data-drop-position="after"]::after { position: absolute; z-index: 5; top: 0; bottom: 0; width: 3px; background: var(--primary); content: ""; pointer-events: none; }
+.header-cell[data-drop-position="before"]::before { left: 0; }
+.header-cell[data-drop-position="after"]::after { right: 0; }
+.header-control { display: flex; width: 100%; min-width: 0; align-items: center; gap: 3px; padding: 8px 12px 8px 4px; }
+.header-drag-handle, .header-filter-trigger { display: inline-grid; width: 24px; height: 24px; flex: 0 0 auto; place-items: center; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--muted-foreground); cursor: pointer; }
+.header-drag-handle { cursor: grab; touch-action: none; user-select: none; }
+.header-drag-handle:active { cursor: grabbing; }
+.header-drag-handle:hover, .header-filter-trigger:hover, .header-filter-trigger[data-active] { background: var(--muted); color: var(--foreground); }
+.header-drag-handle:focus-visible, .header-filter-trigger:focus-visible, .column-resizer:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.header-drag-handle svg { width: 14px; height: 14px; }
+.header-filter-trigger svg { width: 13px; height: 13px; }
+.header-filter-trigger[data-active] svg { fill: currentColor; }
+.header-sort, .header-label { display: inline-flex; min-width: 0; align-items: center; gap: 6px; overflow: hidden; }
+.header-sort { padding: 0; border: 0; background: transparent; color: inherit; font-weight: inherit; cursor: pointer; }
+.header-sort svg { width: 13px; height: 13px; flex: 0 0 auto; }
+.header-sort-idle { opacity: 0.38; }
+.column-resizer { position: absolute; z-index: 4; top: 0; right: 0; width: 9px; height: 100%; padding: 0; border: 0; background: transparent; cursor: col-resize; touch-action: none; }
+.column-resizer::after { position: absolute; top: 20%; right: 0; width: 1px; height: 60%; background: var(--border); content: ""; transition: background 120ms ease, width 120ms ease; }
+.column-resizer:hover::after, .column-resizer[data-active]::after { width: 2px; background: var(--primary); }
+.header-filter-menu { width: 260px; }
+.header-filter-control { display: grid; gap: 8px; padding: 6px; }
+.header-filter-options { max-height: 280px; overflow-y: auto; padding: 4px; }
+.header-filter-footer { display: flex; justify-content: flex-end; padding: 4px 6px 6px; border-top: 1px solid var(--border); }
+.table-row { background: var(--card); outline: none; cursor: pointer; }
+.table-row:hover, .table-row:focus-visible { background: color-mix(in srgb, var(--muted) 72%, var(--card)); }
+.table-row:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+.table-cell { align-self: stretch; padding: 10px 12px; overflow: hidden; background: inherit; font-size: 0.8rem; line-height: 1.4; }
+.table-sentinel { height: 1px; }
+.table-empty { position: sticky; left: 0; display: grid; width: min(680px, 100%); min-height: 180px; place-items: center; gap: 4px; padding: 24px; color: var(--muted-foreground); text-align: center; }
+.table-empty strong { color: var(--foreground); }
+.table-empty span { font-size: 0.86rem; }
 
 /* Standard properties supersede AppKit's always-visible ::-webkit-scrollbar rules. */
 * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
 :root { --scrollbar-thumb: color-mix(in srgb, var(--muted-foreground) 45%, transparent); }
 @media (hover: hover) and (forced-colors: none) {
   * { scrollbar-color: transparent transparent; }
-  *:hover, *:focus-visible, .dbx-data-table__viewport:has(:focus-visible), .model-dialog-body:has(:focus-visible) { scrollbar-color: var(--scrollbar-thumb) transparent; }
+  *:hover, *:focus-visible, .table-viewport:has(:focus-visible), .model-dialog-body:has(:focus-visible) { scrollbar-color: var(--scrollbar-thumb) transparent; }
 }
 @media (forced-colors: active) { * { scrollbar-color: auto; } }
 @supports not (scrollbar-color: auto) {
@@ -102,8 +176,10 @@ main { display: grid; min-height: 0; max-width: 100%; grid-template-rows: minmax
 .model-detail-tab-list [data-slot="tabs-trigger"][data-state="active"] { border-bottom-color: var(--primary); background: transparent; color: var(--foreground); box-shadow: none; }
 .model-dialog-body { min-height: 0; margin: 0; padding: 18px 24px 24px; overflow-y: auto; overscroll-behavior: contain; }
 .model-dialog-json { padding: 0; overflow: auto; background: var(--muted); }
-.model-json { width: 100%; min-height: 100%; margin: 0; padding: 18px 24px 24px; overflow: visible; background: transparent; color: var(--foreground); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+.model-json { width: 100%; max-width: 100%; min-height: 100%; margin: 0; padding: 18px 24px 24px; overflow: visible; background: transparent; color: var(--foreground); font-family: var(--brand-font-mono); font-size: 0.75rem; line-height: 1.625; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
 .model-json code { font-family: var(--brand-font-mono); font-size: 0.75rem; line-height: 1.55; }
+.model-json span { color: var(--shiki-light); }
+.dark .model-json span { color: var(--shiki-dark); }
 .model-dialog [data-slot="dialog-description"] { max-width: 760px; line-height: 1.55; }
 .model-description { display: grid; justify-items: start; gap: 5px; font-size: 0.88rem; line-height: 1.55; }
 .model-description-text { display: block; }
@@ -205,6 +281,8 @@ main { display: grid; min-height: 0; max-width: 100%; grid-template-rows: minmax
 .price-number { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 
 @media (max-width: 720px) {
+  .table-toolbar { min-height: 0; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .table-actions { width: 100%; flex-wrap: wrap; }
   .topbar, main { width: calc(100% - 24px); }
   .topbar { grid-template-columns: auto minmax(120px, 1fr) auto; gap: 10px; min-height: 54px; padding-block: 6px; }
   .brand-block { min-width: 92px; }
@@ -249,5 +327,6 @@ main { display: grid; min-height: 0; max-width: 100%; grid-template-rows: minmax
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .column-resizer::after { transition: none; }
   .model-dialog { animation: none; transition: none; }
 }

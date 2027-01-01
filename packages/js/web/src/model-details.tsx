@@ -9,13 +9,13 @@ import {
   TabsTrigger,
 } from "@databricks/appkit-ui/react";
 import type { CatalogModel, SelectionMetadata, SourceLink } from "@dbx-tools/dbx-model-catalog/browser";
-import { JsonBlock } from "@dbx-tools/ui/react";
 import { Braces, Table2 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { availabilitySummary } from "./availability.js";
 import { EvaluationDetails } from "./evaluation-details.js";
 import { type EvaluationScores, reasoningBudgetLabel } from "./evaluation.js";
 import { formatDate, formatNumber, titleCase } from "./format.js";
+import { JsonBlock } from "./json-block.js";
 import {
   Chips,
   CloudMark,

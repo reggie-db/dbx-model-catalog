@@ -9,12 +9,11 @@ import {
 } from "@databricks/appkit-ui/react";
 import { CatalogIdentityIndex, PUBLISHED_CATALOG_URL } from "@dbx-tools/dbx-model-catalog/browser";
 import { BrandLogo, BrandProvider } from "@dbx-tools/ui/branding/react";
-import { DataTable } from "@dbx-tools/ui/table/react";
 import { type ColumnFiltersState, type OnChangeFn, type SortingState, functionalUpdate } from "@tanstack/react-table";
 import { Download, Github, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
-import { columnLabel, defaultColumnVisibility } from "./columns.js";
+import { CatalogTable } from "./catalog-table.js";
 import { evaluationScores } from "./evaluation.js";
 import { formatDateTime } from "./format.js";
 import { ModelDetails } from "./model-details.js";
@@ -22,8 +21,6 @@ import type { CatalogRow } from "./model-values.js";
 import { catalogColumns, tableHeaderFilters } from "./table-columns.js";
 import { useCatalog, useCatalogSearch } from "./use-catalog.js";
 import { useCatalogViewState, useSearchInput } from "./use-view-state.js";
-
-const tablePreferencesKey = "dbx-model-catalog.table-preferences.v2";
 
 /** Follow the system color scheme. */
 function useSystemTheme() {
@@ -95,13 +92,9 @@ function App() {
   }, [hasSearch]);
 
   const columns = useMemo(() => catalogColumns(openModel), [openModel]);
-  const defaultColumnOrder = useMemo(
-    () => columns.map(column => column.id).filter((id): id is string => Boolean(id)),
-    [columns],
-  );
   const headerFilters = useMemo(
-    () => tableHeaderFilters(defaultColumnOrder, models, catalog?.selection?.definitions ?? []),
-    [catalog?.selection, defaultColumnOrder, models],
+    () => tableHeaderFilters(columns.flatMap(column => column.id ?? []), models, catalog?.selection?.definitions ?? []),
+    [catalog?.selection, columns, models],
   );
 
   const reset = () => {
@@ -136,32 +129,15 @@ function App() {
         </header>
 
         <main>
-          <DataTable
-            id="model-catalog-table"
-            className="catalog-table"
-            ariaLabel="Model catalog"
+          <CatalogTable
             data={candidates}
             columns={columns}
-            getRowId={model => model.id}
             sorting={sorting}
             onSortingChange={setSorting}
             columnFilters={columnFilters}
             onColumnFiltersChange={setColumnFilters}
-            initialState={{
-              sorting: [{ id: "model", desc: false }],
-              columnOrder: defaultColumnOrder,
-              columnVisibility: defaultColumnVisibility,
-            }}
-            persistence={{
-              key: tablePreferencesKey,
-              include: ["columnOrder", "columnSizing", "columnVisibility"],
-            }}
             headerFilters={headerFilters}
-            getColumnLabel={column => columnLabel(column.id)}
-            defaultColumn={{ minSize: 80, size: 150, maxSize: 560 }}
-            summary={table => error
-              ? "Catalog unavailable"
-              : `${table.getFilteredRowModel().rows.length} ${table.getFilteredRowModel().rows.length === 1 ? "model" : "models"}`}
+            summary={count => error ? "Catalog unavailable" : `${count} ${count === 1 ? "model" : "models"}`}
             description={searching
               ? "Ranking matches…"
               : catalog

@@ -1,5 +1,4 @@
 import type { TierDefinition } from "@dbx-tools/dbx-model-catalog/browser";
-import type { DataTableHeaderFilter } from "@dbx-tools/ui/table/react";
 import type { ColumnDef, FilterFn, SortingFn } from "@tanstack/react-table";
 import { columnLabel } from "./columns.js";
 import { formatDate, formatNumber, titleCase } from "./format.js";
@@ -16,6 +15,7 @@ import {
   topBenchmark,
 } from "./model-values.js";
 import { EvaluationVariantSummary, TableSourceLink } from "./source-links.js";
+import type { HeaderFilter } from "./table-header.js";
 import { tierLabel } from "./tiers.js";
 
 interface EnumOption {
@@ -95,7 +95,7 @@ export function tableHeaderFilters(
   columnIds: readonly string[],
   models: readonly CatalogRow[],
   definitions: readonly TierDefinition[],
-): Record<string, DataTableHeaderFilter | false> {
+): Record<string, HeaderFilter | false> {
   const filterOptions = headerFilterOptions(models, definitions);
   return Object.fromEntries(columnIds.map(id => {
     if (id === "relevance") return [id, false];
@@ -104,7 +104,7 @@ export function tableHeaderFilters(
     if (minimumFilterColumns.has(id)) return [id, { type: "number", placeholder: "Minimum value" }];
     if (maximumFilterColumns.has(id)) return [id, { type: "number", placeholder: "Maximum rank" }];
     return [id, { type: "text", placeholder: `Filter ${columnLabel(id).toLocaleLowerCase()}` }];
-  })) as Record<string, DataTableHeaderFilter | false>;
+  })) as Record<string, HeaderFilter | false>;
 }
 
 export function catalogColumns(openModel: (model: CatalogRow) => void): ColumnDef<CatalogRow>[] {
@@ -114,7 +114,6 @@ export function catalogColumns(openModel: (model: CatalogRow) => void): ColumnDe
       accessorKey: "searchRank",
       enableColumnFilter: false,
       enableHiding: false,
-      meta: { hideFromColumnMenu: true },
       header: "Relevance",
       sortingFn: numericSorting,
     },
