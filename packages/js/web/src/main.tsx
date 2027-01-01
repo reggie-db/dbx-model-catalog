@@ -8,7 +8,6 @@ import {
   Label,
 } from "@databricks/appkit-ui/react";
 import { CatalogIdentityIndex, PUBLISHED_CATALOG_URL } from "@dbx-tools/dbx-model-catalog/browser";
-import { BrandLogo, BrandProvider } from "@dbx-tools/ui/branding/react";
 import { type ColumnFiltersState, type OnChangeFn, type SortingState, functionalUpdate } from "@tanstack/react-table";
 import { Download, Github, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo } from "react";
@@ -107,11 +106,11 @@ function App() {
   };
 
   return (
-    <BrandProvider applyToDocument>
+    <>
       <div className="app-shell">
         <header className="topbar">
           <div className="brand-block">
-            <BrandLogo className="brand-logo" />
+            <img className="brand-logo" src="./favicon.svg" alt="" />
             <h1 className="brand-subtitle">Model Catalog</h1>
           </div>
           <div className="header-search" role="search">
@@ -169,7 +168,7 @@ function App() {
           )}</DialogContent>
         </Dialog>
       </div>
-    </BrandProvider>
+    </>
   );
 }
 

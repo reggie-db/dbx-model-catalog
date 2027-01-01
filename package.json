@@ -12,7 +12,6 @@
     "@databricks/appkit-ui": "0.81.0",
     "@databricks/sdk-experimental": "0.18.1",
     "@databricks/sdk-modelserving": "0.55.0",
-    "@dbx-tools/ui": "^0.9.210",
     "@dnd-kit/core": "^6.3.1",
     "env-paths": "^4.0.0",
     "keyv-file": "5.3.5",
@@ -69,7 +68,6 @@
   },
   "devDependencies": {
     "@databricks/appkit-ui": "catalog:",
-    "@dbx-tools/ui": "catalog:",
     "@dnd-kit/core": "catalog:",
     "@lobehub/icons": "catalog:",
     "@tanstack/react-table": "catalog:",

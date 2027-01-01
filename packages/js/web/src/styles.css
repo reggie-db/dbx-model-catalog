@@ -1,3 +1,4 @@
+/* Adapted and modified from @dbx-tools/ui (Apache-2.0); see ../THIRD_PARTY_NOTICES.txt. */
 @import "@databricks/appkit-ui/styles.css";
 /* Deliberately after AppKit: this second preflight sets the border colors and heading weights the explorer uses. */
 @import "tailwindcss";
@@ -43,7 +44,7 @@ a { color: inherit; }
 .topbar { display: grid; align-items: center; grid-template-columns: auto minmax(240px, 1fr) auto; gap: 10px; min-height: 58px; padding-block: 7px; }
 .top-actions, .chip-list { display: flex; align-items: center; }
 .brand-block { display: grid; min-width: 112px; align-content: center; justify-items: start; gap: 1px; }
-.brand-logo { width: 108px; max-height: 28px; object-fit: contain; object-position: left center; }
+.brand-logo { width: 108px; height: 24px; object-fit: contain; object-position: left center; }
 .brand-subtitle { margin: 0; color: var(--muted-foreground); font-size: 0.7rem; font-weight: 650; letter-spacing: 0.01em; line-height: 1.1; }
 .header-search { width: 100%; min-width: 0; }
 .header-search .search-control { width: 100%; }

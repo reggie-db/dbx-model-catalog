@@ -1,3 +1,4 @@
+// Adapted and modified from @dbx-tools/ui (Apache-2.0); see ../THIRD_PARTY_NOTICES.txt.
 import {
   Button,
   DropdownMenu,
