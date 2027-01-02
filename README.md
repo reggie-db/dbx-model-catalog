@@ -1046,10 +1046,7 @@ trusted publishing and creates a GitHub Release with every npm `.tgz` and
 Python `.whl` and `.tar.gz` file. It uses these GitHub environments:
 
 npm can take several minutes to serve a version after accepting it, and the
-workflow doesn't wait for that. When npm is configured with a loopback registry,
-the release command waits for the GitHub Release and publishes the same
-tarballs there, because an upstream mirror can hold new versions for days. Repeat
-only that step with `bun run release:local vX.Y.Z`.
+workflow doesn't wait for that.
 
 - `npm` for `@dbx-tools/dbx-model-catalog`
 - `pypi-dbx-model-catalog` for `dbx-model-catalog`
