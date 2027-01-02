@@ -1015,7 +1015,7 @@ bun run check
 ```
 
 `bun run check` regenerates the client contract, builds the Node package, runs
-the Python, Node, polyglot, explorer, and static-server tests, typechecks every
+the Python, Node, polyglot, explorer, static-server, and release tests, typechecks every
 workspace, builds the explorer, and builds the Python wheel. README and
 migration-guide examples are part of it: TypeScript blocks are typechecked
 against the exported APIs, and Python blocks run against the shared fixtures.
@@ -1043,13 +1043,10 @@ configure Databricks CLI authentication first, or pass `--no-live-tests` (or set
 `DBX_MODEL_CATALOG_LIVE_TESTS=false`) to skip them. `--dry-run` runs every check
 without committing, tagging, or pushing. The tag workflow publishes the npm and PyPI packages through
 trusted publishing and creates a GitHub Release with every npm `.tgz` and
-Python `.whl` file. It uses these GitHub environments:
+Python `.whl` and `.tar.gz` file. It uses these GitHub environments:
 
 npm can take several minutes to serve a version after accepting it, and the
-workflow doesn't wait for that. When npm is configured with a loopback registry,
-the release command waits for the GitHub Release and publishes the same
-tarballs there, because an upstream mirror can hold new versions for days. Repeat
-only that step with `bun run release:local vX.Y.Z`.
+workflow doesn't wait for that.
 
 - `npm` for `@dbx-tools/dbx-model-catalog`
 - `pypi-dbx-model-catalog` for `dbx-model-catalog`
@@ -1058,3 +1055,22 @@ only that step with `bun run release:local vX.Y.Z`.
 
 Each trusted publisher must use repository `reggie-db/dbx-model-catalog`,
 workflow `release.yml`, and its matching environment name.
+
+### Immutable releases and reruns
+
+The repository has GitHub
+[immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
+enabled, so the files and tag of a release are locked once it is published.
+Releases published before the setting was enabled stay editable.
+
+`scripts/release-assets.ts` creates the release as a draft and publishes it only
+when GitHub reports the digest of every expected file: one tarball per npm
+package, and a wheel and an sdist per Python project. A rerun repairs an
+incomplete draft. Against a published release it changes nothing when the files
+match, and fails when a file is missing, different, or unexpected. Publish a new
+version in that case.
+
+A file already on npm or PyPI is downloaded from the registry and attached as
+is, never replaced by a rebuild. If npm accepted a version but doesn't serve it
+yet, the job fails and can be rerun later. To recover a failed release, rerun it
+or start the workflow manually with the existing tag.

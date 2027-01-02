@@ -75,17 +75,23 @@ jobs:
               }
             fi
           done < <(find packages/js -mindepth 2 -maxdepth 2 -name package.json -print | sort)
+      # A version npm already serves is never packed again: a rebuild can differ.
       - name: Build npm packages
         run: |
           mkdir -p release/npm
           while IFS= read -r manifest; do
-            if node -e '
+            if SPEC="$(node -e '
               const fs = require("node:fs");
               const pkg = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-              process.exit(pkg.private === true || !pkg.version ? 1 : 0);
-            ' "$manifest"; then
-              package_dir="$(dirname "$manifest")"
-              (cd "$package_dir" && bun pm pack --destination "$GITHUB_WORKSPACE/release/npm")
+              if (pkg.private === true || !pkg.version) process.exit(1);
+              console.log(pkg.name + "@" + pkg.version);
+            ' "$manifest")"; then
+              if npm view "$SPEC" version >/dev/null 2>&1; then
+                npm pack "$SPEC" --prefer-online --pack-destination "$GITHUB_WORKSPACE/release/npm"
+              else
+                package_dir="$(dirname "$manifest")"
+                (cd "$package_dir" && bun pm pack --destination "$GITHUB_WORKSPACE/release/npm")
+              fi
             fi
           done < <(find packages/js -mindepth 2 -maxdepth 2 -name package.json -print | sort)
       - name: Validate npm packages
@@ -114,6 +120,8 @@ jobs:
             )
             if npm view "$PACKAGE@$VERSION" version >/dev/null 2>&1; then
               echo "$PACKAGE@$VERSION is already published."
+              # The build step may not have seen this version yet. Release npm's copy.
+              npm pack "$PACKAGE@$VERSION" --prefer-online --pack-destination "$PWD/release/npm"
               continue
             fi
 
@@ -124,6 +132,10 @@ jobs:
             set -e
             if [ "$PUBLISH_STATUS" -ne 0 ] && grep -Eq 'previously (published|staged) version' "$PUBLISH_LOG"; then
               echo "$PACKAGE@$VERSION was already accepted by the registry."
+              if ! npm pack "$PACKAGE@$VERSION" --prefer-online --pack-destination "$PWD/release/npm"; then
+                echo "::error::npm has $PACKAGE@$VERSION but does not serve it yet. Rerun this job later."
+                exit 1
+              fi
               PUBLISH_STATUS=0
             fi
             rm -f "$PUBLISH_LOG"
@@ -134,6 +146,7 @@ jobs:
         with:
           name: npm-packages
           if-no-files-found: error
+          overwrite: true
           path: release/npm/*.tgz
           retention-days: 7
 
@@ -184,11 +197,24 @@ jobs:
             echo "${{ matrix.distribution }} $PROJECT_TAG does not match $RELEASE_TAG."
             exit 1
           }
+      # Files already on PyPI are downloaded, not rebuilt: a rebuild can differ,
+      # and uv publish rejects it. The build runs only when PyPI lacks a file.
       - name: Build Python distribution
         env:
+          DISTRIBUTION: ${{ matrix.distribution }}
           DISTRIBUTION_DIRECTORY: ${{ runner.temp }}/python-distribution
           PROJECT_DIRECTORY: ${{ matrix.project_directory }}
-        run: uv build --project "$PROJECT_DIRECTORY" --out-dir "$DISTRIBUTION_DIRECTORY" --no-sources
+        run: |
+          VERSION="$(uv version --project "$PROJECT_DIRECTORY" --short)"
+          RELEASE="$(curl -fs "https://pypi.org/pypi/$DISTRIBUTION/$VERSION/json" || echo '{"urls":[]}')"
+          mkdir -p "$DISTRIBUTION_DIRECTORY"
+          if [ "$(jq '.urls | length' <<<"$RELEASE")" -lt 2 ]; then
+            uv build --project "$PROJECT_DIRECTORY" --out-dir "$DISTRIBUTION_DIRECTORY" --no-sources
+          fi
+          jq -r '.urls[] | "\(.filename) \(.url)"' <<<"$RELEASE" |
+            while read -r FILENAME URL; do
+              curl -fsSL -o "$DISTRIBUTION_DIRECTORY/$FILENAME" "$URL"
+            done
       - name: Publish Python distribution
         env:
           DISTRIBUTION_DIRECTORY: ${{ runner.temp }}/python-distribution
@@ -196,12 +222,15 @@ jobs:
           uv publish --trusted-publishing always
           --check-url https://pypi.org/simple
           "$DISTRIBUTION_DIRECTORY"/*
-      - name: Upload Python wheel
+      - name: Upload Python distributions
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-package-${{ matrix.artifact }}
           if-no-files-found: error
-          path: ${{ runner.temp }}/python-distribution/*.whl
+          overwrite: true
+          path: |
+            ${{ runner.temp }}/python-distribution/*.whl
+            ${{ runner.temp }}/python-distribution/*.tar.gz
           retention-days: 7
 
   release-assets:
@@ -214,31 +243,37 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The script comes from the workflow's commit, so recovering an older tag runs
+      # the current rules. The expected package list comes from the released tag.
+      - name: Check out release script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out release manifests
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: release-source
+          persist-credentials: false
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: .bun-version
       - name: Download npm packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: npm-packages
           path: ${{ runner.temp }}/release/npm
-      - name: Download Python wheels
+      - name: Download Python distributions
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: python-package-*
           merge-multiple: true
           path: ${{ runner.temp }}/release/python
-      - name: Upload packages to GitHub release
+      - name: Publish the GitHub release
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           RELEASE_DIR: ${{ runner.temp }}/release
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-        run: |
-          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" --draft --verify-tag --generate-notes --title "$RELEASE_TAG"
-          fi
-          shopt -s nullglob
-          ASSETS=("$RELEASE_DIR"/npm/*.tgz "$RELEASE_DIR"/python/*.whl)
-          test "${#ASSETS[@]}" -gt 0
-          gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber
-          if [ "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = "true" ]; then
-            gh release edit "$RELEASE_TAG" --draft=false
-          fi
+        run: bun scripts/release-assets.ts "$RELEASE_TAG" "$RELEASE_DIR" release-source

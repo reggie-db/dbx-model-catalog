@@ -1,7 +1,6 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createOptionKit } from "optionkit";
-import { publishReleaseLocally } from "./local-publish.js";
 
 type Increment = "major" | "minor" | "patch";
 
@@ -102,11 +101,6 @@ try {
       `refs/tags/${tag}`,
     ]);
     console.log(`Pushed ${tag}; GitHub Actions will publish the packages and release assets.`);
-    try {
-      await publishReleaseLocally(tag);
-    } catch (error) {
-      throw new Error(`${tag} was pushed, but local publication failed. Retry with: bun run release:local ${tag}`, { cause: error });
-    }
   }
 } finally {
   if (dryRun || !releaseHistoryCreated) {

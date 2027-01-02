@@ -4,10 +4,15 @@ Notable changes to the published catalog schema and the Node and Python
 clients. Release assets and package versions are on the
 [GitHub releases](https://github.com/reggie-db/dbx-model-catalog/releases) page.
 
-## Unreleased
+## 0.13.1
 
 ### Fixed
 
+- GitHub releases work with immutable releases: a release is published only when
+  its file set is complete, and a rerun never changes a published release.
+- GitHub releases attach the Python source distributions as well as the wheels.
+- `bun run release` no longer publishes to a loopback npm registry after pushing
+  the tag, and `bun run release:local` is removed.
 - `CatalogSync` passes its `SyncClientOptions` to every source client, so
   `cache_enabled`, `cache_directory`, and `cache_ttl` apply to all of them.
 - Python `ModelCatalog` no longer defines `ReasoningMode` twice. The evaluated
