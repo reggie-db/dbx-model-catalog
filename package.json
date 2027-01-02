@@ -52,7 +52,7 @@
     "build:web": "bun packages/js/web/scripts/build.ts",
     "check:browser-boundary": "bun packages/js/client/scripts/browser-boundary.ts",
     "test:polyglot": "bun test packages/test",
-    "check": "bun run generate && bun run build:client && bun run check:browser-boundary && uv run --project packages/py/core pytest packages/py/core/tests && uv run --project packages/py/sync pytest packages/py/sync/tests && bun test packages/js/client/test packages/test packages/js/web/test packages/js/static-server/test && bun run typecheck && bun run build:web && uv build --package dbx-model-catalog",
+    "check": "bun run generate && bun run build:client && bun run check:browser-boundary && uv run --project packages/py/core pytest packages/py/core/tests && uv run --project packages/py/sync pytest packages/py/sync/tests && bun test packages/js/client/test packages/test packages/js/web/test packages/js/static-server/test ./scripts && bun run typecheck && bun run build:web && uv build --package dbx-model-catalog",
     "container:build": "bash scripts/container-build.sh",
     "container:publish": "bash scripts/container-publish.sh",
     "container:run": "bash scripts/container-run.sh",
