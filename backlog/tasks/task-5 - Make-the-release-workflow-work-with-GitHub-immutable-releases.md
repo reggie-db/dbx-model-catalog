@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2027-01-02T20:32:46Z'
-updated_date: '2027-01-02T20:47:24Z'
+updated_date: '2027-01-02T21:09:21Z'
 labels: []
 dependencies: []
 references:
@@ -43,6 +43,8 @@ Immutable releases are enabled for the repository, so the assets and tag of a pu
 
 <!-- SECTION:NOTES:BEGIN -->
 Asset rules are in scripts/release-assets.ts. Published releases are never changed, including older editable ones, so dispatching v0.13.0 or earlier fails at the last step because they have no sdists. A PyPI lookup that fails falls back to a build; uv publish then rejects a file that differs, so no differing bytes reach a release.
+
+Confirmed by the v0.13.1 release on 2027-01-02: the draft published as an immutable release with all seven files, gh release verify passed, and the npm and PyPI digests match the release files. A Re-run all jobs about 2.5 minutes later failed in the npm job because npm did not serve 0.13.1 yet, as designed; the release stayed unchanged, and Re-run failed jobs then succeeded with the release left as is.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
